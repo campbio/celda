@@ -648,12 +648,6 @@ findMarkersTree <- function(features,
         
         #loop over rows of this class
         for (i in seq_len(nrow(class))) {
-          #extract relevant genes from branch points tables
-          genesAUC <- collapsedBranches[
-            collapsedBranches$feature==class$feature[i] &
-              collapsedBranches$level==class$level[i] &
-              collapsedBranches$class==class$class[i],]
-          
           # Top-level rules are looked up only in the top-level branch
           # point, as a level_1 branch point can hold the same rows
           if (class$level[i] == 1) {
@@ -661,6 +655,12 @@ findMarkersTree <- function(features,
             topRows <- topBranch$feature == class$feature[i] &
               topBranch$class == class$metacluster[i]
             genesAUC <- topBranch[topRows, ]
+          } else {
+            #extract relevant genes from branch points tables
+            branchRows <- collapsedBranches$feature == class$feature[i] &
+              collapsedBranches$level == class$level[i] &
+              collapsedBranches$class == class$class[i]
+            genesAUC <- collapsedBranches[branchRows, ]
           }
           
           #merge table
