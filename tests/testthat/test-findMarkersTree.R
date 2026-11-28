@@ -782,6 +782,8 @@ test_that("rules keep their cut-offs and getDecisions accepts them", {
     votes[is.na(votes)] <- "MISSING"
     expect_identical(unname(votes), unname(tree$prediction))
   }
+  expect_true(all(vapply(meta$branchPoints,
+                         function(b) "cutoff" %in% names(b), logical(1))))
 })
 
 .geneLevelTree <- function(fixture, metaclusters) {
@@ -814,7 +816,35 @@ test_that("gene-level rules give each gene row once", {
                          list(M1 = 1, M2 = 2, M34 = c(3, 4)))
   for (rules in tree$rules) {
     expect_false(any(duplicated(rules)))
+    # Each top-level feature has one row for each of its two genes
+    topLevel <- rules[rules$level == 1, ]
+    expect_gt(nrow(topLevel), 0)
+    expect_true(all(table(topLevel$feature) == 2))
   }
+})
+
+test_that("metacluster subtrees use altSplitThreshold", {
+  # In M23's subtree, f2 marks cluster 2 and cluster 3 can only get a
+  # forced marker
+  fixture <- .overlapFixture()
+  metaclusters <- list(M1 = 1, M23 = c(2, 3))
+  tree <- suppressMessages(findMarkersTree(
+    fixture$features,
+    fixture$class,
+    metaclusters = metaclusters,
+    altSplitThreshold = 0
+  ))
+  expect_true(any(tree$rules[["M23(3)"]]$alternative))
+  expect_message(
+    tree <- findMarkersTree(
+      fixture$features,
+      fixture$class,
+      metaclusters = metaclusters,
+      altSplitThreshold = 1
+    ),
+    regexp = "reaches altSplitThreshold \\(1\\)"
+  )
+  expect_false(any(tree$rules[["M23(3)"]]$alternative))
 })
 
 test_that("forced markers need a statistic of altSplitThreshold", {
