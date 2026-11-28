@@ -41,7 +41,8 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  are solely defined by the absence of markers. A forced marker is shown in
 #'  the rules (with \code{alternative = TRUE}) and in the dendrogram, but is
 #'  not used for prediction: such clusters are still predicted by the absence
-#'  of the other markers. With metaclusters, this applies to each
+#'  of the other markers. A forced marker is added only if its statistic
+#'  reaches \code{altSplitThreshold}. With metaclusters, this applies to each
 #'  metacluster's subtree; the top-level tree never gets a forced marker.
 #'  Default is TRUE.
 #' @param consecutiveOneoff Logical. Whether or not to allow one-off splits at
@@ -52,6 +53,10 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  cluster that includes several clusters within it. Default is TRUE.
 #' @param seed Numeric. Seed used to enable reproducible UMAP results
 #'  for identifying metaclusters. Default is 12345.
+#' @param altSplitThreshold Numeric between 0 and 1. The smallest statistic
+#'  a marker forced by \code{altSplit} must have to be added. The statistic
+#'  is computed as for the "modified F1" one-off metric. Lower values keep
+#'  weaker forced markers. Default is 0.6.
 #' @return A named list with six elements:
 #' \itemize{
 #'   \item rules - A named list with one data frame for every label. Each
@@ -62,6 +67,9 @@ utils::globalVariables(c("xend", "y", "label"))
 #'    \item feature - Marker feature, e.g. marker gene name.
 #'    \item direction - Relationship to feature value. -1 if cluster is
 #'    down-regulated for this feature, 1 if cluster is up-regulated.
+#'    \item cutoff - The feature value that splits the classes. A cell
+#'  follows the rule if its value is at least \code{cutoff} for direction 1,
+#'  or below it for direction -1.
 #'    \item stat - The performance value returned by the splitting metric for
 #'  this split.
 #'    \item statUsed - Which performance metric was used. "Split" if information
@@ -137,7 +145,8 @@ findMarkersTree <- function(features,
                             altSplit = TRUE,
                             consecutiveOneoff = FALSE,
                             autoMetaclusters = TRUE,
-                            seed = 12345) {
+                            seed = 12345,
+                            altSplitThreshold = 0.6) {
   
   if(methods::hasArg(celda)){
     #check that counts matrix is provided 
@@ -191,6 +200,13 @@ findMarkersTree <- function(features,
   
   # Match the oneoffMetric argument
   oneoffMetric <- match.arg(oneoffMetric)
+
+  validAltSplitThreshold <- is.numeric(altSplitThreshold) &&
+    length(altSplitThreshold) == 1 && !is.na(altSplitThreshold) &&
+    altSplitThreshold >= 0 && altSplitThreshold <= 1
+  if (!validAltSplitThreshold) {
+    stop("'altSplitThreshold' must be a single number between 0 and 1.")
+  }
   
   # Transpose features
   features <- t(features)
@@ -198,7 +214,8 @@ findMarkersTree <- function(features,
   # If no detailed cell types are provided or to be identified
   if (!methods::hasArg(metaclusters) & (!autoMetaclusters)) {
     .findMarkersTreeFlat(features, class, oneoffMetric, threshold,
-                         reuseFeatures, altSplit, consecutiveOneoff)
+                         reuseFeatures, altSplit, consecutiveOneoff,
+                         altSplitThreshold)
   } else {
     # If metaclusters are provided or to be identified
     
@@ -294,7 +311,7 @@ findMarkersTree <- function(features,
               "the tree is built without metaclusters.")
       return(.findMarkersTreeFlat(features, class, oneoffMetric, threshold,
                                   reuseFeatures, altSplit,
-                                  consecutiveOneoff))
+                                  consecutiveOneoff, altSplitThreshold))
     }
     metaclusterLabels <- top$metaclusterLabels
     metaclusters <- top$metaclusters
@@ -391,10 +408,12 @@ findMarkersTree <- function(features,
       
       # Add alternative node for the solely down-regulated leaf
       if (altSplit) {
-        newTree <-
-          .addAlternativeSplit(newTree,
-                               featSub,
-                               as.factor(subtypeLabels[metaclusterLabels == metacluster]))
+        newTree <- .addAlternativeSplit(
+          newTree,
+          featSub,
+          as.factor(subtypeLabels[metaclusterLabels == metacluster]),
+          altSplitThreshold
+        )
       }
       
       newTree <- list(
@@ -559,10 +578,7 @@ findMarkersTree <- function(features,
                                 as.factor(subtypeLabels))
     tree$prediction <- perfList$prediction
     tree$performance <- perfList$performance
-    
-    # Remove confusing 'value' column
-    tree$rules <- lapply(tree$rules, function(x) { x["value"] <- NULL; x })
-    
+
     #add column to each rules table which specifies its class
     tree$rules <- mapply(cbind, "class" = as.character(names(tree$rules)),
                          tree$rules, SIMPLIFY = FALSE)
@@ -578,7 +594,11 @@ findMarkersTree <- function(features,
     
     #add 'class' column
     topLevelRules$class <- topLevelRules$metacluster
-    
+
+    # Keep each top-level rule once: a metacluster with several clusters
+    # has its top-level rules in each cluster's rules table
+    topLevelRules <- topLevelRules[!duplicated(topLevelRules), ]
+
     #add to branch point list
     branchPoints[["top_level"]] <- topLevelRules
     
@@ -634,12 +654,13 @@ findMarkersTree <- function(features,
               collapsedBranches$level==class$level[i] &
               collapsedBranches$class==class$class[i],]
           
-          #don't forget top-level
-          if(class$level[i]==1){
-            genesAUC <- collapsedBranches[
-              collapsedBranches$feature==class$feature[i] &
-                collapsedBranches$level==class$level[i] &
-                collapsedBranches$class==class$metacluster[i],]
+          # Top-level rules are looked up only in the top-level branch
+          # point, as a level_1 branch point can hold the same rows
+          if (class$level[i] == 1) {
+            topBranch <- branchPoints$top_level
+            topRows <- topBranch$feature == class$feature[i] &
+              topBranch$class == class$metacluster[i]
+            genesAUC <- topBranch[topRows, ]
           }
           
           #merge table
@@ -1643,8 +1664,9 @@ findMarkersTree <- function(features,
   ))
 }
 
-# Function to annotate alternate split of a soley downregulated terminal nodes
-.addAlternativeSplit <- function(tree, features, class) {
+# Function to annotate alternate split of a soley downregulated terminal nodes.
+# A split is added only if its statistic is at least `altSplitThreshold`.
+.addAlternativeSplit <- function(tree, features, class, altSplitThreshold) {
   
   # Unlist decsision tree
   DecTree <- unlist(tree, recursive = FALSE)
@@ -1682,7 +1704,8 @@ findMarkersTree <- function(features,
 
   # Add an alternative split for each of these groups in turn
   for (cInt in group2only) {
-    tree <- .addAlternativeSplitClass(tree, groupList, features, class, cInt)
+    tree <- .addAlternativeSplitClass(tree, groupList, features, class, cInt,
+                                      altSplitThreshold)
   }
 
   tree
@@ -1811,7 +1834,7 @@ findMarkersTree <- function(features,
 # is samples by features.
 .findMarkersTreeFlat <- function(features, class, oneoffMetric, threshold,
                                  reuseFeatures, altSplit,
-                                 consecutiveOneoff) {
+                                 consecutiveOneoff, altSplitThreshold) {
   message("Building tree...")
 
   # Set class to factor
@@ -1823,19 +1846,13 @@ findMarkersTree <- function(features,
 
   # Add alternative node for the solely down-regulated leaf
   if (altSplit) {
-    tree <- .addAlternativeSplit(tree, features, class)
+    tree <- .addAlternativeSplit(tree, features, class, altSplitThreshold)
   }
 
   message("Computing performance metrics...")
 
   # Format tree output for plotting and generate summary statistics
   treeSummary <- .summarizeTree(tree, features, class)
-
-  # Remove confusing 'value' column
-  treeSummary$rules <- lapply(treeSummary$rules, function(x) {
-    x["value"] <- NULL
-    x
-  })
 
   # Add column to each rules table which specifies its class
   treeSummary$rules <- mapply(cbind,
@@ -1854,9 +1871,10 @@ findMarkersTree <- function(features,
 # Add an alternative split that gives a positive marker to `cInt`, a class
 # defined only by down-regulated features. The split is added to the last
 # split in which `cInt` is in group 2. `groupList` holds the group 1 and
-# group 2 classes of each split, as made by .addAlternativeSplit().
+# group 2 classes of each split, as made by .addAlternativeSplit(). No split
+# is added if the best statistic is below `altSplitThreshold`.
 .addAlternativeSplitClass <- function(tree, groupList, features, class,
-                                      cInt) {
+                                      cInt, altSplitThreshold) {
 
   # Get the last split in which this class is in group 2
   altDec <- max(which(vapply(groupList, function(g) {
@@ -1934,6 +1952,14 @@ findMarkersTree <- function(features,
   if (!identical(altSplit$group1Consensus, cInt)) {
     message("No unambiguous rule to separate ", cInt, " from ",
             otherClasses, ". No alternative split added.")
+    return(tree)
+  }
+
+  # Check that the best split is strong enough to be shown as a marker
+  if (altStats$stat[1] < altSplitThreshold) {
+    message("No rule to separate ", cInt, " from ", otherClasses,
+            " reaches altSplitThreshold (", altSplitThreshold,
+            "). No alternative split added.")
     return(tree)
   }
 
@@ -2027,7 +2053,7 @@ getDecisions <- function(rules, features) {
       }
       
       # Check for followed rules
-      ruleClass$check <- ruleClass$sample >= ruleClass$value
+      ruleClass$check <- ruleClass$sample >= ruleClass$cutoff
       ruleClass$check[ruleClass$direction == -1] <- !ruleClass$check[
         ruleClass$direction == -1]
       
@@ -2359,7 +2385,7 @@ subUnderscore <- function(x, n) unlist(lapply(
               class = rep(groups, length(feat)),
               feature = rep(feat, each = length(groups)),
               direction = rep(sdir, length(feat)),
-              value = rep(val, each = length(groups)),
+              cutoff = rep(val, each = length(groups)),
               stat = rep(stat, each = length(groups)),
               alternative = isTRUE(edge$alternative),
               stringsAsFactors = FALSE
