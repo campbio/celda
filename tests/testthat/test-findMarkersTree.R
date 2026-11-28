@@ -696,11 +696,11 @@ test_that("getDecisions skips rules marked as alternative", {
   # Class A is low on g and has a forced marker on f; class B is high on g
   rules <- list(
     A = data.frame(feature = c("f", "g"), direction = c(1, -1),
-                   value = c(1, 1), stat = c(0.6, 0.9),
+                   cutoff = c(1, 1), stat = c(0.6, 0.9),
                    statUsed = "One-off", level = 1,
                    alternative = c(TRUE, FALSE)),
     B = data.frame(feature = c("f", "g"), direction = c(-1, 1),
-                   value = c(1, 1), stat = c(0.6, 0.9),
+                   cutoff = c(1, 1), stat = c(0.6, 0.9),
                    statUsed = "One-off", level = 1,
                    alternative = c(TRUE, FALSE))
   )
@@ -760,4 +760,89 @@ test_that("gene-level rules keep metaclusters without a marker", {
   rulesM3 <- tree$rules[["M23(3)"]]
   expect_true(all(rulesM3$direction[rulesM3$level == 1] == -1))
   expect_true(any(rulesM3$level == 1))
+})
+
+test_that("rules keep their cut-offs and getDecisions accepts them", {
+  # Issue 463: the output's rules had no cut values, so getDecisions failed
+  fixture <- .markerTreeFixture()
+  flat <- suppressMessages(findMarkersTree(
+    fixture$features,
+    fixture$class,
+    autoMetaclusters = FALSE
+  ))
+  meta <- suppressMessages(findMarkersTree(
+    fixture$features,
+    fixture$class,
+    metaclusters = list(M1 = 1, M2 = 2, M3 = 3, M4 = 4)
+  ))
+  for (tree in list(flat, meta)) {
+    expect_true(all(vapply(tree$rules, function(r) "cutoff" %in% names(r),
+                           logical(1))))
+    votes <- getDecisions(tree$rules, fixture$features)
+    votes[is.na(votes)] <- "MISSING"
+    expect_identical(unname(votes), unname(tree$prediction))
+  }
+})
+
+.geneLevelTree <- function(fixture, metaclusters) {
+  features <- fixture$features
+  counts <- round(rbind(features * 10, features * 10 + 1))
+  rownames(counts) <- c(paste0(rownames(features), "a"),
+                        paste0(rownames(features), "b"))
+  suppressMessages(findMarkersTree(
+    features,
+    fixture$class,
+    metaclusters = metaclusters,
+    featureLabels = rep(rownames(features), 2),
+    counts = counts
+  ))
+}
+
+test_that("gene-level rules give each gene row once", {
+  # Issue 464: with single-cluster metaclusters, top-level gene rows were
+  # found in both the level_1 and top_level branch points
+  tree <- .geneLevelTree(.overlapFixture(),
+                         list(M1 = 1, M2 = 2, M3 = 3))
+  for (rules in tree$rules) {
+    expect_false(any(duplicated(rules)))
+  }
+  expect_setequal(tree$rules[["M1(1)"]]$gene, c("f1a", "f1b"))
+  expect_equal(nrow(tree$rules[["M1(1)"]]), 2)
+  # A metacluster with two clusters has its top-level rules in each
+  # cluster's rules table
+  tree <- .geneLevelTree(.markerTreeFixture(nClass = 4),
+                         list(M1 = 1, M2 = 2, M34 = c(3, 4)))
+  for (rules in tree$rules) {
+    expect_false(any(duplicated(rules)))
+  }
+})
+
+test_that("forced markers need a statistic of altSplitThreshold", {
+  # Issue 439: class 3 has no marker, and w is high in 15 of its 20 cells
+  # but also in 8 of class 2, so a forced marker on w is weak (about 0.70)
+  fixture <- .overlapFixture()
+  tree <- suppressMessages(findMarkersTree(
+    fixture$features,
+    fixture$class,
+    autoMetaclusters = FALSE
+  ))
+  rules3 <- tree$rules[["3"]]
+  expect_true(any(rules3$alternative & rules3$feature == "w"))
+  expect_message(
+    tree <- findMarkersTree(
+      fixture$features,
+      fixture$class,
+      autoMetaclusters = FALSE,
+      altSplitThreshold = 0.7
+    ),
+    regexp = "No rule to separate 3 from 1, 2 reaches altSplitThreshold"
+  )
+  rules3 <- tree$rules[["3"]]
+  expect_false(any(rules3$alternative))
+  expect_false(any(rules3$direction == 1))
+  expect_error(
+    findMarkersTree(fixture$features, fixture$class,
+                    autoMetaclusters = FALSE, altSplitThreshold = 2),
+    regexp = "'altSplitThreshold' must be a single number between 0 and 1"
+  )
 })
