@@ -50,7 +50,7 @@ existing step that keeps only up rows of `top_level` in the returned
 `branchPoints` stays where it is, after the gene lookup, since the rules
 still need the down rows.
 
-## C. Forced markers need the threshold (#439)
+## C. Forced markers need a minimum statistic (#439)
 
 **Problem.** `.addAlternativeSplitClass()` adds a forced marker whenever the
 best unused feature singles out the class, with no minimum on its
@@ -58,22 +58,34 @@ statistic. A noise feature (stat 0.55 in the #439 fixture) can be shown as
 a marker in the rules and dendrogram. Since #462 such markers no longer
 affect predictions, but they still mislead.
 
-**Change.** `.addAlternativeSplit()` and `.addAlternativeSplitClass()` take
-`threshold`. After ranking the unused features, if the best statistic is
-below `threshold`, no split is added and a message says so: "No rule to
-separate 3 from 1, 2 reaches the threshold (0.90). No alternative split
-added." Both callers (flat tree and metacluster subtrees) pass the
-user's `threshold`. The statistic compared is the one shown in the rule's
-`stat` column (the harmonic mean of sensitivity, precision and the other
-classes' worst specificity), on the same 0–1 scale as the one-off
-statistic `threshold` already applies to.
+**Change.** (Revised during implementation; see below.) A new argument,
+`altSplitThreshold` (default 0.6, last in the signature so positional
+calls still work), sets the smallest statistic a forced marker must have.
+`.addAlternativeSplit()` and `.addAlternativeSplitClass()` take it; both
+callers (flat tree and metacluster subtrees) pass it. After the existing
+ambiguity check, if the best statistic is below it, no split is added and
+a message says so: "No rule to separate 3 from 1, 2 reaches
+altSplitThreshold (0.6). No alternative split added." The statistic is
+the one shown in the rule's `stat` column. A value that is not a single
+number in [0, 1] stops with an error naming the argument.
 
-Docs: `@param threshold` and `@param altSplit` say a forced marker is
-added only when its statistic reaches `threshold`.
+Why not `threshold`, as first approved: the forced-marker statistic is the
+same harmonic mean as the modified-F1 one-off statistic, over the same
+classes at the same node, so any feature reaching `threshold` would already
+be a real one-off marker. Reusing `threshold` would leave `altSplit` with
+almost nothing to add; two existing tests failed for this reason.
 
-Output change: forced markers below `threshold` disappear from `rules`,
-`branchPoints` and the dendrogram. Predictions and performance don't
-change, as forced markers are not used for prediction (#462).
+Why 0.6: forced-marker statistics measured on the test fixtures are 0.94
+(near-marker), 0.70 and 0.67 (weak, overlapping markers), and 0.55 for
+the noise feature reported in #439. 0.6 rejects the noise and keeps the
+partial markers, and no existing test changes.
+
+Docs: new `@param altSplitThreshold`; `@param altSplit` says a forced
+marker is added only when its statistic reaches it.
+
+Output change: forced markers with a statistic below 0.6 disappear from
+`rules`, `branchPoints` and the dendrogram. Predictions and performance
+don't change, as forced markers are not used for prediction (#462).
 
 ## Tests (written first, each failing on its assertion)
 
@@ -85,20 +97,17 @@ In `tests/testthat/test-findMarkersTree.R`:
    feature) gives each rule's gene rows once: no duplicated rows in any
    `tree$rules` table. Same check on a tree with a multi-cluster
    metacluster.
-3. #439: a fixture where the only unused feature separating a down-only
-   class is weak (best stat below 0.90): no `alternative` rows, and the
-   "reaches the threshold" message. With a lower `threshold` the same
-   forced marker is added, showing the check is what removes it.
+3. #439: `.overlapFixture()`, where the forced marker on w has a
+   statistic of about 0.70. At the default it is added; with
+   `altSplitThreshold = 0.7` it is not, with the message. An invalid
+   `altSplitThreshold` stops with an error.
 
 Existing tests:
 - "getDecisions skips rules marked as alternative" builds rules by hand
   with a `value` column. Its fixture's column becomes `cutoff`; the
   assertions stay as they are.
-- "forced markers are not used for prediction" relies on a forced f3
-  marker from `.weakMarkerFixture()` at the default threshold. If its
-  statistic is below 0.90 this test will fail after C. I will not change
-  it on my own: I'll report the statistic and propose a fix (for example
-  a fixture with a stronger f3) for you to approve.
+- "forced markers are not used for prediction" and "adds an alternative
+  split to its own class" pass unchanged with the 0.6 default.
 
 ## Other
 
