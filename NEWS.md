@@ -110,6 +110,19 @@
   `altSplit = FALSE`. The rules gain a column, `alternative`, which is
   `TRUE` for such rules. Predictions and performance can change for any
   tree with a forced marker (#450).
+* `findMarkersTree()` rules now keep each split's cut value in a new
+  column, `cutoff`: a cell follows a rule if its value is at least
+  `cutoff` for direction 1, or below it for direction -1. The internal
+  `getDecisions()` no longer fails on the output's rules (#463).
+* With metaclusters, `featureLabels` and `counts`, `findMarkersTree()` no
+  longer repeats the gene rows of top-level rules, which appeared twice when
+  every metacluster had one cluster, and once per cluster for a metacluster
+  with several (#464).
+* `findMarkersTree()` gains `altSplitThreshold` (default 0.6), the smallest
+  statistic a marker forced by `altSplit` must have. Before, any feature
+  that singled out the cluster could be forced, noise included. Forced
+  markers below it are no longer shown in the rules, branch points or
+  dendrogram; predictions don't change (#439).
 
 # celda v1.29.3 (2026-10-09)
 * The `decontX` vignette is now a short pointer to the decontX package's
