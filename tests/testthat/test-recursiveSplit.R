@@ -144,3 +144,36 @@ test_that(desc = "Testing recursiveSplitCell clears an old tempY", {
   )
   expect_null(S4Vectors::metadata(altExp(rerun))$tempY)
 })
+
+test_that(desc = "plotRPC says why one K or L value can't be plotted", {
+  oneRun <- function(params) {
+    methods::new("celdaList",
+      runParams = params,
+      perplexity = matrix(1, nrow = 1, ncol = 1)
+    )
+  }
+  expect_error(
+    .plotRPCCG(oneRun(data.frame(K = 2, L = 3)), sep = 1, alpha = 0.5),
+    regexp = paste0(
+      "Only one combination of K and L is available. ",
+      "Perplexity differences need at least two."
+    ),
+    fixed = TRUE
+  )
+  expect_error(
+    .plotRPCC(oneRun(data.frame(K = 2)), sep = 1, alpha = 0.5),
+    regexp = paste0(
+      "Only one unique K value is available. ",
+      "Perplexity differences need at least two."
+    ),
+    fixed = TRUE
+  )
+  expect_error(
+    .plotRPCG(oneRun(data.frame(L = 3)), sep = 1, alpha = 0.5),
+    regexp = paste0(
+      "Only one unique L value is available. ",
+      "Perplexity differences need at least two."
+    ),
+    fixed = TRUE
+  )
+})

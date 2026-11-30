@@ -253,6 +253,19 @@ test_that(desc = "celda_CG names a missing altExpName", {
   )
 })
 
+test_that(desc = "celdaModel says to run a celda model first", {
+  noModel <- celdaCGSim
+  S4Vectors::metadata(altExp(noModel)) <- list()
+  expect_message(
+    expect_error(celdaModel(noModel)),
+    regexp = paste0(
+      "S4Vectors::metadata(altExp(sce, altExpName))$celda_parameters$model ",
+      "must exist. Run a celda model (celda_C, celda_CG, or celda_G) first."
+    ),
+    fixed = TRUE
+  )
+})
+
 # celdaProbabiltyMap
 test_that(desc = "Testing celdaProbabiltyMap", {
   plotObj <- celdaProbabilityMap(modelCG)
