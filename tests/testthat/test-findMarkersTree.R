@@ -328,6 +328,18 @@ test_that("plotDendro does not use ggplot2's deprecated label.size", {
   expect_s3_class(plot, "ggplot")
 })
 
+test_that("plotDendro builds its plot without messages", {
+  fixture <- .multiClassFixture()
+  tree <- findMarkersTree(
+    fixture$features,
+    fixture$class,
+    threshold = 0.7,
+    autoMetaclusters = FALSE
+  )
+  plot <- expect_no_message(plotDendro(tree))
+  expect_s3_class(plot, "ggplot")
+})
+
 test_that("a balanced split is used when no one-off split marks one class", {
   fixture <- .multiClassFixture()
   split <- celda:::.wrapSplitHybrid(
