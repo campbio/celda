@@ -55,7 +55,7 @@
 #' @importFrom doParallel registerDoParallel
 #' @importFrom methods is
 #' @examples
-#' \dontrun{
+#' \donttest{
 #' data(celdaCGSim)
 #' ## Run various combinations of parameters with 'celdaGridSearch'
 #' celdaCGGridSearchRes <- celdaGridSearch(celdaCGSim$counts,
@@ -108,8 +108,8 @@ setMethod("celdaGridSearch",
         xClass <- "SingleCellExperiment"
 
         if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop(altExpName, " not in 'altExpNames(x)'. Run ",
-                "selectFeatures(x) first!")
+            stop("'", altExpName, "' is not in altExpNames(x). Run ",
+                 "selectFeatures(x) first.")
         }
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)

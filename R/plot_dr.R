@@ -989,8 +989,8 @@ setMethod("plotDimReduceCluster",
 
             if (!("celda_cell_cluster" %in%
                   colnames(SummarizedExperiment::colData(altExp)))) {
-              stop("Must have column 'celda_cell_cluster' in",
-                   " colData(altExp(x, altExpName))!")
+              stop("colData(altExp(x, altExpName)) must have a column",
+                   " 'celda_cell_cluster'.")
             }
             cluster <-
               SummarizedExperiment::colData(altExp)[["celda_cell_cluster"]]

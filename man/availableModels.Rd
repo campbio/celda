@@ -14,4 +14,8 @@ availableModels
 \description{
 available models
 }
+\examples{
+# List the models celda can fit
+availableModels
+}
 \keyword{datasets}

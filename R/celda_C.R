@@ -125,8 +125,8 @@ setMethod("celda_C",
         xClass <- "SingleCellExperiment"
 
         if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop(altExpName, " not in 'altExpNames(x)'. Run ",
-                "selectFeatures(x) first!")
+            stop("'", altExpName, "' is not in altExpNames(x). Run ",
+                 "selectFeatures(x) first.")
         }
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)

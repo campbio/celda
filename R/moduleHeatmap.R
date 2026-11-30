@@ -193,15 +193,13 @@ setMethod("moduleHeatmap",
 
         counts <- SummarizedExperiment::assay(altExp, i = useAssay)
         if (is.null(colnames(counts))) {
-            stop("colnames(altExp(x, altExpName)) is NULL!",
-                " Please assign column names to x and",
-                " try again.")
+            stop("colnames(altExp(x, altExpName)) is NULL.",
+                 " Assign column names to x and try again.")
         }
 
         if (is.null(rownames(counts))) {
-            stop("rownames(altExp(x, altExpName)) is NULL!",
-                " Please assign row names to x and",
-                " try again.")
+            stop("rownames(altExp(x, altExpName)) is NULL.",
+                 " Assign row names to x and try again.")
         }
 
         if (!(S4Vectors::metadata(altExp)$celda_parameters$model %in%

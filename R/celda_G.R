@@ -111,8 +111,8 @@ setMethod("celda_G",
         xClass <- "SingleCellExperiment"
 
         if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop(altExpName, " not in 'altExpNames(x)'. Run ",
-                "selectFeatures(x) first!")
+            stop("'", altExpName, "' is not in altExpNames(x). Run ",
+                 "selectFeatures(x) first.")
         }
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)
@@ -711,8 +711,8 @@ setMethod("celda_G",
 #' @importFrom Matrix rowSums
 .cGDecomposeCounts <- function(counts, y, L) {
   if (any(y > L)) {
-    stop("Assigned value of feature module greater than the total number",
-        " of feature modules!")
+    stop("A feature module label in 'y' is greater than the number",
+         " of feature modules, L.")
   }
 
   nTSByC <- .rowSumByGroup(counts, group = y, L = L)

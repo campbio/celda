@@ -386,8 +386,8 @@ setMethod("celdaModel",
     function(sce, altExpName = "featureSubset") {
 
         if (!altExpName %in% SingleCellExperiment::altExpNames(sce)) {
-            stop(altExpName, " not in 'altExpNames(sce)'. Run ",
-                "selectFeatures(sce) first!")
+            stop("'", altExpName, "' is not in altExpNames(sce). Run ",
+                 "selectFeatures(sce) first.")
         }
 
         altExp <- SingleCellExperiment::altExp(sce, altExpName)
