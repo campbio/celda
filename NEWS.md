@@ -123,7 +123,7 @@
   that singled out the cluster could be forced, noise included. Forced
   markers below it are no longer shown in the rules, branch points or
   dendrogram; predictions don't change (#439).
-* Error messages no longer end with "!", and several are clearer: for
+* Error messages no longer use "!", and several are clearer: for
   example, a missing `altExpName` error now quotes the name and says to run
   `selectFeatures()` first. Code or tests that match the old wording need
   updating (#436).

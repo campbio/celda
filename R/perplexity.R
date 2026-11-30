@@ -1076,8 +1076,8 @@ setMethod("plotRPC",
             ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                 panel.grid.minor = ggplot2::element_blank())
     } else {
-        stop("Only one combination of K and L available! Unable to calculate",
-            " perplexity differences.")
+        stop("Only one combination of K and L is available. Perplexity",
+            " differences need at least two.")
     }
 
     return(plot)
@@ -1136,8 +1136,8 @@ setMethod("plotRPC",
             ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                 panel.grid.minor = ggplot2::element_blank())
     } else {
-        stop("Only one unique K value available! Unable to calculate",
-            " perplexity differences.")
+        stop("Only one unique K value is available. Perplexity",
+            " differences need at least two.")
     }
     return(plot)
 }
@@ -1195,8 +1195,8 @@ setMethod("plotRPC",
             ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                 panel.grid.minor = ggplot2::element_blank())
     } else {
-        stop("Only one unique L value available! Unable to calculate",
-            " perplexity differences.")
+        stop("Only one unique L value is available. Perplexity",
+            " differences need at least two.")
     }
     return(plot)
 }
