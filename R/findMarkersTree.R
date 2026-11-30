@@ -740,11 +740,12 @@ findMarkersTree <- function(features,
       subtypeRules <- do.call("rbind", rules[subtypes])
       
       #get rules at each level
-      levels <- lapply(2:max(subtypeRules$level), function(level){
+      # Subtree levels start at 2; name them from 1
+      subtreeLevels <- seq_len(max(subtypeRules$level) - 1) + 1
+      levels <- lapply(subtreeLevels, function(level) {
         return(subtypeRules[subtypeRules$level == level,])
       })
-      names(levels) <- paste0(metacluster,"_level_",
-                              seq_len(max(subtypeRules$level) - 1))
+      names(levels) <- paste0(metacluster, "_level_", subtreeLevels - 1)
       
       return(levels)
     })

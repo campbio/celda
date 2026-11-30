@@ -199,7 +199,7 @@ setMethod("moduleHeatmap",
 
         if (is.null(rownames(counts))) {
             stop("rownames(altExp(x, altExpName)) is NULL.",
-                 " Assign row names to x and try again.")
+                 " Assign row names to x and rerun selectFeatures(x).")
         }
 
         if (!(S4Vectors::metadata(altExp)$celda_parameters$model %in%

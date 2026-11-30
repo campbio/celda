@@ -123,10 +123,10 @@
   that singled out the cluster could be forced, noise included. Forced
   markers below it are no longer shown in the rules, branch points or
   dendrogram; predictions don't change (#439).
-* Error messages no longer end with "!", and several now name the argument
-  involved: for example, a missing `altExpName` is reported as
-  "'<name>' is not in altExpNames(x). Run selectFeatures(x) first." Code
-  or tests that match the old wording need updating (#436).
+* Error messages no longer end with "!", and several are clearer: for
+  example, a missing `altExpName` error now quotes the name and says to run
+  `selectFeatures()` first. Code or tests that match the old wording need
+  updating (#436).
 * `celdaGridSearch()`'s example uses `\donttest{}` rather than `\dontrun{}`,
   and `availableModels` has an example (#422).
 

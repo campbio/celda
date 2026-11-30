@@ -248,7 +248,7 @@ setMethod("bestLogLikelihood",
 
 .logLikelihoodcelda_C <- function(counts, sampleLabel, z, K, alpha, beta) {
     if (sum(z > K) > 0) {
-        stop("A cell cluster label in 'z' is greater than the number of",
+        stop("A cell cluster label is greater than the number of",
              " cell clusters, K.")
     }
     sampleLabel <- .processSampleLabels(sampleLabel, ncol(counts))
@@ -281,11 +281,11 @@ setMethod("bestLogLikelihood",
     gamma) {
 
     if (sum(z > K) > 0) {
-        stop("A cell cluster label in 'z' is greater than the number of",
+        stop("A cell cluster label is greater than the number of",
              " cell clusters, K.")
     }
     if (sum(y > L) > 0) {
-        stop("A feature module label in 'y' is greater than the number",
+        stop("A feature module label is greater than the number",
              " of feature modules, L.")
     }
 
@@ -312,7 +312,7 @@ setMethod("bestLogLikelihood",
 
 .logLikelihoodcelda_G <- function(counts, y, L, beta, delta, gamma) {
     if (sum(y > L) > 0) {
-        stop("A feature module label in 'y' is greater than the number",
+        stop("A feature module label is greater than the number",
              " of feature modules, L.")
     }
     p <- .cGDecomposeCounts(counts = counts, y = y, L = L)
