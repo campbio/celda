@@ -18,7 +18,8 @@ findMarkersTree(
   altSplit = TRUE,
   consecutiveOneoff = FALSE,
   autoMetaclusters = TRUE,
-  seed = 12345
+  seed = 12345,
+  altSplitThreshold = 0.6
 )
 }
 \arguments{
@@ -65,7 +66,8 @@ once on the same cluster. Default is FALSE.}
 are solely defined by the absence of markers. A forced marker is shown in
 the rules (with \code{alternative = TRUE}) and in the dendrogram, but is
 not used for prediction: such clusters are still predicted by the absence
-of the other markers. With metaclusters, this applies to each
+of the other markers. A forced marker is added only if its statistic
+reaches \code{altSplitThreshold}. With metaclusters, this applies to each
 metacluster's subtree; the top-level tree never gets a forced marker.
 Default is TRUE.}
 
@@ -79,6 +81,11 @@ cluster that includes several clusters within it. Default is TRUE.}
 
 \item{seed}{Numeric. Seed used to enable reproducible UMAP results
 for identifying metaclusters. Default is 12345.}
+
+\item{altSplitThreshold}{Numeric between 0 and 1. The smallest statistic
+a marker forced by \code{altSplit} must have to be added. The statistic
+is computed as for the "modified F1" one-off metric. Lower values keep
+weaker forced markers. Default is 0.6.}
 }
 \value{
 A named list with six elements:
@@ -91,6 +98,9 @@ A named list with six elements:
    \item feature - Marker feature, e.g. marker gene name.
    \item direction - Relationship to feature value. -1 if cluster is
    down-regulated for this feature, 1 if cluster is up-regulated.
+   \item cutoff - The feature value that splits the classes. A cell
+ follows the rule if its value is at least \code{cutoff} for direction 1,
+ or below it for direction -1.
    \item stat - The performance value returned by the splitting metric for
  this split.
    \item statUsed - Which performance metric was used. "Split" if information
