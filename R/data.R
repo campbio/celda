@@ -3,6 +3,9 @@
 #' @format A character vector of length 3 naming the celda models:
 #'  \code{"celda_C"}, \code{"celda_G"}, and \code{"celda_CG"}.
 #' @keywords datasets
+#' @examples
+#' # List the models celda can fit
+#' availableModels
 #' @export
 availableModels <- c("celda_C", "celda_G", "celda_CG")
 

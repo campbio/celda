@@ -386,8 +386,8 @@ setMethod("celdaModel",
     function(sce, altExpName = "featureSubset") {
 
         if (!altExpName %in% SingleCellExperiment::altExpNames(sce)) {
-            stop(altExpName, " not in 'altExpNames(sce)'. Run ",
-                "selectFeatures(sce) first!")
+            stop("'", altExpName, "' is not in altExpNames(sce). Run ",
+                 "selectFeatures(sce) first.")
         }
 
         altExp <- SingleCellExperiment::altExp(sce, altExpName)
@@ -404,7 +404,7 @@ setMethod("celdaModel",
             error = function(e) {
                 message("S4Vectors::metadata(altExp(sce,",
                     " altExpName))$celda_parameters$model must",
-                    " exist! Try running celda model (celda_C, celda_CG, or",
+                    " exist. Run a celda model (celda_C, celda_CG, or",
                     " celda_G) first.")
                 stop(e)
             })

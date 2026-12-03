@@ -124,16 +124,15 @@ Run Celda with different combinations of parameters and
  but not be displayed in \code{stdout}.
 }
 \examples{
-\dontrun{
+\donttest{
 data(celdaCGSim)
 ## Run various combinations of parameters with 'celdaGridSearch'
 celdaCGGridSearchRes <- celdaGridSearch(celdaCGSim$counts,
   model = "celda_CG",
   paramsTest = list(K = seq(4, 6), L = seq(9, 11)),
   paramsFixed = list(sampleLabel = celdaCGSim$sampleLabel),
-  bestOnly = TRUE,
   nchains = 1,
-  cores = 1)
+  verbose = FALSE)
 }
 }
 \seealso{

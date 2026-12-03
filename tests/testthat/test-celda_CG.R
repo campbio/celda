@@ -73,8 +73,8 @@ test_that(desc = "Testing logLikelihood functions for celda_CG", {
       alpha = 1,
       s = modelCG$celda_sample_label,
       counts = counts(altExp(modelCG))),
-        paste0("Assigned value of cell cluster greater than the total ",
-        "number of cell clusters!"))
+        paste0("A cell cluster label is greater than the number ",
+        "of cell clusters, K."), fixed = TRUE)
 
     fakeY <- as.integer(celdaModules(modelCG))
     fakeY[1] <- L + 1
@@ -89,8 +89,8 @@ test_that(desc = "Testing logLikelihood functions for celda_CG", {
         L = L,
         s = modelCG$celda_sample_label,
         counts = counts(altExp(modelCG))),
-        paste0("Assigned value of feature module greater than the total ",
-        "number of feature modules!"))
+        paste0("A feature module label is greater than the number ",
+        "of feature modules, L."), fixed = TRUE)
 })
 
 # normalizeCounts
@@ -160,6 +160,110 @@ test_that(desc = "Testing moduleHeatmap with celda_CG", {
     plt <- moduleHeatmap(modelCG, featureModule = c(2, 3),
                          topCells = 10, topFeatures = 10)
     expect_is(plt, "list")
+})
+
+test_that(desc = "moduleHeatmap stops on missing column or row names", {
+  # Clear the main object's column names too, or altExp<- restores them
+  noColnames <- modelCG
+  colnames(noColnames) <- NULL
+  noColnamesAltExp <- altExp(noColnames)
+  colnames(noColnamesAltExp) <- NULL
+  altExp(noColnames) <- noColnamesAltExp
+  colnamesMessage <- paste0(
+    "colnames(altExp(x, altExpName)) is NULL. ",
+    "Assign column names to x and try again."
+  )
+  expect_error(
+    moduleHeatmap(noColnames),
+    regexp = colnamesMessage,
+    fixed = TRUE
+  )
+
+  noRownames <- modelCG
+  noRownamesAltExp <- altExp(noRownames)
+  rownames(noRownamesAltExp) <- NULL
+  altExp(noRownames) <- noRownamesAltExp
+  rownamesMessage <- paste0(
+    "rownames(altExp(x, altExpName)) is NULL. ",
+    "Assign row names to x and rerun selectFeatures(x)."
+  )
+  expect_error(
+    moduleHeatmap(noRownames),
+    regexp = rownamesMessage,
+    fixed = TRUE
+  )
+})
+
+test_that(desc = "every label check names the cluster or module count", {
+  counts <- matrix(1L, nrow = 2, ncol = 2)
+  clusterMessage <- paste0(
+    "A cell cluster label is greater than the number ",
+    "of cell clusters, K."
+  )
+  moduleMessage <- paste0(
+    "A feature module label is greater than the number ",
+    "of feature modules, L."
+  )
+  expect_error(
+    .logLikelihoodcelda_C(
+      counts = counts,
+      sampleLabel = c(1, 1),
+      z = c(1L, 3L),
+      K = 2,
+      alpha = 1,
+      beta = 1
+    ),
+    regexp = clusterMessage,
+    fixed = TRUE
+  )
+  expect_error(
+    .logLikelihoodcelda_G(
+      counts = counts,
+      y = c(1L, 3L),
+      L = 2,
+      beta = 1,
+      delta = 1,
+      gamma = 1
+    ),
+    regexp = moduleMessage,
+    fixed = TRUE
+  )
+  expect_error(
+    .cGDecomposeCounts(counts = counts, y = c(1L, 3L), L = 2),
+    regexp = moduleMessage,
+    fixed = TRUE
+  )
+})
+
+test_that(desc = "celda_CG names a missing altExpName", {
+  missingMessage <- paste0(
+    "'noSuchAltExp' is not in altExpNames(x). ",
+    "Run selectFeatures(x) first."
+  )
+  expect_error(
+    celda_CG(
+      celdaCGSim,
+      K = K,
+      L = L,
+      altExpName = "noSuchAltExp",
+      verbose = FALSE
+    ),
+    regexp = missingMessage,
+    fixed = TRUE
+  )
+})
+
+test_that(desc = "celdaModel says to run a celda model first", {
+  noModel <- celdaCGSim
+  S4Vectors::metadata(altExp(noModel)) <- list()
+  expect_message(
+    expect_error(celdaModel(noModel)),
+    regexp = paste0(
+      "S4Vectors::metadata(altExp(sce, altExpName))$celda_parameters$model ",
+      "must exist. Run a celda model (celda_C, celda_CG, or celda_G) first."
+    ),
+    fixed = TRUE
+  )
 })
 
 # celdaProbabiltyMap

@@ -107,7 +107,7 @@ setMethod("clusterProbability", signature(sce = "SingleCellExperiment"),
         } else {
             stop("S4Vectors::metadata(altExp(sce, altExpName))$",
                 "celda_parameters$model must be",
-                " one of 'celda_C', 'celda_G', or 'celda_CG'!")
+                " one of 'celda_C', 'celda_G', or 'celda_CG'.")
         }
         return(cp)
     }

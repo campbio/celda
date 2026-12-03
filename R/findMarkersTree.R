@@ -275,7 +275,7 @@ findMarkersTree <- function(features,
       }
       names(metaclusters) <- paste0("M", unique(mapping))
       
-      message(paste("Identified",length(metaclusters), "metaclusters"))
+      message("Identified ", length(metaclusters), " metaclusters")
     }
     
     # Check that cell types match class labels
@@ -740,11 +740,12 @@ findMarkersTree <- function(features,
       subtypeRules <- do.call("rbind", rules[subtypes])
       
       #get rules at each level
-      levels <- lapply(2:max(subtypeRules$level), function(level){
+      # Subtree levels start at 2; name them from 1
+      subtreeLevels <- seq_len(max(subtypeRules$level) - 1) + 1
+      levels <- lapply(subtreeLevels, function(level) {
         return(subtypeRules[subtypeRules$level == level,])
       })
-      names(levels) <- paste0(metacluster,"_level_",
-                              1:(max(subtypeRules$level)-1))
+      names(levels) <- paste0(metacluster, "_level_", subtreeLevels - 1)
       
       return(levels)
     })
@@ -755,10 +756,10 @@ findMarkersTree <- function(features,
     collapsed <- do.call("rbind", rules)
     
     #subset rules at each level
-    branchPoints <- lapply(1:max(collapsed$level), function(level){
+    branchPoints <- lapply(seq_len(max(collapsed$level)), function(level) {
       return(collapsed[collapsed$level==level,])
     })
-    names(branchPoints) <- paste0("level_",1:max(collapsed$level))
+    names(branchPoints) <- paste0("level_", seq_len(max(collapsed$level)))
   }
   
   #split each level into its branch points
@@ -2133,7 +2134,7 @@ getDecisions <- function(rules, features) {
     names(splitNames) <- sub("1_", "", names(splitNames))
   }
   else{
-    names(splitNames) <- 1:(length(DecTree[[1]])-3)
+    names(splitNames) <- seq_len(length(DecTree[[1]]) - 3)
   }
   
   # Get Stat Used
@@ -2516,13 +2517,13 @@ plotDendro <- function(tree,
   segs$label <- gsub(";", "\n", dendextend::get_nodes_attr(dendro, "label"))
   
   # Subset for max
-  segs$label <- sapply(segs$label, function(lab, maxFeaturePrint) {
+  segs$label <- vapply(segs$label, function(lab, maxFeaturePrint) {
     loc <- gregexpr("\n", lab)[[1]][maxFeaturePrint]
     if(!is.na(loc)) {
       lab <- substr(lab, 1, loc-1)
     }
     return(lab)
-  }, maxFeaturePrint)
+  }, character(1), maxFeaturePrint)
   
   segs$statUsed <- dendextend::get_nodes_attr(dendro, "statUsed")
   
@@ -2592,7 +2593,9 @@ plotDendro <- function(tree,
     leafVJust <- 0.5
   }
   
-  # Create plot of dendrogram
+  # Create plot of dendrogram. ggdendrogram() adds its own x and y scales,
+  # and replacing them below makes ggplot2 print "Scale for x is already
+  # present", so those messages are suppressed
   suppressMessages(dendroP <- ggdendro::ggdendrogram(dendro) +
                      ggplot2::geom_label(
                        data = dendSegsLabelled,
