@@ -130,6 +130,10 @@
 * `celdaGridSearch()`'s example uses `\donttest{}` rather than `\dontrun{}`,
   and `availableModels` has an example (#422).
 
+# celda v1.30.0 (2026-11-23)
+* Bioconductor 3.24 release, with the same code as 1.29.3. The changes
+  listed above under the development version are not in this release.
+
 # celda v1.29.3 (2026-10-09)
 * The `decontX` vignette is now a short pointer to the decontX package's
   vignette, which has the full, maintained DecontX tutorial; celda no longer
