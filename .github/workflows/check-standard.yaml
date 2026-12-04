@@ -26,7 +26,7 @@ jobs:
       # Install Bioconductor devel packages. Without this, pak picks the
       # release that matches R, even inside the devel container. Update at
       # each Bioconductor release (see ADR 0004).
-      R_BIOC_VERSION: "3.24"
+      R_BIOC_VERSION: "3.25"
 
     steps:
       - uses: actions/checkout@v4
@@ -81,8 +81,8 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - {os: macOS-latest,   r: 'release'}
-          - {os: windows-latest, r: 'release'}
+          - {os: macOS-latest,   r: 'devel'}
+          - {os: windows-latest, r: 'devel'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -90,7 +90,7 @@ jobs:
       # Test the devel branch against Bioconductor devel, as the Bioconductor
       # builders do, instead of the release that matches R by default.
       # Update at each Bioconductor release (see ADR 0004).
-      R_BIOC_VERSION: "3.24"
+      R_BIOC_VERSION: "3.25"
 
     steps:
       - uses: actions/checkout@v4
