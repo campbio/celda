@@ -9,7 +9,59 @@ on:
 name: R-CMD-check
 
 jobs:
-  R-CMD-check:
+  # Linux check inside the Bioconductor devel container. This matches the
+  # environment Bioconductor's own build system uses and pulls dependencies
+  # prebuilt, so it is fast and reliable. Runs on every pull request and on
+  # pushes to devel/master.
+  linux-bioc:
+    runs-on: ubuntu-latest
+    container:
+      image: bioconductor/bioconductor_docker:devel
+
+    name: linux (bioc-devel)
+
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      R_KEEP_PKG_SOURCE: yes
+      # Install Bioconductor devel packages. Without this, pak picks the
+      # release that matches R, even inside the devel container. Update at
+      # each Bioconductor release (see ADR 0004).
+      R_BIOC_VERSION: "3.24"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            any::rcmdcheck
+            url::https://cran.r-project.org/src/contrib/Archive/dbplyr/dbplyr_2.3.4.tar.gz
+
+      - uses: r-lib/actions/check-r-package@v2
+        with:
+          # Plain R CMD check (no --as-cran): Bioconductor does not use CRAN's
+          # incoming checks, and --as-cran adds a spurious compilation-flags
+          # NOTE plus a CRAN/p3m index probe that 404s inside the container.
+          # Bioc-specific rules are covered by the separate BiocCheck workflow.
+          args: 'c("--no-manual")'
+
+      - name: Show testthat output
+        if: always()
+        run: find check -name 'testthat.Rout*' -exec cat '{}' \; || true
+        shell: bash
+
+      - name: Upload check results
+        if: failure()
+        uses: actions/upload-artifact@main
+        with:
+          name: linux-bioc-devel-results
+          path: check
+
+  # macOS and Windows run only on pull requests to devel/master, as a
+  # cross-platform gate before a branch is incorporated. They are skipped on
+  # direct pushes to devel/master (event_name == "push").
+  cross-platform:
+    if: github.event_name == 'pull_request'
     runs-on: ${{ matrix.config.os }}
 
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
@@ -20,14 +72,17 @@ jobs:
         config:
           - {os: macOS-latest,   r: 'release'}
           - {os: windows-latest, r: 'release'}
-          - {os: ubuntu-latest,   r: 'release'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # Test the devel branch against Bioconductor devel, as the Bioconductor
+      # builders do, instead of the release that matches R by default.
+      # Update at each Bioconductor release (see ADR 0004).
+      R_BIOC_VERSION: "3.24"
 
     steps:
-      - uses: actions/checkout@v2 
+      - uses: actions/checkout@v4
 
       - uses: r-lib/actions/setup-pandoc@v2
 
@@ -35,7 +90,7 @@ jobs:
         with:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
-          use-public-rspm: false
+          use-public-rspm: true
 
       - name: Install XQuartz on macOS
         if: runner.os == 'macOS'
@@ -44,6 +99,18 @@ jobs:
       - name: Install fftw3 on macOS
         if: runner.os == 'macOS'
         run: brew install fftw
+
+      - name: Link OpenSSL for source builds on macOS
+        # alabaster.base (needed through singleCellTK in Suggests) has no
+        # macOS binary; its source build links OpenSSL, which is only
+        # available from Homebrew. See ADR 0004.
+        if: runner.os == 'macOS'
+        run: |
+          brew install openssl@3
+          mkdir -p ~/.R
+          echo "LDFLAGS += -L$(brew --prefix openssl@3)/lib" >> ~/.R/Makevars
+          echo "CPPFLAGS += -I$(brew --prefix openssl@3)/include" >> ~/.R/Makevars
+        shell: bash
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:

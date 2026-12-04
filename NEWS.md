@@ -1,3 +1,41 @@
+# celda v1.29.3 (2026-10-09)
+* The `decontX` vignette is now a short pointer to the decontX package's
+  vignette, which has the full, maintained DecontX tutorial; celda no longer
+  keeps its own copy. The duplicate pkgdown article (`decontX_pbmc4k`) was
+  removed, and the site's DecontX menu entry now links to the decontX vignette
+  on Bioconductor.
+
+# celda v1.29.2 (2026-10-09)
+* Fixed the `decontX` vignette, which failed to build on Bioconductor devel
+  with "'groupClusters' not found in 'z': 6". It hard-coded cluster numbers
+  from decontX's heuristic clustering, which differ between decontX versions
+  and platforms. The vignette now maps each cell type to the cluster where its
+  marker genes are detected most often, as the decontX package's own vignette
+  does.
+
+# celda v1.29.1 (2026-09-25)
+* Replaced deprecated `ggplot2::aes_string()` (and `size` for line geoms) with
+  tidy-eval `aes()` / `linewidth` in the dimension-reduction, violin, and
+  perplexity plotting functions, silencing ggplot2 deprecation warnings
+  (#418).
+* Migrated the DecontX implementation to the standalone `decontX` Bioconductor
+  package. celda's `decontX()`, `decontXcounts()`, `plotDecontXContamination()`,
+  `plotDecontXMarkerExpression()`, `plotDecontXMarkerPercentage()`, and
+  `simulateContamination()` are now thin, backward-compatible wrappers around
+  the `decontX` package (added to `Suggests`).
+* Removed celda's DecontX C++ backend (`src/DecontX.cpp`) and dropped the
+  DecontX-only dependencies `MCMCprecision`, `scater`, `scran`, and
+  `DelayedArray` from `Imports` (`scater` retained in `Suggests` for the
+  vignettes).
+* Bioconductor release readiness: replaced `T`/`F` logical literals with
+  `TRUE`/`FALSE` in `findMarkersTree.R` (BiocCheck WARNING); added a `URL` field
+  and bumped the R dependency to `R (>= 4.6.0)` in DESCRIPTION; set
+  `LazyData: false`; added labels to unlabeled vignette knitr chunks; and added
+  the required `url` field to `_pkgdown.yml`.
+* Declared `Seurat` in `Suggests` and namespaced the `Seurat::Idents()` and
+  `Seurat::RunUMAP()` calls in `findMarkersTree()`'s Seurat-object input path,
+  clearing the remaining R CMD check "no visible global function" NOTE.
+
 # celda v1.22.1 (2024-10-29)
 * Fixed issue with enrichR not being loaded
 
