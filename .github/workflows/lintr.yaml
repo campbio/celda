@@ -10,12 +10,20 @@ jobs:
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # Use Bioconductor devel, as the other workflows do. Update at each
+      # Bioconductor release (see ADR 0004 and dev/RELEASE.md).
+      R_BIOC_VERSION: "3.25"
+      # Temporary: pak's default Bioconductor mirror (bioconductor.posit.co)
+      # has an empty 3.25 package index. Use bioconductor.org directly;
+      # remove once the Posit mirror carries 3.25.
+      R_BIOC_MIRROR: "https://bioconductor.org"
 
     steps:
       - uses: actions/checkout@v2
 
       - uses: r-lib/actions/setup-r@v2
         with:
+          r-version: 'devel'
           use-public-rspm: true
 
       - uses: r-lib/actions/setup-r-dependencies@v2
