@@ -40,10 +40,16 @@ git push campbio bioc/RELEASE_X_Y:refs/heads/RELEASE_X_Y
 The sync runs daily, or start it from the Actions tab. It picks up the new
 release once https://bioconductor.org/config.yaml names it.
 
-Then set `R_BIOC_VERSION` in `.github/workflows/check-standard.yaml` and
-`BioC-check.yaml` to the new devel version (the `devel_version` in
-config.yaml), so CI keeps testing against Bioconductor devel (ADR 0004).
-Open the change as a PR against `devel`.
+Then set `R_BIOC_VERSION` in `.github/workflows/check-standard.yaml`,
+`BioC-check.yaml`, `covr.yaml`, `lintr.yaml` and `pkgdown-check.yaml` to the
+new devel version (the `devel_version` in config.yaml), so CI keeps testing
+against Bioconductor devel (ADR 0004). Also match the R version (the matrix
+`r:` values for the macOS and Windows jobs in `check-standard.yaml` and the
+job in `BioC-check.yaml`, and `r-version:` in the other three) to the R
+that devel needs (`r_version_associated_with_devel` in config.yaml). After
+the October release, devel needs the next R, which is still R-devel, so use
+`'devel'`. After the April release, devel and release share an R version,
+so use `'release'`. Open the change as a PR against `devel`.
 
 ## After release
 
