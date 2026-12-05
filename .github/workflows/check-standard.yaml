@@ -18,7 +18,8 @@ jobs:
   linux-bioc:
     runs-on: ubuntu-latest
     container:
-      image: bioconductor/bioconductor_docker:devel
+      # The release branch's own Bioconductor container; devel uses :devel.
+      image: bioconductor/bioconductor_docker:RELEASE_3_24
 
     name: linux (bioc-devel)
 
