@@ -1,4 +1,7 @@
 # celda (development version)
+* celda installs again with RcppEigen 0.5.0 or later, whose Eigen no longer
+  has `MappedSparseMatrix`. The compiled sparse-matrix sums now use
+  `Eigen::Map<Eigen::SparseMatrix<double> >`; results don't change.
 * New `findMetaCells()` groups the cells of each sample into meta-cells:
   small sets of similar cells found with `recursiveSplitCell()` and a
   kneedle choice of K, with meta-cells smaller than `minCellMeta` merged into
@@ -129,6 +132,10 @@
   updating (#436).
 * `celdaGridSearch()`'s example uses `\donttest{}` rather than `\dontrun{}`,
   and `availableModels` has an example (#422).
+
+# celda v1.30.0 (2026-11-23)
+* Bioconductor 3.24 release, with the same code as 1.29.3. The changes
+  listed above under the development version are not in this release.
 
 # celda v1.29.3 (2026-10-09)
 * The `decontX` vignette is now a short pointer to the decontX package's
