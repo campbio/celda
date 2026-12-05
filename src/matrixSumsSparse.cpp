@@ -7,7 +7,7 @@ using namespace Rcpp;
 //Performs the same function as .colSumByGroup but for sparse matrices
 // [[Rcpp::export]]
 Rcpp::NumericMatrix colSumByGroupSparse(
-    const Eigen::MappedSparseMatrix<double> &counts,
+    const Eigen::Map<Eigen::SparseMatrix<double> > &counts,
     const IntegerVector &group,
     const int &K)
 {
@@ -28,7 +28,7 @@ Rcpp::NumericMatrix colSumByGroupSparse(
 
   for (int j = 0; j < counts.cols(); ++j)
   {
-    for (Eigen::MappedSparseMatrix<double>::InnerIterator i_(counts, j); i_; ++i_)
+    for (Eigen::Map<Eigen::SparseMatrix<double> >::InnerIterator i_(counts, j); i_; ++i_)
     {
       x(i_.index(), group[j] - 1) += i_.value();
     }
@@ -42,7 +42,7 @@ Rcpp::NumericMatrix colSumByGroupSparse(
 //Performs the same function as .rowSumByGroup but for sparse matrices
 // [[Rcpp::export]]
 Rcpp::NumericMatrix rowSumByGroupSparse(
-    const Eigen::MappedSparseMatrix<double> &counts,
+    const Eigen::Map<Eigen::SparseMatrix<double> > &counts,
     const IntegerVector &group,
     const int &L)
 {
@@ -63,7 +63,7 @@ Rcpp::NumericMatrix rowSumByGroupSparse(
   
   for (int j = 0; j < counts.cols(); ++j)
   {
-    for (Eigen::MappedSparseMatrix<double>::InnerIterator i_(counts, j); i_; ++i_)
+    for (Eigen::Map<Eigen::SparseMatrix<double> >::InnerIterator i_(counts, j); i_; ++i_)
     {
       x(group[i_.index()] - 1, j) += i_.value();
     }
@@ -83,7 +83,7 @@ Rcpp::NumericMatrix rowSumByGroupSparse(
 // as .colSumByGroupChange but for sparse matrices
 // [[Rcpp::export]]
 Rcpp::NumericMatrix colSumByGroupChangeSparse(
-    const Eigen::MappedSparseMatrix<double> &counts,
+    const Eigen::Map<Eigen::SparseMatrix<double> > &counts,
     const NumericMatrix &px,
     const IntegerVector &group,
     const IntegerVector &pgroup,
@@ -119,7 +119,7 @@ Rcpp::NumericMatrix colSumByGroupChangeSparse(
   for (int j = 0; j < counts.cols(); ++j)
   {
     if(group[j] != pgroup[j]) {
-      for (Eigen::MappedSparseMatrix<double>::InnerIterator i_(counts, j); i_; ++i_)
+      for (Eigen::Map<Eigen::SparseMatrix<double> >::InnerIterator i_(counts, j); i_; ++i_)
       {
         x(i_.index(), group[j] - 1) += i_.value();
         x(i_.index(), pgroup[j] - 1) -= i_.value();
@@ -139,7 +139,7 @@ Rcpp::NumericMatrix colSumByGroupChangeSparse(
 // as .rowSumByGroupChange but for sparse matrices
 // [[Rcpp::export]]
 Rcpp::NumericMatrix rowSumByGroupChangeSparse(
-    const Eigen::MappedSparseMatrix<double> &counts,
+    const Eigen::Map<Eigen::SparseMatrix<double> > &counts,
     const NumericMatrix &px,
     const IntegerVector &group,
     const IntegerVector &pgroup,
@@ -174,7 +174,7 @@ Rcpp::NumericMatrix rowSumByGroupChangeSparse(
   
   for (int j = 0; j < counts.cols(); ++j)
   {
-    for (Eigen::MappedSparseMatrix<double>::InnerIterator i_(counts, j); i_; ++i_)
+    for (Eigen::Map<Eigen::SparseMatrix<double> >::InnerIterator i_(counts, j); i_; ++i_)
     {
       if(group[i_.index()] != pgroup[i_.index()]) {
         x(group[i_.index()] - 1, j) += i_.value();
