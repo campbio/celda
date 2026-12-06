@@ -1,4 +1,7 @@
 # celda (development version)
+* celda installs again with RcppEigen 0.5.0 or later, whose Eigen no longer
+  has `MappedSparseMatrix`. The compiled sparse-matrix sums now use
+  `Eigen::Map<Eigen::SparseMatrix<double> >`; results don't change.
 * New `findMetaCells()` groups the cells of each sample into meta-cells:
   small sets of similar cells found with `recursiveSplitCell()` and a
   kneedle choice of K, with meta-cells smaller than `minCellMeta` merged into
