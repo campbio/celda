@@ -4,7 +4,9 @@ on:
   push:
     branches: [devel, master]
   pull_request:
-    branches: [devel, master]
+    # RELEASE_* so release fixes get checked too. A release branch keeps the
+    # R_BIOC_VERSION it had as devel, which is its own Bioconductor version.
+    branches: [devel, master, 'RELEASE_*']
 
 name: R-CMD-check
 
@@ -16,7 +18,8 @@ jobs:
   linux-bioc:
     runs-on: ubuntu-latest
     container:
-      image: bioconductor/bioconductor_docker:devel
+      # The release branch's own Bioconductor container; devel uses :devel.
+      image: bioconductor/bioconductor_docker:RELEASE_3_24
 
     name: linux (bioc-devel)
 
