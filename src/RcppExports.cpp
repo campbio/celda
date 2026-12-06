@@ -173,12 +173,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // colSumByGroupSparse
-Rcpp::NumericMatrix colSumByGroupSparse(const Eigen::MappedSparseMatrix<double>& counts, const IntegerVector& group, const int& K);
+Rcpp::NumericMatrix colSumByGroupSparse(const Eigen::Map<Eigen::SparseMatrix<double> >& counts, const IntegerVector& group, const int& K);
 RcppExport SEXP _celda_colSumByGroupSparse(SEXP countsSEXP, SEXP groupSEXP, SEXP KSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type counts(countsSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type counts(countsSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type group(groupSEXP);
     Rcpp::traits::input_parameter< const int& >::type K(KSEXP);
     rcpp_result_gen = Rcpp::wrap(colSumByGroupSparse(counts, group, K));
@@ -186,12 +186,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // rowSumByGroupSparse
-Rcpp::NumericMatrix rowSumByGroupSparse(const Eigen::MappedSparseMatrix<double>& counts, const IntegerVector& group, const int& L);
+Rcpp::NumericMatrix rowSumByGroupSparse(const Eigen::Map<Eigen::SparseMatrix<double> >& counts, const IntegerVector& group, const int& L);
 RcppExport SEXP _celda_rowSumByGroupSparse(SEXP countsSEXP, SEXP groupSEXP, SEXP LSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type counts(countsSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type counts(countsSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type group(groupSEXP);
     Rcpp::traits::input_parameter< const int& >::type L(LSEXP);
     rcpp_result_gen = Rcpp::wrap(rowSumByGroupSparse(counts, group, L));
@@ -199,12 +199,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // colSumByGroupChangeSparse
-Rcpp::NumericMatrix colSumByGroupChangeSparse(const Eigen::MappedSparseMatrix<double>& counts, const NumericMatrix& px, const IntegerVector& group, const IntegerVector& pgroup, const int& K);
+Rcpp::NumericMatrix colSumByGroupChangeSparse(const Eigen::Map<Eigen::SparseMatrix<double> >& counts, const NumericMatrix& px, const IntegerVector& group, const IntegerVector& pgroup, const int& K);
 RcppExport SEXP _celda_colSumByGroupChangeSparse(SEXP countsSEXP, SEXP pxSEXP, SEXP groupSEXP, SEXP pgroupSEXP, SEXP KSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type counts(countsSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type counts(countsSEXP);
     Rcpp::traits::input_parameter< const NumericMatrix& >::type px(pxSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type group(groupSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type pgroup(pgroupSEXP);
@@ -214,12 +214,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // rowSumByGroupChangeSparse
-Rcpp::NumericMatrix rowSumByGroupChangeSparse(const Eigen::MappedSparseMatrix<double>& counts, const NumericMatrix& px, const IntegerVector& group, const IntegerVector& pgroup, const int& L);
+Rcpp::NumericMatrix rowSumByGroupChangeSparse(const Eigen::Map<Eigen::SparseMatrix<double> >& counts, const NumericMatrix& px, const IntegerVector& group, const IntegerVector& pgroup, const int& L);
 RcppExport SEXP _celda_rowSumByGroupChangeSparse(SEXP countsSEXP, SEXP pxSEXP, SEXP groupSEXP, SEXP pgroupSEXP, SEXP LSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type counts(countsSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type counts(countsSEXP);
     Rcpp::traits::input_parameter< const NumericMatrix& >::type px(pxSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type group(groupSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type pgroup(pgroupSEXP);

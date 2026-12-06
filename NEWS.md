@@ -1,3 +1,11 @@
+# celda v1.30.1 (2026-12-05)
+* celda installs again with RcppEigen 0.5.0 or later, whose Eigen no longer
+  has `MappedSparseMatrix`. The compiled sparse-matrix sums now use
+  `Eigen::Map<Eigen::SparseMatrix<double> >`; results don't change.
+
+# celda v1.30.0 (2026-11-23)
+* Bioconductor 3.24 release, with the same code as 1.29.3.
+
 # celda v1.29.3 (2026-10-09)
 * The `decontX` vignette is now a short pointer to the decontX package's
   vignette, which has the full, maintained DecontX tutorial; celda no longer
