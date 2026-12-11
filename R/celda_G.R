@@ -545,17 +545,17 @@ setMethod("celda_G",
   }
 
   bestResult <- methods::new("celda_G",
-    clusters = list(y = yBest),
+    clusters = list(y = bestResult$y),
     params = list(
-      L = as.integer(L),
-      beta = beta,
-      delta = delta,
-      gamma = gamma,
-      countChecksum = countChecksum
+      L = as.integer(bestResult$L),
+      beta = bestResult$beta,
+      delta = bestResult$delta,
+      gamma = bestResult$gamma,
+      countChecksum = bestResult$countChecksum
     ),
-    completeLogLik = ll,
-    finalLogLik = llBest,
-    names = names
+    completeLogLik = bestResult$completeLogLik,
+    finalLogLik = bestResult$finalLogLik,
+    names = bestResult$names
   )
   if (isTRUE(reorder)) {
     bestResult <- .reorderCeldaG(counts = counts, res = bestResult)
