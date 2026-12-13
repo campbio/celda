@@ -135,7 +135,7 @@ to each feature in each module. Default 1.}
 to the number of features in each module. Default 1.}
 
 \item{minFeature}{Integer. Only attempt to split modules with more than
-this many features. Default 3.}
+this many features. Must be at least 1. Default 3.}
 
 \item{reorder}{Logical. Whether to reorder modules using hierarchical
 clustering after each model has been created. If FALSE, module numbers will

@@ -237,6 +237,17 @@ test_that(desc = "recursiveSplitCell runs when no split can be proposed", {
   expect_equal(max(runParams(noSplitCG)$K), 3)
 })
 
+test_that(desc = "minCell and minFeature must be at least 1", {
+  expect_error(
+    recursiveSplitCell(rsSim, minCell = 0, verbose = FALSE),
+    regexp = "'minCell' must be a single number of at least 1."
+  )
+  expect_error(
+    recursiveSplitModule(rsSim, minFeature = 0, verbose = FALSE),
+    regexp = "'minFeature' must be a single number of at least 1."
+  )
+})
+
 test_that(desc = "the split search gives the new label to no existing group", {
   # Label 3 is empty, so the next K is 4, which is already in use
   counts <- SummarizedExperiment::assay(altExp(rsSim), "counts")
