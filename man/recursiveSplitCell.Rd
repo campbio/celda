@@ -95,7 +95,8 @@ to use. Default "featureSubset".}
 Default \code{5}.}
 
 \item{maxK}{Integer. Maximum number of cell populations to try.
-Default \code{25}.}
+Splitting stops earlier if no cell population can be split (see
+\code{minCell}). Default \code{25}.}
 
 \item{tempL}{Integer. Number of temporary modules to identify and use in cell
 splitting. Only used if \code{yInit = NULL}. Collapsing features to a

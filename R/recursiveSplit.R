@@ -38,11 +38,27 @@
 }
 
 
-# The model with K cell populations starts from the split proposed by
-# .singleSplitZ. If no split was found, the proposal has only K - 1
-# populations and can't be used as zInit, so start from random labels.
-.zInitializeFromSplit <- function(z, K) {
-  if (length(unique(z)) == K) "predefined" else "random"
+# .singleSplitZ and .singleSplitY return the labels unchanged, with one
+# population or module fewer than requested, when nothing could be split:
+# none had more than minCell cells or minFeature features, or no 2-way
+# split was found. Then log why and return TRUE, so the caller stops
+# adding models instead of starting one from labels it can't use.
+.noSplitFound <- function(labels, n, type, logfile, verbose) {
+  if (length(unique(labels)) == n) {
+    return(FALSE)
+  }
+  if (type == "K") {
+    what <- "No cell population could be split (see 'minCell');"
+  } else {
+    what <- "No module could be split (see 'minFeature');"
+  }
+  .logMessages(date(),
+    "..", what, "stopping at", type, "=", n - 1,
+    logfile = logfile,
+    append = TRUE,
+    verbose = verbose
+  )
+  TRUE
 }
 
 
@@ -122,7 +138,8 @@
 #' @param initialK Integer. Initial number of cell populations to try.
 #' Default \code{5}.
 #' @param maxK Integer. Maximum number of cell populations to try.
-#' Default \code{25}.
+#'  Splitting stops earlier if no cell population can be split (see
+#'  \code{minCell}). Default \code{25}.
 #' @param tempL Integer. Number of temporary modules to identify and use in cell
 #'  splitting. Only used if \code{yInit = NULL}. Collapsing features to a
 #'  relatively smaller number of modules will increase the speed of clustering
@@ -579,6 +596,9 @@ setMethod("recursiveSplitCell",
         alpha = alpha,
         beta = beta
       )
+      if (.noSplitFound(tempSplit$z, currentK, "K", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_CG(counts,
         sampleLabel = sampleLabel,
         K = as.integer(currentK),
@@ -586,7 +606,7 @@ setMethod("recursiveSplitCell",
         yInit = overallY,
         zInit = tempSplit$z,
         nchains = 1,
-        zInitialize = .zInitializeFromSplit(tempSplit$z, currentK),
+        zInitialize = "predefined",
         yInitialize = "predefined",
         splitOnLast = FALSE,
         stopIter = 5,
@@ -723,11 +743,14 @@ setMethod("recursiveSplitCell",
         alpha = alpha,
         beta = beta
       )
+      if (.noSplitFound(tempSplit$z, currentK, "K", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_C(countsY,
         sampleLabel = sampleLabel,
         K = as.integer(currentK),
         nchains = 1,
-        zInitialize = .zInitializeFromSplit(tempSplit$z, currentK),
+        zInitialize = "predefined",
         alpha = alpha,
         beta = beta,
         stopIter = 5,
@@ -816,11 +839,14 @@ setMethod("recursiveSplitCell",
         alpha = alpha,
         beta = beta
       )
+      if (.noSplitFound(tempSplit$z, currentK, "K", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_C(counts,
         sampleLabel = sampleLabel,
         K = as.integer(currentK),
         nchains = 1,
-        zInitialize = .zInitializeFromSplit(tempSplit$z, currentK),
+        zInitialize = "predefined",
         alpha = alpha,
         beta = beta,
         stopIter = 5,
@@ -947,7 +973,8 @@ setMethod("recursiveSplitCell",
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
 #' @param initialL Integer. Initial number of modules.
-#' @param maxL Integer. Maximum number of modules.
+#' @param maxL Integer. Maximum number of modules. Splitting stops earlier if
+#'  no module can be split (see \code{minFeature}). Default 100.
 #' @param tempK Integer. Number of temporary cell populations to identify and
 #'  use in module splitting. Only used if \code{zInit = NULL} Collapsing cells
 #'  to a relatively smaller number of cell popluations will increase the
@@ -1428,6 +1455,9 @@ setMethod("recursiveSplitModule",
         delta = delta,
         gamma = gamma
       )
+      if (.noSplitFound(tempSplit$y, currentL, "L", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_CG(
         counts,
         L = currentL,
@@ -1531,6 +1561,9 @@ setMethod("recursiveSplitModule",
         delta = delta,
         gamma = gamma
       )
+      if (.noSplitFound(tempSplit$y, currentL, "L", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_G(
         countsZ,
         L = currentL,
@@ -1638,6 +1671,9 @@ setMethod("recursiveSplitModule",
         delta = delta,
         gamma = gamma
       )
+      if (.noSplitFound(tempSplit$y, currentL, "L", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_G(
         counts,
         L = currentL,

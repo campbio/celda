@@ -93,7 +93,8 @@ to use. Default "featureSubset".}
 
 \item{initialL}{Integer. Initial number of modules.}
 
-\item{maxL}{Integer. Maximum number of modules.}
+\item{maxL}{Integer. Maximum number of modules. Splitting stops earlier if
+no module can be split (see \code{minFeature}). Default 100.}
 
 \item{tempK}{Integer. Number of temporary cell populations to identify and
 use in module splitting. Only used if \code{zInit = NULL} Collapsing cells

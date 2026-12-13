@@ -207,34 +207,40 @@ test_that(desc = "recursiveSplitCell starts each K from the proposed split", {
     )
     expect_gt(length(starts), 0)
     expect_length(starts, length(splits))
-    modes <- vapply(starts, function(x) x[["zInitialize"]], character(1))
-    expect_true(any(modes == "predefined"))
     for (i in seq_along(starts)) {
+      expect_identical(starts[[i]][["zInitialize"]], "predefined")
       expect_identical(starts[[i]][["zInit"]], splits[[i]])
-      if (length(unique(splits[[i]])) == starts[[i]][["K"]]) {
-        expect_identical(starts[[i]][["zInitialize"]], "predefined")
-      }
     }
   }
 })
 
-test_that(desc = "recursiveSplitCell runs when no split can be proposed", {
-  # Part of #483: with no split, the K + 1 model can't start from zInit
-  local_mocked_bindings(
-    .singleSplitZ = function(counts, z, s, K, ...) list(ll = -Inf, z = z)
-  )
-  noSplitC <- expect_no_error(recursiveSplitCell(rsSim,
-    initialK = 2, maxK = 3, verbose = FALSE
-  ))
-  expect_equal(max(runParams(noSplitC)$K), 3)
-  noSplitTempL <- expect_no_error(recursiveSplitCell(rsSim,
-    initialK = 2, maxK = 3, tempL = 6, verbose = FALSE
-  ))
-  expect_equal(max(runParams(noSplitTempL)$K), 3)
-  noSplitCG <- expect_no_error(recursiveSplitCell(rsSim,
-    initialK = 2, maxK = 3, yInit = rsY, verbose = FALSE
-  ))
-  expect_equal(max(runParams(noSplitCG)$K), 3)
+test_that(desc = "recursiveSplitCell stops when nothing can be split", {
+  # Part of #483 and #485: with no population bigger than minCell, there is
+  # no split to start the next model from, so splitting stops at initialK
+  for (args in list(list(), list(tempL = 6), list(yInit = rsY))) {
+    cellLog <- withr::local_tempfile(fileext = ".log")
+    noSplit <- do.call(recursiveSplitCell, c(list(rsSim,
+      initialK = 2, maxK = 4, minCell = 1000, logfile = cellLog,
+      verbose = TRUE
+    ), args))
+    expect_identical(runParams(noSplit)$K, 2L)
+    expect_true(any(grepl("No cell population could be split",
+      readLines(cellLog))))
+  }
+})
+
+test_that(desc = "recursiveSplitModule stops when nothing can be split", {
+  # Part of #485: with no module bigger than minFeature, splitting stops at
+  # initialL instead of failing
+  for (args in list(list(), list(tempK = NULL), list(zInit = rsZ))) {
+    moduleLog <- withr::local_tempfile(fileext = ".log")
+    noSplit <- do.call(recursiveSplitModule, c(list(rsSim,
+      initialL = 3, maxL = 5, minFeature = 1000, logfile = moduleLog,
+      verbose = TRUE
+    ), args))
+    expect_identical(runParams(noSplit)$L, 3L)
+    expect_true(any(grepl("No module could be split", readLines(moduleLog))))
+  }
 })
 
 test_that(desc = "minCell and minFeature must be at least 1", {
