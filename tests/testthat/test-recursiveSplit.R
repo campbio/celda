@@ -177,3 +177,146 @@ test_that(desc = "plotRPC says why one K or L value can't be plotted", {
     fixed = TRUE
   )
 })
+
+test_that(desc = "recursiveSplitCell starts each K from the proposed split", {
+  # Regression test for #483: the split from .singleSplitZ was passed as
+  # zInit but ignored because zInitialize was "random"
+  realSplit <- .singleSplitZ
+  realCeldaC <- .celda_C
+  splits <- list()
+  starts <- list()
+  local_mocked_bindings(
+    .singleSplitZ = function(...) {
+      res <- realSplit(...)
+      splits[[length(splits) + 1]] <<- res$z
+      res
+    },
+    .celda_C = function(...) {
+      args <- list(...)
+      if (!is.null(args[["zInit"]])) {
+        starts[[length(starts) + 1]] <<- args[c("K", "zInitialize", "zInit")]
+      }
+      realCeldaC(...)
+    }
+  )
+  for (tempL in list(NULL, 6)) {
+    splits <- list()
+    starts <- list()
+    recursiveSplitCell(rsSim,
+      initialK = 2, maxK = 4, tempL = tempL, verbose = FALSE
+    )
+    expect_gt(length(starts), 0)
+    expect_length(starts, length(splits))
+    modes <- vapply(starts, function(x) x[["zInitialize"]], character(1))
+    expect_true(any(modes == "predefined"))
+    for (i in seq_along(starts)) {
+      expect_identical(starts[[i]][["zInit"]], splits[[i]])
+      if (length(unique(splits[[i]])) == starts[[i]][["K"]]) {
+        expect_identical(starts[[i]][["zInitialize"]], "predefined")
+      }
+    }
+  }
+})
+
+test_that(desc = "recursiveSplitCell runs when no split can be proposed", {
+  # Part of #483: with no split, the K + 1 model can't start from zInit
+  local_mocked_bindings(
+    .singleSplitZ = function(counts, z, s, K, ...) list(ll = -Inf, z = z)
+  )
+  noSplitC <- expect_no_error(recursiveSplitCell(rsSim,
+    initialK = 2, maxK = 3, verbose = FALSE
+  ))
+  expect_equal(max(runParams(noSplitC)$K), 3)
+  noSplitTempL <- expect_no_error(recursiveSplitCell(rsSim,
+    initialK = 2, maxK = 3, tempL = 6, verbose = FALSE
+  ))
+  expect_equal(max(runParams(noSplitTempL)$K), 3)
+  noSplitCG <- expect_no_error(recursiveSplitCell(rsSim,
+    initialK = 2, maxK = 3, yInit = rsY, verbose = FALSE
+  ))
+  expect_equal(max(runParams(noSplitCG)$K), 3)
+})
+
+test_that(desc = "recursiveSplitCell passes minCell to the split search", {
+  # Regression test for #485
+  realSplit <- .singleSplitZ
+  used <- integer(0)
+  local_mocked_bindings(
+    .singleSplitZ = function(counts, z, s, K, minCell = 3, alpha = 1,
+                             beta = 1) {
+      used <<- c(used, minCell)
+      realSplit(counts, z, s, K, minCell = minCell, alpha = alpha,
+        beta = beta)
+    }
+  )
+  recursiveSplitCell(rsSim, initialK = 2, maxK = 3, minCell = 7,
+    verbose = FALSE)
+  recursiveSplitCell(rsSim, initialK = 2, maxK = 3, minCell = 7, tempL = 6,
+    verbose = FALSE)
+  recursiveSplitCell(rsSim, initialK = 2, maxK = 3, minCell = 7, yInit = rsY,
+    verbose = FALSE)
+  expect_gte(length(used), 3)
+  expect_true(all(used == 7))
+})
+
+test_that(desc = "recursiveSplitModule passes minFeature to the split search", {
+  # Regression test for #485
+  realSplit <- .singleSplitY
+  used <- integer(0)
+  local_mocked_bindings(
+    .singleSplitY = function(counts, y, L, minFeature = 3, beta = 1,
+                             delta = 1, gamma = 1) {
+      used <<- c(used, minFeature)
+      realSplit(counts, y, L, minFeature = minFeature, beta = beta,
+        delta = delta, gamma = gamma)
+    }
+  )
+  recursiveSplitModule(rsSim, initialL = 3, maxL = 4, minFeature = 7,
+    verbose = FALSE)
+  recursiveSplitModule(rsSim, initialL = 3, maxL = 4, minFeature = 7,
+    tempK = NULL, verbose = FALSE)
+  recursiveSplitModule(rsSim, initialL = 3, maxL = 4, minFeature = 7,
+    zInit = rsZ, verbose = FALSE)
+  expect_gte(length(used), 3)
+  expect_true(all(used == 7))
+})
+
+test_that(desc = "recursiveSplitCell writes progress only to logfile", {
+  # Regression test for #486
+  cellLog <- withr::local_tempfile(fileext = ".log")
+  expect_silent(recursiveSplitCell(rsSim,
+    initialK = 2, maxK = 3, tempL = 6, logfile = cellLog, verbose = TRUE
+  ))
+  expect_true(any(grepl("Calculating perplexity", readLines(cellLog))))
+})
+
+test_that(desc = "recursiveSplitModule writes progress only to logfile", {
+  # Regression test for #486, for each of the three module branches
+  defaultLog <- withr::local_tempfile(fileext = ".log")
+  expect_silent(recursiveSplitModule(rsSim,
+    initialL = 3, maxL = 4, logfile = defaultLog, verbose = TRUE
+  ))
+  noTempKLog <- withr::local_tempfile(fileext = ".log")
+  expect_silent(recursiveSplitModule(rsSim,
+    initialL = 3, maxL = 4, tempK = NULL, logfile = noTempKLog,
+    verbose = TRUE
+  ))
+  zInitLog <- withr::local_tempfile(fileext = ".log")
+  expect_silent(recursiveSplitModule(rsSim,
+    initialL = 3, maxL = 4, zInit = rsZ, logfile = zInitLog, verbose = TRUE
+  ))
+  for (logFile in c(defaultLog, noTempKLog, zInitLog)) {
+    logLines <- readLines(logFile)
+    expect_true(any(grepl("Created module", logLines)))
+    expect_true(any(grepl("Calculating perplexity", logLines)))
+  }
+})
+
+test_that(desc = "recursiveSplitCell's first tempL model log-likelihood uses K", {
+  # Regression test for #487: it was computed with K + 1 clusters
+  firstModel <- resList(rsCellC)[[1]]
+  counts <- SummarizedExperiment::assay(altExp(rsCellC), "counts")
+  expect_equal(bestLogLikelihood(firstModel), logLikelihood(counts, firstModel))
+  expect_equal(runParams(rsCellC)$log_likelihood[1],
+    bestLogLikelihood(firstModel))
+})
