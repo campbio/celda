@@ -17,7 +17,8 @@
   `recursiveSplitModule()` now take effect; 3 was always used (#485).
   Only populations with more than `minCell` cells, or modules with more
   than `minFeature` features, are split; the docs said "at least". Both
-  must now be at least 1. Results with the default of 3 don't change.
+  must now be positive integers. Results with the default of 3 don't
+  change.
 * `recursiveSplitCell()` and `recursiveSplitModule()` now write every
   progress message to `logfile` when it is set. Some went to the console
   (#486).

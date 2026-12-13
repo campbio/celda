@@ -243,14 +243,14 @@ test_that(desc = "recursiveSplitModule stops when nothing can be split", {
   }
 })
 
-test_that(desc = "minCell and minFeature must be at least 1", {
+test_that(desc = "minCell and minFeature must be positive integers", {
   expect_error(
     recursiveSplitCell(rsSim, minCell = 0, verbose = FALSE),
-    regexp = "'minCell' must be a single number of at least 1."
+    regexp = "'minCell' must be a positive integer."
   )
   expect_error(
     recursiveSplitModule(rsSim, minFeature = 0, verbose = FALSE),
-    regexp = "'minFeature' must be a single number of at least 1."
+    regexp = "'minFeature' must be a positive integer."
   )
 })
 

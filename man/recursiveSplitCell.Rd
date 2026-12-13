@@ -126,7 +126,7 @@ to the number of features in each module. Only used if \code{yInit} is set.
 Default 1.}
 
 \item{minCell}{Integer. Only attempt to split cell populations with more
-than this many cells. Must be at least 1. Default 3.}
+than this many cells. Must be a positive integer. Default 3.}
 
 \item{reorder}{Logical. Whether to reorder cell populations using
 hierarchical clustering after each model has been created. If FALSE, cell

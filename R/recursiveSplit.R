@@ -62,15 +62,6 @@
 }
 
 
-# A 2-way split needs at least 2 cells or features, so minCell and
-# minFeature must be at least 1
-.checkMinSplitSize <- function(x, name) {
-  if (!is.numeric(x) || length(x) != 1 || is.na(x) || x < 1) {
-    stop("'", name, "' must be a single number of at least 1.")
-  }
-}
-
-
 .singleSplitY <- function(counts,
                           y,
                           L,
@@ -162,7 +153,7 @@
 #'  to the number of features in each module. Only used if \code{yInit} is set.
 #'  Default 1.
 #' @param minCell Integer. Only attempt to split cell populations with more
-#'  than this many cells. Must be at least 1. Default 3.
+#'  than this many cells. Must be a positive integer. Default 3.
 #' @param reorder Logical. Whether to reorder cell populations using
 #'  hierarchical clustering after each model has been created. If FALSE, cell
 #'  populations numbers will correspond to the split which created the cell
@@ -514,7 +505,10 @@ setMethod("recursiveSplitCell",
                                numResample,
                                logfile,
                                verbose) {
-  .checkMinSplitSize(minCell, "minCell")
+  # A 2-way split needs at least 2 cells, so minCell must be at least 1
+  if (!.isPositiveInteger(minCell)) {
+    stop("'minCell' must be a positive integer.")
+  }
 
   .logMessages(paste(rep("=", 50), collapse = ""),
     logfile = logfile,
@@ -1007,7 +1001,7 @@ setMethod("recursiveSplitCell",
 #' @param gamma Numeric. Concentration parameter for Eta. Adds a pseudocount
 #'  to the number of features in each module. Default 1.
 #' @param minFeature Integer. Only attempt to split modules with more than
-#'  this many features. Must be at least 1. Default 3.
+#'  this many features. Must be a positive integer. Default 3.
 #' @param reorder Logical. Whether to reorder modules using hierarchical
 #'  clustering after each model has been created. If FALSE, module numbers will
 #'  correspond to the split which created the module (i.e. 'L15' was created at
@@ -1356,7 +1350,10 @@ setMethod("recursiveSplitModule",
                                  logfile = NULL,
                                  doResampling = FALSE,
                                  numResample = 5) {
-  .checkMinSplitSize(minFeature, "minFeature")
+  # A 2-way split needs at least 2 features, so minFeature must be at least 1
+  if (!.isPositiveInteger(minFeature)) {
+    stop("'minFeature' must be a positive integer.")
+  }
 
   .logMessages(paste(rep("=", 50), collapse = ""),
     logfile = logfile,
