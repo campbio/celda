@@ -219,7 +219,7 @@ findMetaCells <- function(
       nPoints = kneePoint
     )
     # A knee at maxK usually means maxK was too small for this sample
-    if (bestK == max(perplexDf$K)) {
+    if (bestK == sampleMaxK) {
       warning("Sample '", s, "': selected K is at maxK (", bestK,
         "); the upper bound is binding, not the curve.",
         call. = FALSE
