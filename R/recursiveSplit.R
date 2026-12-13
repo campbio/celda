@@ -5,6 +5,9 @@
                           minCell = 3,
                           alpha = 1,
                           beta = 1) {
+  # Relabel to 1, ..., K - 1 so that label K, given to the new population,
+  # isn't already used when z has a gap (an empty population)
+  z <- as.integer(factor(z))
   zTa <- tabulate(z, K)
   zToSplit <- which(zTa > minCell)
   bestZ <- z
@@ -50,6 +53,9 @@
                           beta = 1,
                           delta = 1,
                           gamma = 1) {
+  # Relabel to 1, ..., L - 1 so that label L, given to the new module,
+  # isn't already used when y has a gap (an empty module)
+  y <- as.integer(factor(y))
   yTa <- tabulate(y, L)
   yToSplit <- which(yTa > minFeature)
 

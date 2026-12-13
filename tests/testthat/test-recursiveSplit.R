@@ -237,6 +237,17 @@ test_that(desc = "recursiveSplitCell runs when no split can be proposed", {
   expect_equal(max(runParams(noSplitCG)$K), 3)
 })
 
+test_that(desc = "the split search gives the new label to no existing group", {
+  # Label 3 is empty, so the next K is 4, which is already in use
+  counts <- SummarizedExperiment::assay(altExp(rsSim), "counts")
+  zGap <- c(1L, 2L, 4L, 4L)[rsZ]
+  zSplit <- .singleSplitZ(counts, zGap, rep(1L, ncol(counts)), K = 4)
+  expect_length(unique(zSplit$z), 4)
+  yGap <- c(1L, 2L, 4L, 4L, 5L, 6L)[rsY]
+  ySplit <- .singleSplitY(counts, yGap, L = 6)
+  expect_length(unique(ySplit$y), 6)
+})
+
 test_that(desc = "recursiveSplitCell passes minCell to the split search", {
   # Regression test for #485
   realSplit <- .singleSplitZ
