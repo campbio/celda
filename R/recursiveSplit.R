@@ -689,7 +689,7 @@ setMethod("recursiveSplitCell",
     currentK <- length(unique(celdaClusters(modelInitial)$z)) + 1
     overallZ <- as.integer(celdaClusters(modelInitial)$z)
     ll <- .logLikelihoodcelda_C(
-      counts, s, overallZ, currentK,
+      counts, s, overallZ, params(modelInitial)$K,
       alpha, beta
     )
     modelInitial@params$countChecksum <- countChecksum
