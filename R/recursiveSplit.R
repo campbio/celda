@@ -35,6 +35,14 @@
 }
 
 
+# The model with K cell populations starts from the split proposed by
+# .singleSplitZ. If no split was found, the proposal has only K - 1
+# populations and can't be used as zInit, so start from random labels.
+.zInitializeFromSplit <- function(z, K) {
+  if (length(unique(z)) == K) "predefined" else "random"
+}
+
+
 .singleSplitY <- function(counts,
                           y,
                           L,
@@ -562,7 +570,7 @@ setMethod("recursiveSplitCell",
         yInit = overallY,
         zInit = tempSplit$z,
         nchains = 1,
-        zInitialize = "predefined",
+        zInitialize = .zInitializeFromSplit(tempSplit$z, currentK),
         yInitialize = "predefined",
         splitOnLast = FALSE,
         stopIter = 5,
@@ -703,7 +711,7 @@ setMethod("recursiveSplitCell",
         sampleLabel = sampleLabel,
         K = as.integer(currentK),
         nchains = 1,
-        zInitialize = "random",
+        zInitialize = .zInitializeFromSplit(tempSplit$z, currentK),
         alpha = alpha,
         beta = beta,
         stopIter = 5,
@@ -796,7 +804,7 @@ setMethod("recursiveSplitCell",
         sampleLabel = sampleLabel,
         K = as.integer(currentK),
         nchains = 1,
-        zInitialize = "random",
+        zInitialize = .zInitializeFromSplit(tempSplit$z, currentK),
         alpha = alpha,
         beta = beta,
         stopIter = 5,
