@@ -312,7 +312,7 @@ test_that(desc = "recursiveSplitModule writes progress only to logfile", {
   }
 })
 
-test_that(desc = "recursiveSplitCell's first tempL model log-likelihood uses K", {
+test_that(desc = "recursiveSplitCell first tempL model logLik uses its K", {
   # Regression test for #487: it was computed with K + 1 clusters
   firstModel <- resList(rsCellC)[[1]]
   counts <- SummarizedExperiment::assay(altExp(rsCellC), "counts")
