@@ -48,9 +48,9 @@
     return(FALSE)
   }
   if (type == "K") {
-    what <- "No cell population could be split (see 'minCell');"
+    what <- "No cell population could be split further;"
   } else {
-    what <- "No module could be split (see 'minFeature');"
+    what <- "No module could be split further;"
   }
   .logMessages(date(),
     "..", what, "stopping at", type, "=", n - 1,

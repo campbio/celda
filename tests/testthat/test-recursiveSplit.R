@@ -256,6 +256,7 @@ test_that(desc = "minCell and minFeature must be positive integers", {
 
 test_that(desc = "the split search gives the new label to no existing group", {
   # Label 3 is empty, so the next K is 4, which is already in use
+  withr::local_seed(12345)
   counts <- SummarizedExperiment::assay(altExp(rsSim), "counts")
   zGap <- c(1L, 2L, 4L, 4L)[rsZ]
   zSplit <- .singleSplitZ(counts, zGap, rep(1L, ncol(counts)), K = 4)
