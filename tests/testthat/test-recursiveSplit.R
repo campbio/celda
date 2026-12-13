@@ -423,7 +423,10 @@ test_that(desc = "recursiveSplit lists each K or L once after an empty group", {
     .celda_G = function(...) {
       args <- list(...)
       fit <- realCeldaG(...)
-      initial <- is.null(args[["yInit"]]) && identical(args[["L"]], 3)
+      # Only the initial module model: no yInit, and not the temporary
+      # modules from .initializeSplitY, which set yInitialize
+      initial <- is.null(args[["yInit"]]) &&
+        is.null(args[["yInitialize"]]) && identical(args[["L"]], 3)
       if (initial) dropLastGroup(fit) else fit
     }
   )

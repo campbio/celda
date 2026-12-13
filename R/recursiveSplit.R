@@ -80,14 +80,15 @@
 # a model of the same class with the proposed split y instead, which has all
 # L modules, and its log-likelihood on counts, so the next split starts from
 # L modules. The cell loops fall back to the proposed z the same way.
-.modelFromSplitY <- function(model, counts, y) {
+.modelFromSplitY <- function(model, counts, y, reorder) {
   p <- params(model)
+  y <- as.integer(y)
   if (methods::is(model, "celda_CG")) {
     z <- celdaClusters(model)$z
     ll <- .logLikelihoodcelda_CG(counts, as.integer(sampleLabel(model)),
       as.integer(z), y, p$K, p$L, p$alpha, p$beta, p$delta, p$gamma
     )
-    methods::new("celda_CG",
+    res <- methods::new("celda_CG",
       clusters = list(z = z, y = y),
       params = p,
       completeLogLik = ll,
@@ -95,16 +96,23 @@
       sampleLabel = sampleLabel(model),
       names = matrixNames(model)
     )
+    if (isTRUE(reorder)) {
+      res <- .reorderCeldaCG(counts = counts, res = res)
+    }
   } else {
     ll <- .logLikelihoodcelda_G(counts, y, p$L, p$beta, p$delta, p$gamma)
-    methods::new("celda_G",
+    res <- methods::new("celda_G",
       clusters = list(y = y),
       params = p,
       completeLogLik = ll,
       finalLogLik = ll,
       names = matrixNames(model)
     )
+    if (isTRUE(reorder)) {
+      res <- .reorderCeldaG(counts = counts, res = res)
+    }
   }
+  res
 }
 
 
@@ -1517,7 +1525,8 @@ setMethod("recursiveSplitModule",
         reorder = reorder
       )
       if (length(unique(celdaClusters(tempModel)$y)) < currentL) {
-        tempModel <- .modelFromSplitY(tempModel, counts, tempSplit$y)
+        tempModel <- .modelFromSplitY(tempModel, counts, tempSplit$y,
+          reorder)
       }
       overallY <- as.integer(celdaClusters(tempModel)$y)
 
@@ -1623,7 +1632,8 @@ setMethod("recursiveSplitModule",
         reorder = reorder
       )
       if (length(unique(celdaClusters(tempModel)$y)) < currentL) {
-        tempModel <- .modelFromSplitY(tempModel, countsZ, tempSplit$y)
+        tempModel <- .modelFromSplitY(tempModel, countsZ, tempSplit$y,
+          reorder)
       }
       overallY <- as.integer(celdaClusters(tempModel)$y)
 
@@ -1736,7 +1746,8 @@ setMethod("recursiveSplitModule",
         reorder = reorder
       )
       if (length(unique(celdaClusters(tempModel)$y)) < currentL) {
-        tempModel <- .modelFromSplitY(tempModel, counts, tempSplit$y)
+        tempModel <- .modelFromSplitY(tempModel, counts, tempSplit$y,
+          reorder)
       }
       overallY <- as.integer(celdaClusters(tempModel)$y)
 
