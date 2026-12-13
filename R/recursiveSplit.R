@@ -880,7 +880,7 @@ setMethod("recursiveSplitCell",
       ".. Calculating perplexity",
       append = TRUE,
       verbose = verbose,
-      logfile = NULL
+      logfile = logfile
     )
     celdaRes <- resamplePerplexity(counts, celdaRes,
                                    doResampling = doResampling,
@@ -1437,7 +1437,7 @@ setMethod("recursiveSplitModule",
         bestLogLikelihood(tempModel),
         append = TRUE,
         verbose = verbose,
-        logfile = NULL
+        logfile = logfile
       )
       resList <- c(resList, list(tempModel))
       currentL <- currentL + 1
@@ -1573,7 +1573,7 @@ setMethod("recursiveSplitModule",
         bestLogLikelihood(tempModel),
         append = TRUE,
         verbose = verbose,
-        logfile = NULL
+        logfile = logfile
       )
       resList <- c(resList, list(tempModel))
       currentL <- currentL + 1
@@ -1644,7 +1644,7 @@ setMethod("recursiveSplitModule",
         bestLogLikelihood(tempModel),
         append = TRUE,
         verbose = verbose,
-        logfile = NULL
+        logfile = logfile
       )
       resList <- c(resList, list(tempModel))
       currentL <- currentL + 1
@@ -1682,7 +1682,7 @@ setMethod("recursiveSplitModule",
       ".. Calculating perplexity",
       append = TRUE,
       verbose = verbose,
-      logfile = NULL
+      logfile = logfile
     )
     celdaRes <- resamplePerplexity(counts, celdaRes,
                                    doResampling = doResampling,
