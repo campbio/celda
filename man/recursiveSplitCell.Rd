@@ -124,8 +124,8 @@ to each feature in each module. Only used if \code{yInit} is set. Default 1.}
 to the number of features in each module. Only used if \code{yInit} is set.
 Default 1.}
 
-\item{minCell}{Integer. Only attempt to split cell populations with at
-least this many cells.}
+\item{minCell}{Integer. Only attempt to split cell populations with more
+than this many cells. Default 3.}
 
 \item{reorder}{Logical. Whether to reorder cell populations using
 hierarchical clustering after each model has been created. If FALSE, cell

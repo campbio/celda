@@ -134,8 +134,8 @@ to each feature in each module. Default 1.}
 \item{gamma}{Numeric. Concentration parameter for Eta. Adds a pseudocount
 to the number of features in each module. Default 1.}
 
-\item{minFeature}{Integer. Only attempt to split modules with at least this
-many features.}
+\item{minFeature}{Integer. Only attempt to split modules with more than
+this many features. Default 3.}
 
 \item{reorder}{Logical. Whether to reorder modules using hierarchical
 clustering after each model has been created. If FALSE, module numbers will

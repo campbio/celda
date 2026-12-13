@@ -129,8 +129,8 @@
 #' @param gamma Numeric. Concentration parameter for Eta. Adds a pseudocount
 #'  to the number of features in each module. Only used if \code{yInit} is set.
 #'  Default 1.
-#' @param minCell Integer. Only attempt to split cell populations with at
-#'  least this many cells.
+#' @param minCell Integer. Only attempt to split cell populations with more
+#'  than this many cells. Default 3.
 #' @param reorder Logical. Whether to reorder cell populations using
 #'  hierarchical clustering after each model has been created. If FALSE, cell
 #'  populations numbers will correspond to the split which created the cell
@@ -559,7 +559,7 @@ setMethod("recursiveSplitCell",
         overallZ,
         s,
         currentK,
-        minCell = 3,
+        minCell = minCell,
         alpha = alpha,
         beta = beta
       )
@@ -703,7 +703,7 @@ setMethod("recursiveSplitCell",
         overallZ,
         s,
         currentK,
-        minCell = 3,
+        minCell = minCell,
         alpha = alpha,
         beta = beta
       )
@@ -796,7 +796,7 @@ setMethod("recursiveSplitCell",
         overallZ,
         s,
         currentK,
-        minCell = 3,
+        minCell = minCell,
         alpha = alpha,
         beta = beta
       )
@@ -963,8 +963,8 @@ setMethod("recursiveSplitCell",
 #'  to each feature in each module. Default 1.
 #' @param gamma Numeric. Concentration parameter for Eta. Adds a pseudocount
 #'  to the number of features in each module. Default 1.
-#' @param minFeature Integer. Only attempt to split modules with at least this
-#'  many features.
+#' @param minFeature Integer. Only attempt to split modules with more than
+#'  this many features. Default 3.
 #' @param reorder Logical. Whether to reorder modules using hierarchical
 #'  clustering after each model has been created. If FALSE, module numbers will
 #'  correspond to the split which created the module (i.e. 'L15' was created at
@@ -1406,7 +1406,7 @@ setMethod("recursiveSplitModule",
         countsZ,
         overallY,
         currentL,
-        minFeature = 3,
+        minFeature = minFeature,
         beta = beta,
         delta = delta,
         gamma = gamma
@@ -1509,7 +1509,7 @@ setMethod("recursiveSplitModule",
         countsZ,
         overallY,
         currentL,
-        minFeature = 3,
+        minFeature = minFeature,
         beta = beta,
         delta = delta,
         gamma = gamma
@@ -1616,7 +1616,7 @@ setMethod("recursiveSplitModule",
         counts,
         overallY,
         currentL,
-        minFeature = 3,
+        minFeature = minFeature,
         beta = beta,
         delta = delta,
         gamma = gamma
