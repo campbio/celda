@@ -349,3 +349,62 @@ test_that(desc = "recursiveSplitCell first tempL model logLik uses its K", {
   expect_equal(runParams(rsCellC)$log_likelihood[1],
     bestLogLikelihood(firstModel))
 })
+
+# Rebuild a fitted model with its highest population or module merged into
+# group 1, as if that group had emptied during sampling
+dropLastGroup <- function(fit) {
+  ll <- bestLogLikelihood(fit)
+  if (is(fit, "celda_CG")) {
+    y <- as.integer(celdaClusters(fit)$y)
+    y[y == max(y)] <- 1L
+    methods::new("celda_CG",
+      clusters = list(z = celdaClusters(fit)$z, y = y),
+      params = params(fit), completeLogLik = ll, finalLogLik = ll,
+      sampleLabel = sampleLabel(fit), names = matrixNames(fit)
+    )
+  } else if (is(fit, "celda_G")) {
+    y <- as.integer(celdaClusters(fit)$y)
+    y[y == max(y)] <- 1L
+    methods::new("celda_G",
+      clusters = list(y = y), params = params(fit), completeLogLik = ll,
+      finalLogLik = ll, names = matrixNames(fit)
+    )
+  } else {
+    z <- as.integer(celdaClusters(fit)$z)
+    z[z == max(z)] <- 1L
+    methods::new("celda_C",
+      clusters = list(z = z), params = params(fit), completeLogLik = ll,
+      finalLogLik = ll, sampleLabel = sampleLabel(fit),
+      names = matrixNames(fit)
+    )
+  }
+}
+
+test_that(desc = "recursiveSplitModule carries on when a module empties", {
+  # The first L + 1 model loses a module; splitting should go on from the
+  # proposed split rather than stop or repeat L
+  realCeldaG <- .celda_G
+  realCeldaCG <- .celda_CG
+  nLoopFits <- 0
+  dropFirst <- function(fit, args) {
+    if (is.null(args[["yInit"]])) {
+      return(fit)
+    }
+    nLoopFits <<- nLoopFits + 1
+    if (nLoopFits == 1) dropLastGroup(fit) else fit
+  }
+  local_mocked_bindings(
+    .celda_G = function(...) dropFirst(realCeldaG(...), list(...)),
+    .celda_CG = function(...) dropFirst(realCeldaCG(...), list(...))
+  )
+  for (args in list(list(), list(tempK = NULL), list(zInit = rsZ))) {
+    nLoopFits <- 0
+    res <- do.call(recursiveSplitModule, c(list(rsSim,
+      initialL = 3, maxL = 5, verbose = FALSE
+    ), args))
+    expect_identical(runParams(res)$L, 3:5)
+    for (mod in resList(res)[-1]) {
+      expect_length(unique(celdaClusters(mod)$y), params(mod)$L)
+    }
+  }
+})
