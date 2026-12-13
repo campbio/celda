@@ -1,4 +1,20 @@
 # celda (development version)
+* `recursiveSplitCell()` without `yInit` now starts each model with K + 1
+  cell populations from the split it proposes. It started from random
+  labels instead, which made the log-likelihood and perplexity curves
+  across K noisy (#483). When no split can be proposed, the model still
+  starts from random labels, so runs with `yInit` no longer stop with an
+  error in that case. With `tempL`, the first model's log-likelihood is
+  now computed for its own K rather than K + 1 (#487). Results change for
+  `recursiveSplitCell()` without `yInit` and for `findMetaCells()`.
+* `minCell` in `recursiveSplitCell()` and `minFeature` in
+  `recursiveSplitModule()` now take effect; 3 was always used (#485).
+  Only populations with more than `minCell` cells, or modules with more
+  than `minFeature` features, are split; the docs said "at least".
+  Results with the default of 3 don't change.
+* `recursiveSplitCell()` and `recursiveSplitModule()` now write every
+  progress message to `logfile` when it is set. Some went to the console
+  (#486).
 * `celda_G()` and `celda_CG()` now return the chain with the highest
   log-likelihood when `nchains > 1`. They returned the last chain instead
   (#482). The same fix applies inside module initialization
