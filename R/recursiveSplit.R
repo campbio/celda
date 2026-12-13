@@ -62,6 +62,20 @@
 }
 
 
+# Add a model from a split loop to the results. The initial model can have
+# empty populations or modules, so the next model's K (or L) can be at or
+# below it; then replace it, so that each K or L is listed once.
+.addModel <- function(resList, model, type) {
+  last <- length(resList)
+  if (params(model)[[type]] <= params(resList[[last]])[[type]]) {
+    resList[[last]] <- model
+  } else {
+    resList <- c(resList, list(model))
+  }
+  resList
+}
+
+
 # A model from a module split loop can lose a module during sampling. Return
 # a model of the same class with the proposed split y instead, which has all
 # L modules, and its log-likelihood on counts, so the next split starts from
@@ -685,7 +699,7 @@ setMethod("recursiveSplitCell",
         )
       }
 
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "K")
       .logMessages(date(),
         ".. Current cell population",
         currentK,
@@ -812,7 +826,7 @@ setMethod("recursiveSplitCell",
         names = names
       )
 
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "K")
       .logMessages(date(),
         ".. Current cell population",
         currentK,
@@ -905,7 +919,7 @@ setMethod("recursiveSplitCell",
         )
       }
 
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "K")
       .logMessages(date(),
         ".. Current cell population",
         currentK,
@@ -1518,7 +1532,7 @@ setMethod("recursiveSplitModule",
         verbose = verbose,
         logfile = logfile
       )
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "L")
       currentL <- currentL + 1
     }
 
@@ -1660,7 +1674,7 @@ setMethod("recursiveSplitModule",
         verbose = verbose,
         logfile = logfile
       )
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "L")
       currentL <- currentL + 1
     }
 
@@ -1737,7 +1751,7 @@ setMethod("recursiveSplitModule",
         verbose = verbose,
         logfile = logfile
       )
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "L")
       currentL <- currentL + 1
     }
 

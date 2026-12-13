@@ -12,7 +12,10 @@
   a K in the results, and `recursiveSplitModule()` and
   `recursiveSplitCell()` with `yInit` stopped with an error. A split also
   no longer merges into an existing population or module when the initial
-  model has an empty one. `findMetaCells()` warns that the selected K is
+  model has an empty one. `recursiveSplitModule()` carries on when a
+  module empties during fitting, instead of stopping with an error, and
+  each K or L is listed once even when the initial model has an empty
+  population or module. `findMetaCells()` warns that the selected K is
   at `maxK` only when splitting reached `maxK`.
 * `minCell` in `recursiveSplitCell()` and `minFeature` in
   `recursiveSplitModule()` now take effect; 3 was always used (#485).

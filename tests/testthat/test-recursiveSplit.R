@@ -408,3 +408,31 @@ test_that(desc = "recursiveSplitModule carries on when a module empties", {
     }
   }
 })
+
+test_that(desc = "recursiveSplit lists each K or L once after an empty group", {
+  # The initial model has an empty population or module, so the first
+  # split model has the same K or L; it replaces the initial model
+  realCeldaC <- .celda_C
+  realCeldaG <- .celda_G
+  local_mocked_bindings(
+    .celda_C = function(...) {
+      args <- list(...)
+      fit <- realCeldaC(...)
+      if (identical(args[["zInitialize"]], "split")) dropLastGroup(fit) else fit
+    },
+    .celda_G = function(...) {
+      args <- list(...)
+      fit <- realCeldaG(...)
+      initial <- is.null(args[["yInit"]]) && identical(args[["L"]], 3)
+      if (initial) dropLastGroup(fit) else fit
+    }
+  )
+  for (tempL in list(NULL, 6)) {
+    res <- recursiveSplitCell(rsSim,
+      initialK = 3, maxK = 5, tempL = tempL, verbose = FALSE
+    )
+    expect_identical(runParams(res)$K, 3:5)
+  }
+  res <- recursiveSplitModule(rsSim, initialL = 3, maxL = 5, verbose = FALSE)
+  expect_identical(runParams(res)$L, 3:5)
+})
