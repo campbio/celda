@@ -805,20 +805,20 @@ setMethod("celda_CG",
 
   ## Peform reordering on final Z and Y assigments:
   bestResult <- methods::new("celda_CG",
-    clusters = list(z = zBest, y = yBest),
+    clusters = list(z = bestResult$z, y = bestResult$y),
     params = list(
-      K = as.integer(K),
-      L = as.integer(L),
-      alpha = alpha,
-      beta = beta,
-      delta = delta,
-      gamma = gamma,
-      countChecksum = countChecksum
+      K = as.integer(bestResult$K),
+      L = as.integer(bestResult$L),
+      alpha = bestResult$alpha,
+      beta = bestResult$beta,
+      delta = bestResult$delta,
+      gamma = bestResult$gamma,
+      countChecksum = bestResult$countChecksum
     ),
-    completeLogLik = ll,
-    finalLogLik = llBest,
-    sampleLabel = sampleLabel,
-    names = names
+    completeLogLik = bestResult$completeLogLik,
+    finalLogLik = bestResult$finalLogLik,
+    sampleLabel = bestResult$sampleLabel,
+    names = bestResult$names
   )
   if (isTRUE(reorder)) {
     bestResult <- .reorderCeldaCG(counts = counts, res = bestResult)
