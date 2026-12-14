@@ -36,8 +36,12 @@ jobs:
           # mirror of Bioconductor git, so its tests still run, and skip
           # scran (a Suggests of decontX) and singleCellTK (not used in CI).
           # Remove each line once its package is back in 3.25.
+          # TEMPORARY (#531): BiocParallel 1.49.0 doesn't build from source
+          # with BH 1.93.0-1 (CRAN, 2026-12-14); see
+          # Bioconductor/BiocParallel#290. Use BH 1.90.0-1 until it does.
           extra-packages: |
             any::covr
+            url::https://cran.r-project.org/src/contrib/Archive/BH/BH_1.90.0-1.tar.gz
             bioc/decontX@devel
             scran=?ignore
             singleCellTK=?ignore
