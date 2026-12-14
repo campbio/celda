@@ -345,7 +345,9 @@ test_that(desc = "recursiveSplitCell first tempL model logLik uses its K", {
   # Regression test for #487: it was computed with K + 1 clusters
   firstModel <- resList(rsCellC)[[1]]
   counts <- SummarizedExperiment::assay(altExp(rsCellC), "counts")
-  expect_equal(bestLogLikelihood(firstModel), logLikelihood(counts, firstModel))
+  expectedLL <- logLikelihood(counts, firstModel)
+  expect_equal(bestLogLikelihood(firstModel), expectedLL)
+  expect_equal(runParams(rsCellC)$log_likelihood[1], expectedLL)
 })
 
 # celda_G models with the default tempK, L varies
@@ -357,14 +359,18 @@ test_that(desc = "recursiveSplitModule first tempK model logLik uses counts", {
   # Regression test for #524: it was computed on the collapsed counts
   firstModel <- resList(rsModuleG)[[1]]
   counts <- SummarizedExperiment::assay(altExp(rsModuleG), "counts")
-  expect_equal(bestLogLikelihood(firstModel), logLikelihood(counts, firstModel))
+  expectedLL <- logLikelihood(counts, firstModel)
+  expect_equal(bestLogLikelihood(firstModel), expectedLL)
+  expect_equal(runParams(rsModuleG)$log_likelihood[1], expectedLL)
 })
 
 test_that(desc = "recursiveSplit first tempL or tempK model has counts names", {
-  # Regression test for #525: it had the names of the collapsed counts
+  # Regression test for #525: it had no feature or cell names
   for (res in list(rsCellC, rsModuleG)) {
-    models <- resList(res)
-    expect_identical(matrixNames(models[[1]]), matrixNames(models[[2]]))
+    counts <- SummarizedExperiment::assay(altExp(res), "counts")
+    firstNames <- matrixNames(resList(res)[[1]])
+    expect_identical(firstNames$row, rownames(counts))
+    expect_identical(firstNames$column, colnames(counts))
   }
 })
 

@@ -11,7 +11,8 @@
   populations, so the first `log_likelihood` in `runParams()` was on a
   different scale (#524). The first model from `recursiveSplitModule()`
   with `tempK` and from `recursiveSplitCell()` with `tempL` now has the
-  feature and cell names of the counts; it had none (#525). Cell populations and modules don't change.
+  feature and cell names of the counts; it had none (#525). Cell
+  populations and modules don't change.
 * `recursiveSplitCell()` and `recursiveSplitModule()` now stop, with a log
   message, when no cell population or module can be split, so they can
   return fewer models than `maxK` or `maxL`. Before,
