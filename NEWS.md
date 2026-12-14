@@ -5,6 +5,14 @@
   across K noisy (#483). With `tempL`, the first model's log-likelihood is
   now computed for its own K rather than K + 1 (#487). Results change for
   `recursiveSplitCell()` without `yInit` and for `findMetaCells()`.
+* `recursiveSplitModule()` with `tempK` (the default) now computes the
+  first model's log-likelihood on the full counts, like the later
+  models. It was computed on the counts collapsed to `tempK` cell
+  populations, so the first `log_likelihood` in `runParams()` was on a
+  different scale (#524). The first model from `recursiveSplitModule()`
+  with `tempK` and from `recursiveSplitCell()` with `tempL` now has the
+  feature and cell names of the counts; it had the names of the
+  collapsed counts (#525). Cell populations and modules don't change.
 * `recursiveSplitCell()` and `recursiveSplitModule()` now stop, with a log
   message, when no cell population or module can be split, so they can
   return fewer models than `maxK` or `maxL`. Before,
