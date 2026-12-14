@@ -199,3 +199,37 @@ test_that(desc = "Testing plotCeldaViolin with celda_CG", {
     violin <- plotCeldaViolin(modelCG, features = "Gene_1")
     expect_is(violin, "ggplot")
 })
+
+# GitHub issue #482: celda_CG must return the best chain, not the last one
+test_that("celda_CG returns the chain with the highest log-likelihood", {
+  simCG <- simulateCells("celda_CG", K = 3, L = 5, C = 50, G = 100, S = 2,
+    seed = 1)
+  simCG <- selectFeatures(simCG, 0, 0)
+
+  # Chains run one after another from a single RNG stream, so three
+  # single-chain runs from the same starting seed reproduce each chain.
+  # Random module initialization and no splitting keep each chain
+  # independent of the multi-chain .celda_G() calls made inside those steps.
+  set.seed(1)
+  multiChain <- celda_CG(simCG, sampleLabel = simCG$celda_sample_label,
+    K = 3, L = 5, maxIter = 20, nchains = 3, yInitialize = "random",
+    splitOnIter = -1, splitOnLast = FALSE, seed = NULL, verbose = FALSE)
+  set.seed(1)
+  singleChains <- lapply(seq(3), function(i) {
+    celda_CG(simCG, sampleLabel = simCG$celda_sample_label,
+      K = 3, L = 5, maxIter = 20, nchains = 1, yInitialize = "random",
+      splitOnIter = -1, splitOnLast = FALSE, seed = NULL, verbose = FALSE)
+  })
+  chainLogLik <- vapply(singleChains, bestLogLikelihood, numeric(1))
+
+  # The best chain must not be the last one, or the test can't fail
+  best <- which.max(chainLogLik)
+  expect_lt(best, 3L)
+  expect_equal(bestLogLikelihood(multiChain), max(chainLogLik))
+  expect_equal(celdaClusters(multiChain),
+    celdaClusters(singleChains[[best]]))
+  expect_equal(celdaModules(multiChain),
+    celdaModules(singleChains[[best]]))
+  expect_equal(logLikelihoodHistory(multiChain),
+    logLikelihoodHistory(singleChains[[best]]))
+})
