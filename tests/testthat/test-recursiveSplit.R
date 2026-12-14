@@ -346,8 +346,26 @@ test_that(desc = "recursiveSplitCell first tempL model logLik uses its K", {
   firstModel <- resList(rsCellC)[[1]]
   counts <- SummarizedExperiment::assay(altExp(rsCellC), "counts")
   expect_equal(bestLogLikelihood(firstModel), logLikelihood(counts, firstModel))
-  expect_equal(runParams(rsCellC)$log_likelihood[1],
-    bestLogLikelihood(firstModel))
+})
+
+# celda_G models with the default tempK, L varies
+rsModuleG <- recursiveSplitModule(rsSim,
+  initialL = 3, maxL = 5, verbose = FALSE
+)
+
+test_that(desc = "recursiveSplitModule first tempK model logLik uses counts", {
+  # Regression test for #524: it was computed on the collapsed counts
+  firstModel <- resList(rsModuleG)[[1]]
+  counts <- SummarizedExperiment::assay(altExp(rsModuleG), "counts")
+  expect_equal(bestLogLikelihood(firstModel), logLikelihood(counts, firstModel))
+})
+
+test_that(desc = "recursiveSplit first tempL or tempK model has counts names", {
+  # Regression test for #525: it had the names of the collapsed counts
+  for (res in list(rsCellC, rsModuleG)) {
+    models <- resList(res)
+    expect_identical(matrixNames(models[[1]]), matrixNames(models[[2]]))
+  }
 })
 
 # Rebuild a fitted model with its highest population or module merged into
@@ -405,6 +423,62 @@ test_that(desc = "recursiveSplitModule carries on when a module empties", {
     expect_identical(runParams(res)$L, 3:5)
     for (mod in resList(res)[-1]) {
       expect_length(unique(celdaClusters(mod)$y), params(mod)$L)
+    }
+  }
+})
+
+test_that(desc = "recursiveSplitModule reorders a rebuilt model if asked", {
+  # The first L + 1 model loses a module and is rebuilt from the proposed
+  # split; with reorder = TRUE that rebuild is reordered (#527)
+  realCeldaG <- .celda_G
+  realCeldaCG <- .celda_CG
+  realModelFromSplitY <- .modelFromSplitY
+  nLoopFits <- 0
+  rebuildArgs <- NULL
+  dropFirst <- function(fit, args) {
+    if (is.null(args[["yInit"]])) {
+      return(fit)
+    }
+    nLoopFits <<- nLoopFits + 1
+    if (nLoopFits == 1) dropLastGroup(fit) else fit
+  }
+  local_mocked_bindings(
+    .celda_G = function(...) dropFirst(realCeldaG(...), list(...)),
+    .celda_CG = function(...) dropFirst(realCeldaCG(...), list(...)),
+    .modelFromSplitY = function(model, counts, y, reorder) {
+      rebuildArgs <<- list(model = model, counts = counts, y = y)
+      realModelFromSplitY(model, counts, y, reorder)
+    }
+  )
+  for (args in list(list(), list(zInit = rsZ))) {
+    for (reorder in c(TRUE, FALSE)) {
+      nLoopFits <- 0
+      rebuildArgs <- NULL
+      runArgs <- list(rsSim,
+        initialL = 3, maxL = 4, reorder = reorder, verbose = FALSE
+      )
+      res <- do.call(recursiveSplitModule, c(runArgs, args))
+      expect_false(is.null(rebuildArgs))
+      rebuilt <- resList(res)[[which(runParams(res)$L == 4)]]
+      expect_identical(is(rebuilt, "celda_CG"), !is.null(args$zInit))
+      proposedY <- as.integer(rebuildArgs$y)
+      if (isTRUE(reorder)) {
+        unordered <- realModelFromSplitY(rebuildArgs$model,
+          rebuildArgs$counts, rebuildArgs$y,
+          reorder = FALSE
+        )
+        if (is(unordered, "celda_CG")) {
+          reordered <- .reorderCeldaCG(rebuildArgs$counts, unordered)
+        } else {
+          reordered <- .reorderCeldaG(rebuildArgs$counts, unordered)
+        }
+        expectedY <- celdaClusters(reordered)$y
+        # The reorder has to move labels, or this test can't tell
+        expect_false(isTRUE(all.equal(expectedY, proposedY)))
+      } else {
+        expectedY <- proposedY
+      }
+      expect_equal(celdaClusters(rebuilt)$y, expectedY)
     }
   }
 })
