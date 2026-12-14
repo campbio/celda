@@ -95,7 +95,8 @@ to use. Default "featureSubset".}
 Default \code{5}.}
 
 \item{maxK}{Integer. Maximum number of cell populations to try.
-Default \code{25}.}
+Splitting stops earlier if no cell population can be split (see
+\code{minCell}). Default \code{25}.}
 
 \item{tempL}{Integer. Number of temporary modules to identify and use in cell
 splitting. Only used if \code{yInit = NULL}. Collapsing features to a
@@ -124,8 +125,8 @@ to each feature in each module. Only used if \code{yInit} is set. Default 1.}
 to the number of features in each module. Only used if \code{yInit} is set.
 Default 1.}
 
-\item{minCell}{Integer. Only attempt to split cell populations with at
-least this many cells.}
+\item{minCell}{Integer. Only attempt to split cell populations with more
+than this many cells. Must be a positive integer. Default 3.}
 
 \item{reorder}{Logical. Whether to reorder cell populations using
 hierarchical clustering after each model has been created. If FALSE, cell

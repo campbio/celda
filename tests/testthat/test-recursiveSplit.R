@@ -177,3 +177,265 @@ test_that(desc = "plotRPC says why one K or L value can't be plotted", {
     fixed = TRUE
   )
 })
+
+test_that(desc = "recursiveSplitCell starts each K from the proposed split", {
+  # Regression test for #483: the split from .singleSplitZ was passed as
+  # zInit but ignored because zInitialize was "random"
+  realSplit <- .singleSplitZ
+  realCeldaC <- .celda_C
+  splits <- list()
+  starts <- list()
+  local_mocked_bindings(
+    .singleSplitZ = function(...) {
+      res <- realSplit(...)
+      splits[[length(splits) + 1]] <<- res$z
+      res
+    },
+    .celda_C = function(...) {
+      args <- list(...)
+      if (!is.null(args[["zInit"]])) {
+        starts[[length(starts) + 1]] <<- args[c("K", "zInitialize", "zInit")]
+      }
+      realCeldaC(...)
+    }
+  )
+  for (tempL in list(NULL, 6)) {
+    splits <- list()
+    starts <- list()
+    recursiveSplitCell(rsSim,
+      initialK = 2, maxK = 4, tempL = tempL, verbose = FALSE
+    )
+    expect_gt(length(starts), 0)
+    expect_length(starts, length(splits))
+    for (i in seq_along(starts)) {
+      expect_identical(starts[[i]][["zInitialize"]], "predefined")
+      expect_identical(starts[[i]][["zInit"]], splits[[i]])
+    }
+  }
+})
+
+test_that(desc = "recursiveSplitCell stops when nothing can be split", {
+  # Part of #483 and #485: with no population bigger than minCell, there is
+  # no split to start the next model from, so splitting stops at initialK
+  for (args in list(list(), list(tempL = 6), list(yInit = rsY))) {
+    cellLog <- withr::local_tempfile(fileext = ".log")
+    noSplit <- do.call(recursiveSplitCell, c(list(rsSim,
+      initialK = 2, maxK = 4, minCell = 1000, logfile = cellLog,
+      verbose = TRUE
+    ), args))
+    expect_identical(runParams(noSplit)$K, 2L)
+    expect_true(any(grepl("No cell population could be split",
+      readLines(cellLog))))
+  }
+})
+
+test_that(desc = "recursiveSplitModule stops when nothing can be split", {
+  # Part of #485: with no module bigger than minFeature, splitting stops at
+  # initialL instead of failing
+  for (args in list(list(), list(tempK = NULL), list(zInit = rsZ))) {
+    moduleLog <- withr::local_tempfile(fileext = ".log")
+    noSplit <- do.call(recursiveSplitModule, c(list(rsSim,
+      initialL = 3, maxL = 5, minFeature = 1000, logfile = moduleLog,
+      verbose = TRUE
+    ), args))
+    expect_identical(runParams(noSplit)$L, 3L)
+    expect_true(any(grepl("No module could be split", readLines(moduleLog))))
+  }
+})
+
+test_that(desc = "minCell and minFeature must be positive integers", {
+  expect_error(
+    recursiveSplitCell(rsSim, minCell = 0, verbose = FALSE),
+    regexp = "'minCell' must be a positive integer."
+  )
+  expect_error(
+    recursiveSplitModule(rsSim, minFeature = 0, verbose = FALSE),
+    regexp = "'minFeature' must be a positive integer."
+  )
+})
+
+test_that(desc = "the split search gives the new label to no existing group", {
+  # Label 3 is empty, so the next K is 4, which is already in use
+  withr::local_seed(12345)
+  counts <- SummarizedExperiment::assay(altExp(rsSim), "counts")
+  zGap <- c(1L, 2L, 4L, 4L)[rsZ]
+  zSplit <- .singleSplitZ(counts, zGap, rep(1L, ncol(counts)), K = 4)
+  expect_length(unique(zSplit$z), 4)
+  yGap <- c(1L, 2L, 4L, 4L, 5L, 6L)[rsY]
+  ySplit <- .singleSplitY(counts, yGap, L = 6)
+  expect_length(unique(ySplit$y), 6)
+})
+
+test_that(desc = "recursiveSplitCell passes minCell to the split search", {
+  # Regression test for #485
+  realSplit <- .singleSplitZ
+  used <- integer(0)
+  local_mocked_bindings(
+    .singleSplitZ = function(counts, z, s, K, minCell = 3, alpha = 1,
+                             beta = 1) {
+      used <<- c(used, minCell)
+      realSplit(counts, z, s, K, minCell = minCell, alpha = alpha,
+        beta = beta)
+    }
+  )
+  recursiveSplitCell(rsSim, initialK = 2, maxK = 3, minCell = 7,
+    verbose = FALSE)
+  recursiveSplitCell(rsSim, initialK = 2, maxK = 3, minCell = 7, tempL = 6,
+    verbose = FALSE)
+  recursiveSplitCell(rsSim, initialK = 2, maxK = 3, minCell = 7, yInit = rsY,
+    verbose = FALSE)
+  expect_gte(length(used), 3)
+  expect_true(all(used == 7))
+})
+
+test_that(desc = "recursiveSplitModule passes minFeature to the split search", {
+  # Regression test for #485
+  realSplit <- .singleSplitY
+  used <- integer(0)
+  local_mocked_bindings(
+    .singleSplitY = function(counts, y, L, minFeature = 3, beta = 1,
+                             delta = 1, gamma = 1) {
+      used <<- c(used, minFeature)
+      realSplit(counts, y, L, minFeature = minFeature, beta = beta,
+        delta = delta, gamma = gamma)
+    }
+  )
+  recursiveSplitModule(rsSim, initialL = 3, maxL = 4, minFeature = 7,
+    verbose = FALSE)
+  recursiveSplitModule(rsSim, initialL = 3, maxL = 4, minFeature = 7,
+    tempK = NULL, verbose = FALSE)
+  recursiveSplitModule(rsSim, initialL = 3, maxL = 4, minFeature = 7,
+    zInit = rsZ, verbose = FALSE)
+  expect_gte(length(used), 3)
+  expect_true(all(used == 7))
+})
+
+test_that(desc = "recursiveSplitCell writes progress only to logfile", {
+  # Regression test for #486
+  cellLog <- withr::local_tempfile(fileext = ".log")
+  expect_silent(recursiveSplitCell(rsSim,
+    initialK = 2, maxK = 3, tempL = 6, logfile = cellLog, verbose = TRUE
+  ))
+  expect_true(any(grepl("Calculating perplexity", readLines(cellLog))))
+})
+
+test_that(desc = "recursiveSplitModule writes progress only to logfile", {
+  # Regression test for #486, for each of the three module branches
+  defaultLog <- withr::local_tempfile(fileext = ".log")
+  expect_silent(recursiveSplitModule(rsSim,
+    initialL = 3, maxL = 4, logfile = defaultLog, verbose = TRUE
+  ))
+  noTempKLog <- withr::local_tempfile(fileext = ".log")
+  expect_silent(recursiveSplitModule(rsSim,
+    initialL = 3, maxL = 4, tempK = NULL, logfile = noTempKLog,
+    verbose = TRUE
+  ))
+  zInitLog <- withr::local_tempfile(fileext = ".log")
+  expect_silent(recursiveSplitModule(rsSim,
+    initialL = 3, maxL = 4, zInit = rsZ, logfile = zInitLog, verbose = TRUE
+  ))
+  for (logFile in c(defaultLog, noTempKLog, zInitLog)) {
+    logLines <- readLines(logFile)
+    expect_true(any(grepl("Created module", logLines)))
+    expect_true(any(grepl("Calculating perplexity", logLines)))
+  }
+})
+
+test_that(desc = "recursiveSplitCell first tempL model logLik uses its K", {
+  # Regression test for #487: it was computed with K + 1 clusters
+  firstModel <- resList(rsCellC)[[1]]
+  counts <- SummarizedExperiment::assay(altExp(rsCellC), "counts")
+  expect_equal(bestLogLikelihood(firstModel), logLikelihood(counts, firstModel))
+  expect_equal(runParams(rsCellC)$log_likelihood[1],
+    bestLogLikelihood(firstModel))
+})
+
+# Rebuild a fitted model with its highest population or module merged into
+# group 1, as if that group had emptied during sampling
+dropLastGroup <- function(fit) {
+  ll <- bestLogLikelihood(fit)
+  if (is(fit, "celda_CG")) {
+    y <- as.integer(celdaClusters(fit)$y)
+    y[y == max(y)] <- 1L
+    methods::new("celda_CG",
+      clusters = list(z = celdaClusters(fit)$z, y = y),
+      params = params(fit), completeLogLik = ll, finalLogLik = ll,
+      sampleLabel = sampleLabel(fit), names = matrixNames(fit)
+    )
+  } else if (is(fit, "celda_G")) {
+    y <- as.integer(celdaClusters(fit)$y)
+    y[y == max(y)] <- 1L
+    methods::new("celda_G",
+      clusters = list(y = y), params = params(fit), completeLogLik = ll,
+      finalLogLik = ll, names = matrixNames(fit)
+    )
+  } else {
+    z <- as.integer(celdaClusters(fit)$z)
+    z[z == max(z)] <- 1L
+    methods::new("celda_C",
+      clusters = list(z = z), params = params(fit), completeLogLik = ll,
+      finalLogLik = ll, sampleLabel = sampleLabel(fit),
+      names = matrixNames(fit)
+    )
+  }
+}
+
+test_that(desc = "recursiveSplitModule carries on when a module empties", {
+  # The first L + 1 model loses a module; splitting should go on from the
+  # proposed split rather than stop or repeat L
+  realCeldaG <- .celda_G
+  realCeldaCG <- .celda_CG
+  nLoopFits <- 0
+  dropFirst <- function(fit, args) {
+    if (is.null(args[["yInit"]])) {
+      return(fit)
+    }
+    nLoopFits <<- nLoopFits + 1
+    if (nLoopFits == 1) dropLastGroup(fit) else fit
+  }
+  local_mocked_bindings(
+    .celda_G = function(...) dropFirst(realCeldaG(...), list(...)),
+    .celda_CG = function(...) dropFirst(realCeldaCG(...), list(...))
+  )
+  for (args in list(list(), list(tempK = NULL), list(zInit = rsZ))) {
+    nLoopFits <- 0
+    res <- do.call(recursiveSplitModule, c(list(rsSim,
+      initialL = 3, maxL = 5, verbose = FALSE
+    ), args))
+    expect_identical(runParams(res)$L, 3:5)
+    for (mod in resList(res)[-1]) {
+      expect_length(unique(celdaClusters(mod)$y), params(mod)$L)
+    }
+  }
+})
+
+test_that(desc = "recursiveSplit lists each K or L once after an empty group", {
+  # The initial model has an empty population or module, so the first
+  # split model has the same K or L; it replaces the initial model
+  realCeldaC <- .celda_C
+  realCeldaG <- .celda_G
+  local_mocked_bindings(
+    .celda_C = function(...) {
+      args <- list(...)
+      fit <- realCeldaC(...)
+      if (identical(args[["zInitialize"]], "split")) dropLastGroup(fit) else fit
+    },
+    .celda_G = function(...) {
+      args <- list(...)
+      fit <- realCeldaG(...)
+      # Only the initial module model: no yInit, and not the temporary
+      # modules from .initializeSplitY, which set yInitialize
+      initial <- is.null(args[["yInit"]]) &&
+        is.null(args[["yInitialize"]]) && identical(args[["L"]], 3)
+      if (initial) dropLastGroup(fit) else fit
+    }
+  )
+  for (tempL in list(NULL, 6)) {
+    res <- recursiveSplitCell(rsSim,
+      initialK = 3, maxK = 5, tempL = tempL, verbose = FALSE
+    )
+    expect_identical(runParams(res)$K, 3:5)
+  }
+  res <- recursiveSplitModule(rsSim, initialL = 3, maxL = 5, verbose = FALSE)
+  expect_identical(runParams(res)$L, 3:5)
+})

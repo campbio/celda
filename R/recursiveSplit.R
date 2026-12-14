@@ -5,6 +5,9 @@
                           minCell = 3,
                           alpha = 1,
                           beta = 1) {
+  # Relabel to 1, ..., K - 1 so that label K, given to the new population,
+  # isn't already used when z has a gap (an empty population)
+  z <- as.integer(factor(z))
   zTa <- tabulate(z, K)
   zToSplit <- which(zTa > minCell)
   bestZ <- z
@@ -35,6 +38,84 @@
 }
 
 
+# .singleSplitZ and .singleSplitY return the labels unchanged, with one
+# population or module fewer than requested, when nothing could be split:
+# none had more than minCell cells or minFeature features, or no 2-way
+# split was found. Then log why and return TRUE, so the caller stops
+# adding models instead of starting one from labels it can't use.
+.noSplitFound <- function(labels, n, type, logfile, verbose) {
+  if (length(unique(labels)) == n) {
+    return(FALSE)
+  }
+  if (type == "K") {
+    what <- "No cell population could be split further;"
+  } else {
+    what <- "No module could be split further;"
+  }
+  .logMessages(date(),
+    "..", what, "stopping at", type, "=", n - 1,
+    logfile = logfile,
+    append = TRUE,
+    verbose = verbose
+  )
+  TRUE
+}
+
+
+# Add a model from a split loop to the results. The initial model can have
+# empty populations or modules, so the next model's K (or L) can be at or
+# below it; then replace it, so that each K or L is listed once.
+.addModel <- function(resList, model, type) {
+  last <- length(resList)
+  if (params(model)[[type]] <= params(resList[[last]])[[type]]) {
+    resList[[last]] <- model
+  } else {
+    resList <- c(resList, list(model))
+  }
+  resList
+}
+
+
+# A model from a module split loop can lose a module during sampling. Return
+# a model of the same class with the proposed split y instead, which has all
+# L modules, and its log-likelihood on counts, so the next split starts from
+# L modules. The cell loops fall back to the proposed z the same way.
+.modelFromSplitY <- function(model, counts, y, reorder) {
+  p <- params(model)
+  y <- as.integer(y)
+  if (methods::is(model, "celda_CG")) {
+    z <- celdaClusters(model)$z
+    ll <- .logLikelihoodcelda_CG(counts, as.integer(sampleLabel(model)),
+      as.integer(z), y, p$K, p$L, p$alpha, p$beta, p$delta, p$gamma
+    )
+    res <- methods::new("celda_CG",
+      clusters = list(z = z, y = y),
+      params = p,
+      completeLogLik = ll,
+      finalLogLik = ll,
+      sampleLabel = sampleLabel(model),
+      names = matrixNames(model)
+    )
+    if (isTRUE(reorder)) {
+      res <- .reorderCeldaCG(counts = counts, res = res)
+    }
+  } else {
+    ll <- .logLikelihoodcelda_G(counts, y, p$L, p$beta, p$delta, p$gamma)
+    res <- methods::new("celda_G",
+      clusters = list(y = y),
+      params = p,
+      completeLogLik = ll,
+      finalLogLik = ll,
+      names = matrixNames(model)
+    )
+    if (isTRUE(reorder)) {
+      res <- .reorderCeldaG(counts = counts, res = res)
+    }
+  }
+  res
+}
+
+
 .singleSplitY <- function(counts,
                           y,
                           L,
@@ -42,6 +123,9 @@
                           beta = 1,
                           delta = 1,
                           gamma = 1) {
+  # Relabel to 1, ..., L - 1 so that label L, given to the new module,
+  # isn't already used when y has a gap (an empty module)
+  y <- as.integer(factor(y))
   yTa <- tabulate(y, L)
   yToSplit <- which(yTa > minFeature)
 
@@ -99,7 +183,8 @@
 #' @param initialK Integer. Initial number of cell populations to try.
 #' Default \code{5}.
 #' @param maxK Integer. Maximum number of cell populations to try.
-#' Default \code{25}.
+#'  Splitting stops earlier if no cell population can be split (see
+#'  \code{minCell}). Default \code{25}.
 #' @param tempL Integer. Number of temporary modules to identify and use in cell
 #'  splitting. Only used if \code{yInit = NULL}. Collapsing features to a
 #'  relatively smaller number of modules will increase the speed of clustering
@@ -121,8 +206,8 @@
 #' @param gamma Numeric. Concentration parameter for Eta. Adds a pseudocount
 #'  to the number of features in each module. Only used if \code{yInit} is set.
 #'  Default 1.
-#' @param minCell Integer. Only attempt to split cell populations with at
-#'  least this many cells.
+#' @param minCell Integer. Only attempt to split cell populations with more
+#'  than this many cells. Must be a positive integer. Default 3.
 #' @param reorder Logical. Whether to reorder cell populations using
 #'  hierarchical clustering after each model has been created. If FALSE, cell
 #'  populations numbers will correspond to the split which created the cell
@@ -474,6 +559,10 @@ setMethod("recursiveSplitCell",
                                numResample,
                                logfile,
                                verbose) {
+  # A 2-way split needs at least 2 cells, so minCell must be at least 1
+  if (!.isPositiveInteger(minCell)) {
+    stop("'minCell' must be a positive integer.")
+  }
 
   .logMessages(paste(rep("=", 50), collapse = ""),
     logfile = logfile,
@@ -551,10 +640,13 @@ setMethod("recursiveSplitCell",
         overallZ,
         s,
         currentK,
-        minCell = 3,
+        minCell = minCell,
         alpha = alpha,
         beta = beta
       )
+      if (.noSplitFound(tempSplit$z, currentK, "K", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_CG(counts,
         sampleLabel = sampleLabel,
         K = as.integer(currentK),
@@ -615,7 +707,7 @@ setMethod("recursiveSplitCell",
         )
       }
 
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "K")
       .logMessages(date(),
         ".. Current cell population",
         currentK,
@@ -681,7 +773,7 @@ setMethod("recursiveSplitCell",
     currentK <- length(unique(celdaClusters(modelInitial)$z)) + 1
     overallZ <- as.integer(celdaClusters(modelInitial)$z)
     ll <- .logLikelihoodcelda_C(
-      counts, s, overallZ, currentK,
+      counts, s, overallZ, params(modelInitial)$K,
       alpha, beta
     )
     modelInitial@params$countChecksum <- countChecksum
@@ -695,15 +787,18 @@ setMethod("recursiveSplitCell",
         overallZ,
         s,
         currentK,
-        minCell = 3,
+        minCell = minCell,
         alpha = alpha,
         beta = beta
       )
+      if (.noSplitFound(tempSplit$z, currentK, "K", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_C(countsY,
         sampleLabel = sampleLabel,
         K = as.integer(currentK),
         nchains = 1,
-        zInitialize = "random",
+        zInitialize = "predefined",
         alpha = alpha,
         beta = beta,
         stopIter = 5,
@@ -739,7 +834,7 @@ setMethod("recursiveSplitCell",
         names = names
       )
 
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "K")
       .logMessages(date(),
         ".. Current cell population",
         currentK,
@@ -788,15 +883,18 @@ setMethod("recursiveSplitCell",
         overallZ,
         s,
         currentK,
-        minCell = 3,
+        minCell = minCell,
         alpha = alpha,
         beta = beta
       )
+      if (.noSplitFound(tempSplit$z, currentK, "K", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_C(counts,
         sampleLabel = sampleLabel,
         K = as.integer(currentK),
         nchains = 1,
-        zInitialize = "random",
+        zInitialize = "predefined",
         alpha = alpha,
         beta = beta,
         stopIter = 5,
@@ -829,7 +927,7 @@ setMethod("recursiveSplitCell",
         )
       }
 
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "K")
       .logMessages(date(),
         ".. Current cell population",
         currentK,
@@ -872,7 +970,7 @@ setMethod("recursiveSplitCell",
       ".. Calculating perplexity",
       append = TRUE,
       verbose = verbose,
-      logfile = NULL
+      logfile = logfile
     )
     celdaRes <- resamplePerplexity(counts, celdaRes,
                                    doResampling = doResampling,
@@ -923,7 +1021,8 @@ setMethod("recursiveSplitCell",
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
 #' @param initialL Integer. Initial number of modules.
-#' @param maxL Integer. Maximum number of modules.
+#' @param maxL Integer. Maximum number of modules. Splitting stops earlier if
+#'  no module can be split (see \code{minFeature}). Default 100.
 #' @param tempK Integer. Number of temporary cell populations to identify and
 #'  use in module splitting. Only used if \code{zInit = NULL} Collapsing cells
 #'  to a relatively smaller number of cell popluations will increase the
@@ -955,8 +1054,8 @@ setMethod("recursiveSplitCell",
 #'  to each feature in each module. Default 1.
 #' @param gamma Numeric. Concentration parameter for Eta. Adds a pseudocount
 #'  to the number of features in each module. Default 1.
-#' @param minFeature Integer. Only attempt to split modules with at least this
-#'  many features.
+#' @param minFeature Integer. Only attempt to split modules with more than
+#'  this many features. Must be a positive integer. Default 3.
 #' @param reorder Logical. Whether to reorder modules using hierarchical
 #'  clustering after each model has been created. If FALSE, module numbers will
 #'  correspond to the split which created the module (i.e. 'L15' was created at
@@ -1305,6 +1404,10 @@ setMethod("recursiveSplitModule",
                                  logfile = NULL,
                                  doResampling = FALSE,
                                  numResample = 5) {
+  # A 2-way split needs at least 2 features, so minFeature must be at least 1
+  if (!.isPositiveInteger(minFeature)) {
+    stop("'minFeature' must be a positive integer.")
+  }
 
   .logMessages(paste(rep("=", 50), collapse = ""),
     logfile = logfile,
@@ -1398,11 +1501,14 @@ setMethod("recursiveSplitModule",
         countsZ,
         overallY,
         currentL,
-        minFeature = 3,
+        minFeature = minFeature,
         beta = beta,
         delta = delta,
         gamma = gamma
       )
+      if (.noSplitFound(tempSplit$y, currentL, "L", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_CG(
         counts,
         L = currentL,
@@ -1418,6 +1524,10 @@ setMethod("recursiveSplitModule",
         zInit = overallZ,
         reorder = reorder
       )
+      if (length(unique(celdaClusters(tempModel)$y)) < currentL) {
+        tempModel <- .modelFromSplitY(tempModel, counts, tempSplit$y,
+          reorder)
+      }
       overallY <- as.integer(celdaClusters(tempModel)$y)
 
       ## Add new model to results list and increment L
@@ -1429,9 +1539,9 @@ setMethod("recursiveSplitModule",
         bestLogLikelihood(tempModel),
         append = TRUE,
         verbose = verbose,
-        logfile = NULL
+        logfile = logfile
       )
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "L")
       currentL <- currentL + 1
     }
 
@@ -1501,11 +1611,14 @@ setMethod("recursiveSplitModule",
         countsZ,
         overallY,
         currentL,
-        minFeature = 3,
+        minFeature = minFeature,
         beta = beta,
         delta = delta,
         gamma = gamma
       )
+      if (.noSplitFound(tempSplit$y, currentL, "L", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_G(
         countsZ,
         L = currentL,
@@ -1518,6 +1631,10 @@ setMethod("recursiveSplitModule",
         yInit = tempSplit$y,
         reorder = reorder
       )
+      if (length(unique(celdaClusters(tempModel)$y)) < currentL) {
+        tempModel <- .modelFromSplitY(tempModel, countsZ, tempSplit$y,
+          reorder)
+      }
       overallY <- as.integer(celdaClusters(tempModel)$y)
 
       # Adjust decomposed count matrices
@@ -1565,9 +1682,9 @@ setMethod("recursiveSplitModule",
         bestLogLikelihood(tempModel),
         append = TRUE,
         verbose = verbose,
-        logfile = NULL
+        logfile = logfile
       )
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "L")
       currentL <- currentL + 1
     }
 
@@ -1608,11 +1725,14 @@ setMethod("recursiveSplitModule",
         counts,
         overallY,
         currentL,
-        minFeature = 3,
+        minFeature = minFeature,
         beta = beta,
         delta = delta,
         gamma = gamma
       )
+      if (.noSplitFound(tempSplit$y, currentL, "L", logfile, verbose)) {
+        break
+      }
       tempModel <- .celda_G(
         counts,
         L = currentL,
@@ -1625,6 +1745,10 @@ setMethod("recursiveSplitModule",
         yInit = tempSplit$y,
         reorder = reorder
       )
+      if (length(unique(celdaClusters(tempModel)$y)) < currentL) {
+        tempModel <- .modelFromSplitY(tempModel, counts, tempSplit$y,
+          reorder)
+      }
       overallY <- as.integer(celdaClusters(tempModel)$y)
 
       ## Add new model to results list and increment L
@@ -1636,9 +1760,9 @@ setMethod("recursiveSplitModule",
         bestLogLikelihood(tempModel),
         append = TRUE,
         verbose = verbose,
-        logfile = NULL
+        logfile = logfile
       )
-      resList <- c(resList, list(tempModel))
+      resList <- .addModel(resList, tempModel, "L")
       currentL <- currentL + 1
     }
 
@@ -1674,7 +1798,7 @@ setMethod("recursiveSplitModule",
       ".. Calculating perplexity",
       append = TRUE,
       verbose = verbose,
-      logfile = NULL
+      logfile = logfile
     )
     celdaRes <- resamplePerplexity(counts, celdaRes,
                                    doResampling = doResampling,

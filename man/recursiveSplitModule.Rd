@@ -93,7 +93,8 @@ to use. Default "featureSubset".}
 
 \item{initialL}{Integer. Initial number of modules.}
 
-\item{maxL}{Integer. Maximum number of modules.}
+\item{maxL}{Integer. Maximum number of modules. Splitting stops earlier if
+no module can be split (see \code{minFeature}). Default 100.}
 
 \item{tempK}{Integer. Number of temporary cell populations to identify and
 use in module splitting. Only used if \code{zInit = NULL} Collapsing cells
@@ -134,8 +135,8 @@ to each feature in each module. Default 1.}
 \item{gamma}{Numeric. Concentration parameter for Eta. Adds a pseudocount
 to the number of features in each module. Default 1.}
 
-\item{minFeature}{Integer. Only attempt to split modules with at least this
-many features.}
+\item{minFeature}{Integer. Only attempt to split modules with more than
+this many features. Must be a positive integer. Default 3.}
 
 \item{reorder}{Logical. Whether to reorder modules using hierarchical
 clustering after each model has been created. If FALSE, module numbers will

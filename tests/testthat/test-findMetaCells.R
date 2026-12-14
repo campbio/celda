@@ -238,3 +238,16 @@ test_that(desc = "Testing findMetaCells starts a fresh log when quiet", {
   }
   expect_equal(sum(grepl("fewer than minCellMeta", readLines(quietLog))), 1)
 })
+
+test_that(desc = "findMetaCells warns about maxK only when K reached it", {
+  # recursiveSplitCell can stop before maxK when nothing can be split; the
+  # knee is then at the last K fitted, which is not the upper bound
+  sceOne <- sceSim[, sampleLabel == "Sample_1"]
+  local_mocked_bindings(
+    .singleSplitZ = function(counts, z, s, K, ...) list(ll = -Inf, z = z)
+  )
+  expect_no_warning(
+    findMetaCells(sceOne, initK = 2, maxK = 8, tempL = 10, verbose = FALSE),
+    message = "selected K is at maxK"
+  )
+})
