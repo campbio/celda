@@ -450,18 +450,27 @@ test_that(desc = "recursiveSplitModule reorders a rebuilt model if asked", {
       realModelFromSplitY(model, counts, y, reorder)
     }
   )
-  for (args in list(list(), list(zInit = rsZ))) {
+  # The L of the rebuilt model in each branch is one at which the reorder
+  # moves labels for this data, so that a skipped reorder is caught
+  branches <- list(
+    list(args = list(), L = 4L),
+    list(args = list(zInit = rsZ), L = 5L)
+  )
+  for (b in branches) {
     for (reorder in c(TRUE, FALSE)) {
       nLoopFits <- 0
       rebuildArgs <- NULL
       runArgs <- list(rsSim,
-        initialL = 3, maxL = 4, reorder = reorder, verbose = FALSE
+        initialL = b$L - 1L, maxL = b$L, reorder = reorder, verbose = FALSE
       )
-      res <- do.call(recursiveSplitModule, c(runArgs, args))
+      res <- do.call(recursiveSplitModule, c(runArgs, b$args))
       expect_false(is.null(rebuildArgs))
-      rebuilt <- resList(res)[[which(runParams(res)$L == 4)]]
-      expect_identical(is(rebuilt, "celda_CG"), !is.null(args$zInit))
+      rebuilt <- resList(res)[[which(runParams(res)$L == b$L)]]
+      expect_identical(is(rebuilt, "celda_CG"), !is.null(b$args$zInit))
       proposedY <- as.integer(rebuildArgs$y)
+      branch <- paste0(
+        "zInit set: ", !is.null(b$args$zInit), ", reorder: ", reorder
+      )
       if (isTRUE(reorder)) {
         unordered <- realModelFromSplitY(rebuildArgs$model,
           rebuildArgs$counts, rebuildArgs$y,
@@ -472,13 +481,15 @@ test_that(desc = "recursiveSplitModule reorders a rebuilt model if asked", {
         } else {
           reordered <- .reorderCeldaG(rebuildArgs$counts, unordered)
         }
-        expectedY <- celdaClusters(reordered)$y
+        expectedY <- as.integer(celdaClusters(reordered)$y)
         # The reorder has to move labels, or this test can't tell
-        expect_false(isTRUE(all.equal(expectedY, proposedY)))
+        expect_false(identical(expectedY, proposedY), info = branch)
       } else {
         expectedY <- proposedY
       }
-      expect_equal(celdaClusters(rebuilt)$y, expectedY)
+      expect_identical(as.integer(celdaClusters(rebuilt)$y), expectedY,
+        info = branch
+      )
     }
   }
 })
