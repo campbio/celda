@@ -453,3 +453,34 @@
 #     expect_error(perplexity.celda_G(celdaGSim$counts, modelG),
 #         "could not find function \"perplexity.celda_G\"")
 # })
+
+# GitHub issue #482: celda_G must return the best chain, not the last one
+test_that("celda_G returns the chain with the highest log-likelihood", {
+  simG <- simulateCells("celda_G", L = 10, C = 50, G = 100, seed = 1)
+  simG <- selectFeatures(simG, 0, 0)
+
+  # Chains run one after another from a single RNG stream, so three
+  # single-chain runs from the same starting seed reproduce each chain.
+  # Random initialization and no splitting keep each chain independent of
+  # the multi-chain .celda_G() calls made inside those steps.
+  set.seed(4)
+  multiChain <- celda_G(simG, L = 10, maxIter = 5, nchains = 3,
+    yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
+    seed = NULL, verbose = FALSE)
+  set.seed(4)
+  singleChains <- lapply(seq(3), function(i) {
+    celda_G(simG, L = 10, maxIter = 5, nchains = 1,
+      yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
+      seed = NULL, verbose = FALSE)
+  })
+  chainLogLik <- vapply(singleChains, bestLogLikelihood, numeric(1))
+
+  # The best chain must not be the last one, or the test can't fail
+  best <- which.max(chainLogLik)
+  expect_lt(best, 3L)
+  expect_equal(bestLogLikelihood(multiChain), max(chainLogLik))
+  expect_equal(celdaModules(multiChain),
+    celdaModules(singleChains[[best]]))
+  expect_equal(logLikelihoodHistory(multiChain),
+    logLikelihoodHistory(singleChains[[best]]))
+})

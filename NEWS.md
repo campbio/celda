@@ -1,3 +1,14 @@
+# celda v1.30.2 (2026-12-12)
+* `celda_G()` and `celda_CG()` now return the chain with the highest
+  log-likelihood when `nchains > 1`. They returned the last chain instead
+  (#482). The same fix applies inside module initialization
+  (`yInitialize = "split"`, the default) and module splitting, which run
+  several chains internally. Results change for `celda_G()` and
+  `celda_CG()` with default settings at any `nchains`, and for
+  `celdaGridSearch()` with celda_G or celda_CG models,
+  `recursiveSplitModule()`, `reportCeldaCGRun()`, and
+  `recursiveSplitCell()` when `tempL` or `yInit` is set.
+
 # celda v1.30.1 (2026-12-05)
 * celda installs again with RcppEigen 0.5.0 or later, whose Eigen no longer
   has `MappedSparseMatrix`. The compiled sparse-matrix sums now use
