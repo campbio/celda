@@ -28,7 +28,13 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::lintr
+          # TEMPORARY (#531): decontX and singleCellTK aren't in the
+          # Bioconductor 3.25 repository yet, and this job doesn't need them.
+          # Remove each line once its package is back in 3.25.
+          extra-packages: |
+            any::lintr
+            decontX=?ignore
+            singleCellTK=?ignore
 
       - name: Lint
         run: lintr::lint_package()

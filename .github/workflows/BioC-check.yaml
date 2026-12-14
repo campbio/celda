@@ -53,10 +53,15 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # TEMPORARY (#531): decontX and singleCellTK aren't in the
+          # Bioconductor 3.25 repository yet, and this job doesn't need them.
+          # Remove each line once its package is back in 3.25.
           extra-packages: |
             any::rcmdcheck
             bioc::BiocCheck
             url::https://cran.r-project.org/src/contrib/Archive/dbplyr/dbplyr_2.3.4.tar.gz
+            decontX=?ignore
+            singleCellTK=?ignore
 
       - name: Run BiocCheck
         run: |

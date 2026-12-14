@@ -31,7 +31,16 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::covr
+          # TEMPORARY (#531): decontX, scran, and singleCellTK aren't in the
+          # Bioconductor 3.25 repository yet. Install decontX from the GitHub
+          # mirror of Bioconductor git, so its tests still run, and skip
+          # scran (a Suggests of decontX) and singleCellTK (not used in CI).
+          # Remove each line once its package is back in 3.25.
+          extra-packages: |
+            any::covr
+            bioc/decontX@devel
+            scran=?ignore
+            singleCellTK=?ignore
 
       - name: Test coverage
         run: covr::codecov()

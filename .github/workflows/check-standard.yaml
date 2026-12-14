@@ -50,9 +50,17 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # TEMPORARY (#531): decontX, scran, and singleCellTK aren't in the
+          # Bioconductor 3.25 repository yet. Install decontX from the GitHub
+          # mirror of Bioconductor git, so its tests still run, and skip
+          # scran (a Suggests of decontX) and singleCellTK (not used in CI).
+          # Remove each line once its package is back in 3.25.
           extra-packages: |
             any::rcmdcheck
             url::https://cran.r-project.org/src/contrib/Archive/dbplyr/dbplyr_2.3.4.tar.gz
+            bioc/decontX@devel
+            scran=?ignore
+            singleCellTK=?ignore
 
       - uses: r-lib/actions/check-r-package@v2
         with:
@@ -135,10 +143,18 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # TEMPORARY (#531): decontX, scran, and singleCellTK aren't in the
+          # Bioconductor 3.25 repository yet. Install decontX from the GitHub
+          # mirror of Bioconductor git, so its tests still run, and skip
+          # scran (a Suggests of decontX) and singleCellTK (not used in CI).
+          # Remove each line once its package is back in 3.25.
           extra-packages: |
             any::rcmdcheck
             any::tinytex
             url::https://cran.r-project.org/src/contrib/Archive/dbplyr/dbplyr_2.3.4.tar.gz
+            bioc/decontX@devel
+            scran=?ignore
+            singleCellTK=?ignore
 
       - uses: r-lib/actions/setup-tinytex@v2
       - uses: r-lib/actions/check-r-package@v2
