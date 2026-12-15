@@ -463,15 +463,15 @@ test_that("celda_G returns the chain with the highest log-likelihood", {
   # small numeric differences between platforms (#536): chain 2 starts
   # from the simulated modules, chains 1 and 3 from fixed random ones.
   features <- rownames(SingleCellExperiment::altExp(simG, "featureSubset"))
-  trueY <- as.integer(SummarizedExperiment::rowData(simG)$
-    celda_feature_module[match(features, rownames(simG))])
+  moduleLabels <- SummarizedExperiment::rowData(simG)$celda_feature_module
+  trueY <- as.integer(moduleLabels[match(features, rownames(simG))])
   randomY <- withr::with_seed(2, list(
     sample(rep_len(seq(10), length(features))),
     sample(rep_len(seq(10), length(features)))
   ))
   starts <- list(randomY[[1]], trueY, randomY[[2]])
   chain <- 0L
-  local_mocked_bindings(.initializeCluster = function(N, len, ...) {
+  local_mocked_bindings(.initializeCluster = function(n, len, ...) {
     chain <<- chain %% 3L + 1L
     starts[[chain]]
   })
@@ -481,14 +481,18 @@ test_that("celda_G returns the chain with the highest log-likelihood", {
   # No splitting keeps each chain independent of the multi-chain
   # .celda_G() calls made inside those steps.
   set.seed(4)
-  multiChain <- celda_G(simG, L = 10, maxIter = 2, nchains = 3,
+  multiChain <- celda_G(
+    simG, L = 10, maxIter = 2, nchains = 3,
     yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
-    seed = NULL, verbose = FALSE)
+    seed = NULL, verbose = FALSE
+  )
   set.seed(4)
   singleChains <- lapply(seq(3), function(i) {
-    celda_G(simG, L = 10, maxIter = 2, nchains = 1,
+    celda_G(
+      simG, L = 10, maxIter = 2, nchains = 1,
       yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
-      seed = NULL, verbose = FALSE)
+      seed = NULL, verbose = FALSE
+    )
   })
   chainLogLik <- vapply(singleChains, bestLogLikelihood, numeric(1))
 

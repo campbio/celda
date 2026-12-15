@@ -357,8 +357,8 @@ test_that("celda_CG returns the chain with the highest log-likelihood", {
   # chain 2 starts from the simulated labels, chains 1 and 3 from fixed
   # random ones.
   features <- rownames(SingleCellExperiment::altExp(simCG, "featureSubset"))
-  trueY <- as.integer(SummarizedExperiment::rowData(simCG)$
-    celda_feature_module[match(features, rownames(simCG))])
+  moduleLabels <- SummarizedExperiment::rowData(simCG)$celda_feature_module
+  trueY <- as.integer(moduleLabels[match(features, rownames(simCG))])
   trueZ <- as.integer(simCG$celda_cell_cluster)
   randomStart <- function(n, len) sample(rep_len(seq(n), len))
   zStarts <- withr::with_seed(2, list(
@@ -370,7 +370,7 @@ test_that("celda_CG returns the chain with the highest log-likelihood", {
   ))
   # z is initialized before y in each chain, so a z call starts a new chain
   chain <- 0L
-  local_mocked_bindings(.initializeCluster = function(N, len, ...) {
+  local_mocked_bindings(.initializeCluster = function(n, len, ...) {
     if (len == ncol(simCG)) {
       chain <<- chain %% 3L + 1L
       return(zStarts[[chain]])
@@ -383,16 +383,20 @@ test_that("celda_CG returns the chain with the highest log-likelihood", {
   # No splitting keeps each chain independent of the multi-chain
   # .celda_C() and .celda_G() calls made inside those steps.
   set.seed(1)
-  multiChain <- celda_CG(simCG, sampleLabel = simCG$celda_sample_label,
+  multiChain <- celda_CG(
+    simCG, sampleLabel = simCG$celda_sample_label,
     K = 3, L = 5, maxIter = 20, nchains = 3, zInitialize = "random",
     yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
-    seed = NULL, verbose = FALSE)
+    seed = NULL, verbose = FALSE
+  )
   set.seed(1)
   singleChains <- lapply(seq(3), function(i) {
-    celda_CG(simCG, sampleLabel = simCG$celda_sample_label,
+    celda_CG(
+      simCG, sampleLabel = simCG$celda_sample_label,
       K = 3, L = 5, maxIter = 20, nchains = 1, zInitialize = "random",
       yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
-      seed = NULL, verbose = FALSE)
+      seed = NULL, verbose = FALSE
+    )
   })
   chainLogLik <- vapply(singleChains, bestLogLikelihood, numeric(1))
 
