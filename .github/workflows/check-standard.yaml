@@ -141,6 +141,18 @@ jobs:
           echo "CPPFLAGS += -I$(brew --prefix openssl@3)/include" >> ~/.R/Makevars
         shell: bash
 
+      - name: Link gettext for source builds on macOS
+        # TEMPORARY (#531): there are no macOS binaries for R-devel (4.7)
+        # yet, so every package is built from source, and cluster needs
+        # libintl.h. Remove once CRAN has R 4.7 macOS binaries.
+        if: runner.os == 'macOS'
+        run: |
+          brew install gettext
+          mkdir -p ~/.R
+          echo "LDFLAGS += -L$(brew --prefix gettext)/lib" >> ~/.R/Makevars
+          echo "CPPFLAGS += -I$(brew --prefix gettext)/include" >> ~/.R/Makevars
+        shell: bash
+
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           # TEMPORARY (#531): decontX, scran, and singleCellTK aren't in the
