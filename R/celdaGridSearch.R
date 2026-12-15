@@ -348,6 +348,7 @@ setMethod("celdaGridSearch",
   ## one in this session, and fail if none is installed (#533).
   if (cores > 1) {
     cl <- parallel::makeCluster(cores)
+    on.exit(parallel::stopCluster(cl), add = TRUE)
     doParallel::registerDoParallel(cl)
     `%runChains%` <- foreach::`%dopar%`
   } else {
@@ -394,9 +395,6 @@ setMethod("celdaGridSearch",
           do.call(model, c(chainParams, paramsFixed)))
     }
     return(list(res))
-  }
-  if (cores > 1) {
-    parallel::stopCluster(cl)
   }
 
   logliks <- vapply(resList, function(mod) {

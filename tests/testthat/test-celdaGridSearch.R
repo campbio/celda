@@ -13,7 +13,7 @@ test_that("celdaGridSearch with one core doesn't start a cluster (#533)", {
     .package = "parallel"
   )
   expect_no_error(
-    celdaGridSearch(gsSim,
+    res <- celdaGridSearch(gsSim,
       model = "celda_C",
       paramsTest = list(K = 3),
       paramsFixed = list(sampleLabel = sampleLabel(gsSim)),
@@ -24,4 +24,6 @@ test_that("celdaGridSearch with one core doesn't start a cluster (#533)", {
       perplexity = FALSE
     )
   )
+  expect_identical(nrow(runParams(res)), 1L)
+  expect_s4_class(resList(res)[[1]], "celda_C")
 })
