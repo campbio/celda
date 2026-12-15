@@ -368,10 +368,14 @@ test_that("celda_CG returns the chain with the highest log-likelihood", {
     randomStart(5, length(features)), trueY,
     randomStart(5, length(features))
   ))
-  # z is initialized before y in each chain, so a z call starts a new chain
+  # The true labels must use every population and module
+  expect_setequal(trueZ, seq(3))
+  expect_setequal(trueY, seq(5))
+  # z (K = 3) is initialized before y (L = 5) in each chain, so a z call
+  # starts a new chain
   chain <- 0L
   local_mocked_bindings(.initializeCluster = function(n, len, ...) {
-    if (len == ncol(simCG)) {
+    if (n == 3) {
       chain <<- chain %% 3L + 1L
       return(zStarts[[chain]])
     }
