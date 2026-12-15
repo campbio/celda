@@ -95,7 +95,11 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - {os: macOS-latest,   r: 'devel'}
+          # TEMPORARY (#531): macOS is off. R-devel (4.7) has no macOS
+          # binaries yet, so every dependency builds from source, and many
+          # need system libraries (libintl.h, sql.h, ...). Uncomment once
+          # CRAN and Bioconductor have R 4.7 macOS binaries.
+          # - {os: macOS-latest,   r: 'devel'}
           - {os: windows-latest, r: 'devel'}
 
     env:
