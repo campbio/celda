@@ -86,7 +86,8 @@ perform. Default 200.}
 \item{nchains}{Integer. Number of random cluster initializations. Default 3.}
 
 \item{cores}{Integer. The number of cores to use for parallel estimation of
-chains. Default 1.}
+chains. With more than one core, the chains run in separate R processes,
+which use the installed version of celda. Default 1.}
 
 \item{bestOnly}{Logical. Whether to return only the chain with the highest
 log likelihood per combination of parameters or return all chains. Default
