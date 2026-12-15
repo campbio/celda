@@ -2,7 +2,9 @@
 * `celdaGridSearch()` with `cores = 1` (the default) now runs the chains
   in the current R session. It started a separate R process, which used
   the installed version of celda and failed if celda wasn't installed
-  there (#533). Results don't change.
+  there (#533). With a `seed` and the default random number generator,
+  results don't change. If you've set another kind with `RNGkind()`, the
+  chains now use it.
 * `recursiveSplitCell()` without `yInit` now starts each model with K + 1
   cell populations from the split it proposes. It started from random
   labels instead, which made the log-likelihood and perplexity curves
