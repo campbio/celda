@@ -465,6 +465,8 @@ test_that("celda_G returns the chain with the highest log-likelihood", {
   features <- rownames(SingleCellExperiment::altExp(simG, "featureSubset"))
   moduleLabels <- SummarizedExperiment::rowData(simG)$celda_feature_module
   trueY <- as.integer(moduleLabels[match(features, rownames(simG))])
+  # The true labels must use every module
+  expect_setequal(trueY, seq(10))
   randomY <- withr::with_seed(2, list(
     sample(rep_len(seq(10), length(features))),
     sample(rep_len(seq(10), length(features)))
@@ -486,6 +488,8 @@ test_that("celda_G returns the chain with the highest log-likelihood", {
     yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
     seed = NULL, verbose = FALSE
   )
+  # Each run must take one start per chain, in order
+  expect_identical(chain, 3L)
   set.seed(4)
   singleChains <- lapply(seq(3), function(i) {
     celda_G(
@@ -494,9 +498,11 @@ test_that("celda_G returns the chain with the highest log-likelihood", {
       seed = NULL, verbose = FALSE
     )
   })
+  expect_identical(chain, 3L)
   chainLogLik <- vapply(singleChains, bestLogLikelihood, numeric(1))
 
-  # The best chain must not be the last one, or the test can't fail
+  # Chain 2 starts from the true labels, so it is the best. It isn't the
+  # last chain, so returning the last chain would fail the checks below.
   best <- which.max(chainLogLik)
   expect_identical(best, 2L)
   expect_equal(bestLogLikelihood(multiChain), max(chainLogLik))
