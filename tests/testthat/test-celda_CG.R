@@ -352,25 +352,65 @@ test_that("celda_CG returns the chain with the highest log-likelihood", {
     seed = 1)
   simCG <- selectFeatures(simCG, 0, 0)
 
+  # Fix each chain's starting populations and modules so the best chain
+  # doesn't depend on small numeric differences between platforms (#536):
+  # chain 2 starts from the simulated labels, chains 1 and 3 from fixed
+  # random ones.
+  features <- rownames(SingleCellExperiment::altExp(simCG, "featureSubset"))
+  moduleLabels <- SummarizedExperiment::rowData(simCG)$celda_feature_module
+  trueY <- as.integer(moduleLabels[match(features, rownames(simCG))])
+  trueZ <- as.integer(simCG$celda_cell_cluster)
+  randomStart <- function(n, len) sample(rep_len(seq(n), len))
+  zStarts <- withr::with_seed(2, list(
+    randomStart(3, ncol(simCG)), trueZ, randomStart(3, ncol(simCG))
+  ))
+  yStarts <- withr::with_seed(3, list(
+    randomStart(5, length(features)), trueY,
+    randomStart(5, length(features))
+  ))
+  # The true labels must use every population and module
+  expect_setequal(trueZ, seq(3))
+  expect_setequal(trueY, seq(5))
+  # z (K = 3) is initialized before y (L = 5) in each chain, so a z call
+  # starts a new chain
+  chain <- 0L
+  local_mocked_bindings(.initializeCluster = function(n, len, ...) {
+    if (n == 3) {
+      chain <<- chain %% 3L + 1L
+      return(zStarts[[chain]])
+    }
+    yStarts[[chain]]
+  })
+
   # Chains run one after another from a single RNG stream, so three
   # single-chain runs from the same starting seed reproduce each chain.
-  # Random module initialization and no splitting keep each chain
-  # independent of the multi-chain .celda_G() calls made inside those steps.
+  # No splitting keeps each chain independent of the multi-chain
+  # .celda_C() and .celda_G() calls made inside those steps.
   set.seed(1)
-  multiChain <- celda_CG(simCG, sampleLabel = simCG$celda_sample_label,
-    K = 3, L = 5, maxIter = 20, nchains = 3, yInitialize = "random",
-    splitOnIter = -1, splitOnLast = FALSE, seed = NULL, verbose = FALSE)
+  multiChain <- celda_CG(
+    simCG, sampleLabel = simCG$celda_sample_label,
+    K = 3, L = 5, maxIter = 20, nchains = 3, zInitialize = "random",
+    yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
+    seed = NULL, verbose = FALSE
+  )
+  # Each run must take one start per chain, in order
+  expect_identical(chain, 3L)
   set.seed(1)
   singleChains <- lapply(seq(3), function(i) {
-    celda_CG(simCG, sampleLabel = simCG$celda_sample_label,
-      K = 3, L = 5, maxIter = 20, nchains = 1, yInitialize = "random",
-      splitOnIter = -1, splitOnLast = FALSE, seed = NULL, verbose = FALSE)
+    celda_CG(
+      simCG, sampleLabel = simCG$celda_sample_label,
+      K = 3, L = 5, maxIter = 20, nchains = 1, zInitialize = "random",
+      yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
+      seed = NULL, verbose = FALSE
+    )
   })
+  expect_identical(chain, 3L)
   chainLogLik <- vapply(singleChains, bestLogLikelihood, numeric(1))
 
-  # The best chain must not be the last one, or the test can't fail
+  # Chain 2 starts from the true labels, so it is the best. It isn't the
+  # last chain, so returning the last chain would fail the checks below.
   best <- which.max(chainLogLik)
-  expect_lt(best, 3L)
+  expect_identical(best, 2L)
   expect_equal(bestLogLikelihood(multiChain), max(chainLogLik))
   expect_equal(celdaClusters(multiChain),
     celdaClusters(singleChains[[best]]))
