@@ -27,7 +27,8 @@
 #'  perform. Default 200.
 #' @param nchains Integer. Number of random cluster initializations. Default 3.
 #' @param cores Integer. The number of cores to use for parallel estimation of
-#'  chains. Default 1.
+#'  chains. With more than one core, the chains run in separate R processes,
+#'  which use the installed version of celda. Default 1.
 #' @param bestOnly Logical. Whether to return only the chain with the highest
 #'  log likelihood per combination of parameters or return all chains. Default
 #'  TRUE.
@@ -342,16 +343,24 @@ setMethod("celdaGridSearch",
   counts <- .processCounts(counts)
   countChecksum <- .createCountChecksum(counts)
 
-  ## Use DoParallel to loop through each combination of parameters
-  cl <- parallel::makeCluster(cores)
-  doParallel::registerDoParallel(cl)
+  ## Loop through each combination of parameters. With one core, run in
+  ## this session: workers in a cluster load the installed celda, not the
+  ## one in this session, and fail if none is installed (#533).
+  if (cores > 1) {
+    cl <- parallel::makeCluster(cores)
+    on.exit(parallel::stopCluster(cl), add = TRUE)
+    doParallel::registerDoParallel(cl)
+    `%runChains%` <- foreach::`%dopar%`
+  } else {
+    `%runChains%` <- foreach::`%do%`
+  }
   i <- NULL # Setting visible binding for R CMD CHECK
   resList <- foreach(
     i = seq_len(nrow(runParams)),
     .export = model,
     .combine = c,
     .multicombine = TRUE
-  ) %dopar% {
+  ) %runChains% {
 
     ## Set up chain parameter list
     current.run <- c(runParams[i, ])
@@ -387,7 +396,6 @@ setMethod("celdaGridSearch",
     }
     return(list(res))
   }
-  parallel::stopCluster(cl)
 
   logliks <- vapply(resList, function(mod) {
     bestLogLikelihood(mod)
