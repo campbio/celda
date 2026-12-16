@@ -50,9 +50,21 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # TEMPORARY (#531): decontX, scran, and singleCellTK aren't in the
+          # Bioconductor 3.25 repository yet. Install decontX from the GitHub
+          # mirror of Bioconductor git, so its tests still run, and skip
+          # scran (a Suggests of decontX) and singleCellTK (not used in CI).
+          # Remove each line once its package is back in 3.25.
+          # TEMPORARY (#531): BiocParallel 1.49.0 doesn't build from source
+          # with BH 1.93.0-1 (CRAN, 2026-12-14); see
+          # Bioconductor/BiocParallel#290. Use BH 1.90.0-1 until it does.
           extra-packages: |
             any::rcmdcheck
             url::https://cran.r-project.org/src/contrib/Archive/dbplyr/dbplyr_2.3.4.tar.gz
+            url::https://cran.r-project.org/src/contrib/Archive/BH/BH_1.90.0-1.tar.gz
+            bioc/decontX@devel
+            scran=?ignore
+            singleCellTK=?ignore
 
       - uses: r-lib/actions/check-r-package@v2
         with:
@@ -87,7 +99,11 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          - {os: macOS-latest,   r: 'devel'}
+          # TEMPORARY (#531): macOS is off. R-devel (4.7) has no macOS
+          # binaries yet, so every dependency builds from source, and many
+          # need system libraries (libintl.h, sql.h, ...). Uncomment once
+          # CRAN and Bioconductor have R 4.7 macOS binaries.
+          # - {os: macOS-latest,   r: 'devel'}
           - {os: windows-latest, r: 'devel'}
 
     env:
@@ -135,10 +151,18 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
+          # TEMPORARY (#531): decontX, scran, and singleCellTK aren't in the
+          # Bioconductor 3.25 repository yet. Install decontX from the GitHub
+          # mirror of Bioconductor git, so its tests still run, and skip
+          # scran (a Suggests of decontX) and singleCellTK (not used in CI).
+          # Remove each line once its package is back in 3.25.
           extra-packages: |
             any::rcmdcheck
             any::tinytex
             url::https://cran.r-project.org/src/contrib/Archive/dbplyr/dbplyr_2.3.4.tar.gz
+            bioc/decontX@devel
+            scran=?ignore
+            singleCellTK=?ignore
 
       - uses: r-lib/actions/setup-tinytex@v2
       - uses: r-lib/actions/check-r-package@v2
