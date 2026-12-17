@@ -76,6 +76,21 @@
 }
 
 
+# With tempL or tempK, the first model is fitted on collapsed counts. Give it
+# the names, count checksum, and log-likelihood of the full counts, as the
+# models from the split loop have.
+.firstModelOnCounts <- function(model, ll, countChecksum, names) {
+  p <- params(model)
+  p$countChecksum <- countChecksum
+  methods::initialize(model,
+    params = p,
+    completeLogLik = ll,
+    finalLogLik = ll,
+    names = names
+  )
+}
+
+
 # A model from a module split loop can lose a module during sampling. Return
 # a model of the same class with the proposed split y instead, which has all
 # L modules, and its log-likelihood on counts, so the next split starts from
@@ -776,9 +791,9 @@ setMethod("recursiveSplitCell",
       counts, s, overallZ, params(modelInitial)$K,
       alpha, beta
     )
-    modelInitial@params$countChecksum <- countChecksum
-    modelInitial@completeLogLik <- ll
-    modelInitial@finalLogLik <- ll
+    modelInitial <- .firstModelOnCounts(
+      modelInitial, ll, countChecksum, names
+    )
 
     resList <- list(modelInitial)
     while (currentK <= maxK) {
@@ -1589,10 +1604,14 @@ setMethod("recursiveSplitModule",
       nchains = 1,
       verbose = FALSE
     )
-    modelInitial@params$countChecksum <- countChecksum
-
     currentL <- length(unique(as.integer(celdaClusters(modelInitial)$y))) + 1
     overallY <- as.integer(celdaClusters(modelInitial)$y)
+    ll <- .logLikelihoodcelda_G(
+      counts, overallY, params(modelInitial)$L, beta, delta, gamma
+    )
+    modelInitial <- .firstModelOnCounts(
+      modelInitial, ll, countChecksum, names
+    )
 
     ## Decomposed counts for full count matrix
     p <- .cGDecomposeCounts(counts, overallY, currentL)
