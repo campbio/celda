@@ -419,3 +419,13 @@ test_that("celda_CG returns the chain with the highest log-likelihood", {
   expect_equal(logLikelihoodHistory(multiChain),
     logLikelihoodHistory(singleChains[[best]]))
 })
+
+# GitHub issue #484: module sampling truncates non-integer counts
+test_that("celda_CG stops on non-integer counts", {
+  fractional <- counts(celdaCGSim)
+  fractional[fractional > 0] <- fractional[fractional > 0] + 0.5
+  expect_error(
+    celda_CG(fractional, K = K, L = L, verbose = FALSE),
+    regexp = "'x' must contain whole-number counts"
+  )
+})

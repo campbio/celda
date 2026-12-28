@@ -394,3 +394,13 @@ test_that(desc = "Testing celdaGridSearch with celda_C", {
 #     expect_error(perplexity.celda_C(celdaCSim$counts, modelC),
 #         "could not find function \"perplexity.celda_C\"")
 # })
+
+# GitHub issue #484: non-integer counts must be rejected
+test_that("celda_C stops on non-integer sparse counts", {
+  fractional <- counts + 0.5
+  fractional <- as(fractional, "dgCMatrix")
+  expect_error(
+    celda_C(fractional, K = K, verbose = FALSE),
+    regexp = "'x' must contain whole-number counts"
+  )
+})
