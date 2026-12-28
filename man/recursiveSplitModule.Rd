@@ -82,7 +82,8 @@ recursiveSplitModule(
 \item{x}{A numeric \link{matrix} of counts or a
 \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment}
 with the matrix located in the assay slot under \code{useAssay}.
-Rows represent features and columns represent cells.}
+Rows represent features and columns represent cells.
+Counts must be whole numbers.}
 
 \item{useAssay}{A string specifying which \link[SummarizedExperiment]{assay}
 slot to use if \code{x} is a

@@ -26,7 +26,8 @@ splitModule(
 \arguments{
 \item{x}{A \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object
 with the matrix located in the assay slot under \code{useAssay}.
-Rows represent features and columns represent cells.}
+Rows represent features and columns represent cells.
+Counts must be whole numbers.}
 
 \item{module}{Integer. The module to be split.}
 
