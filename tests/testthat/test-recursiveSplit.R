@@ -530,3 +530,21 @@ test_that(desc = "recursiveSplit lists each K or L once after an empty group", {
   res <- recursiveSplitModule(rsSim, initialL = 3, maxL = 5, verbose = FALSE)
   expect_identical(runParams(res)$L, 3:5)
 })
+
+# GitHub issue #484: non-integer counts must be rejected
+test_that("recursiveSplitCell and Module stop on non-integer counts", {
+  fractional <- SingleCellExperiment::SingleCellExperiment(
+    assays = list(counts = as.matrix(counts(rsSim)) + 0.5)
+  )
+  fractional <- selectFeatures(fractional, minCount = 0, minCell = 0)
+  expect_error(
+    recursiveSplitCell(fractional, initialK = 2, maxK = 3, verbose = FALSE),
+    regexp = "'x' must contain whole-number counts"
+  )
+  expect_error(
+    recursiveSplitModule(fractional,
+      initialL = 3, maxL = 4, verbose = FALSE
+    ),
+    regexp = "'x' must contain whole-number counts"
+  )
+})
