@@ -1,4 +1,13 @@
 # celda (development version)
+* `celda_C()`, `celda_CG()`, `recursiveSplitCell()` and
+  `celdaGridSearch()` no longer stop with an error when `sampleLabel` is
+  a factor with unused levels, for example after subsetting a
+  SingleCellExperiment. `findMetaCells()` no longer reports samples that
+  have no cells (#488). An NA in `sampleLabel` now gives a clear error.
+* The celda models, `celdaGridSearch()`, `recursiveSplitCell()`,
+  `recursiveSplitModule()` and `splitModule()` now stop with a clear
+  error when the counts contain negative, NA or infinite values. The
+  models could finish without an error on negative counts (#540).
 * `celda_C()`, `celda_G()`, `celda_CG()`, `celdaGridSearch()`,
   `recursiveSplitCell()`, `recursiveSplitModule()` and `splitModule()`
   now stop when the counts aren't whole numbers, and so does

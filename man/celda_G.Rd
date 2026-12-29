@@ -76,7 +76,7 @@ Rows represent features and columns represent cells. Alternatively,
 any matrix-like object that can be coerced to a sparse matrix of class
 "dgCMatrix" can be directly used as input. The matrix will automatically be
 converted to a \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object.
-Counts must be whole numbers.}
+Counts must be whole numbers of at least 0, with no NA values.}
 
 \item{useAssay}{A string specifying the name of the
 \link[SummarizedExperiment]{assay} slot to use. Default "counts".}

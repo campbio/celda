@@ -429,3 +429,45 @@ test_that("celda_CG stops on non-integer counts", {
     regexp = "'x' must contain whole-number counts"
   )
 })
+
+# GitHub issue #540: negative counts index outside the C++ lookup tables
+test_that("celda_CG stops on negative and NA counts", {
+  negative <- counts(celdaCGSim)
+  negative[1, 1] <- -1
+  expect_error(
+    celda_CG(negative, K = K, L = L, verbose = FALSE),
+    regexp = "'x' must not contain negative counts"
+  )
+  missing <- counts(celdaCGSim)
+  missing[1, 1] <- NA
+  expect_error(
+    celda_CG(missing, K = K, L = L, verbose = FALSE),
+    regexp = "'x' must not contain NA counts"
+  )
+})
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that("celda_CG ignores unused sample levels", {
+  simCG <- simulateCells("celda_CG",
+    S = 2, C = 50, G = 60, K = 3, L = 4, seed = 1
+  )
+  simCG <- selectFeatures(simCG, minCount = 0, minCell = 0)
+  sample <- rep(c("B", "C"), length.out = ncol(simCG))
+  fitCG <- function(label) {
+    celda_CG(simCG,
+      sampleLabel = label, K = 3, L = 4, maxIter = 3, nchains = 1,
+      verbose = FALSE
+    )
+  }
+  clean <- fitCG(factor(sample))
+  # "A" comes before the used levels, "D" after them
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    expect_no_error(res <- fitCG(factor(sample, levels = levels)))
+    expect_identical(celdaClusters(res), celdaClusters(clean))
+    expect_identical(celdaModules(res), celdaModules(clean))
+    expect_identical(bestLogLikelihood(res), bestLogLikelihood(clean))
+    expect_identical(
+      colnames(factorizeMatrix(res)$counts$sample), c("B", "C")
+    )
+  }
+})

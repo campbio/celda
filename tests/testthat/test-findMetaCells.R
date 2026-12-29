@@ -251,3 +251,23 @@ test_that(desc = "findMetaCells warns about maxK only when K reached it", {
     message = "selected K is at maxK"
   )
 })
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that("findMetaCells doesn't report samples that have no cells", {
+  # Both samples are too small to split, so this runs no model
+  small <- c(
+    which(sampleLabel == "Sample_1")[seq(5)],
+    which(sampleLabel == "Sample_2")[seq(5)]
+  )
+  label <- factor(sampleLabel[small],
+    levels = c("Sample_0", "Sample_1", "Sample_2")
+  )
+  messages <- capture_messages(
+    res <- findMetaCells(sceSim[, small],
+      sampleLabel = label, verbose = FALSE
+    )
+  )
+  expect_length(messages, 2)
+  expect_false(any(grepl("Sample_0", messages)))
+  expect_identical(res$metacell, paste0(label, "_K1"))
+})

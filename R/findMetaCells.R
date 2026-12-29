@@ -20,7 +20,8 @@
 #'  \code{50}.
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in \code{inSCE}, e.g. \code{inSCE$sample}. Meta-cells are built
-#'  within each sample. If NULL, all cells are treated as one sample,
+#'  within each sample. Can't contain NA. Unused factor levels are ignored.
+#'  If NULL, all cells are treated as one sample,
 #'  \code{"Sample_1"}. Default NULL.
 #' @param kneePoint Integer, 1 or 2. Which knee of the perplexity curve sets
 #'  K: \code{1} takes the first (sharpest) bend, \code{2} the next bend after
@@ -100,9 +101,6 @@ findMetaCells <- function(
       "sampleLabel = inSCE$sample to build meta-cells per sample.",
       call. = FALSE
     )
-  }
-  if (anyNA(sampleLabel)) {
-    stop("'sampleLabel' contains NA values.", call. = FALSE)
   }
   sampleLabel <- .processSampleLabels(sampleLabel,
     numCells = ncol(inSCE)

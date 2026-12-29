@@ -12,13 +12,14 @@
 #'  any matrix-like object that can be coerced to a sparse matrix of class
 #'  "dgCMatrix" can be directly used as input. The matrix will automatically be
 #'  converted to a \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object.
-#'  Counts must be whole numbers.
+#'  Counts must be whole numbers of at least 0, with no NA values.
 #' @param useAssay A string specifying the name of the
 #'  \link[SummarizedExperiment]{assay} slot to use. Default "counts".
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
-#'  (column) in the count matrix.
+#'  (column) in the count matrix. Can't contain NA. Unused factor
+#'  levels are ignored.
 #' @param K Integer. Number of cell populations.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Default 1.

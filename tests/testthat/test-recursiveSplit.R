@@ -548,3 +548,22 @@ test_that("recursiveSplitCell and Module stop on non-integer counts", {
     regexp = "'x' must contain whole-number counts"
   )
 })
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that("recursiveSplitCell ignores unused sample levels", {
+  sample <- rep(c("B", "C"), length.out = ncol(rsSim))
+  splitCells <- function(label) {
+    recursiveSplitCell(rsSim,
+      sampleLabel = label, initialK = 2, maxK = 3, verbose = FALSE
+    )
+  }
+  logLiks <- function(res) {
+    vapply(resList(res), bestLogLikelihood, numeric(1))
+  }
+  clean <- splitCells(factor(sample))
+  # "A" comes before the used levels, "D" after them
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    expect_no_error(res <- splitCells(factor(sample, levels = levels)))
+    expect_identical(logLiks(res), logLiks(clean))
+  }
+})

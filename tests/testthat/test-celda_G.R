@@ -537,3 +537,20 @@ test_that("celda_G stops on non-integer counts in a dense SCE assay", {
     regexp = "'x' must contain whole-number counts"
   )
 })
+
+# GitHub issue #540: negative counts index outside the C++ lookup tables
+test_that("celda_G stops on negative and NA counts", {
+  simG <- simulateCells("celda_G", L = 3, C = 20, G = 30, seed = 1)
+  negative <- as.matrix(counts(simG))
+  negative[1, 1] <- -1
+  expect_error(
+    celda_G(negative, L = 3, verbose = FALSE),
+    regexp = "'x' must not contain negative counts"
+  )
+  missing <- as.matrix(counts(simG))
+  missing[1, 1] <- NA
+  expect_error(
+    celda_G(missing, L = 3, verbose = FALSE),
+    regexp = "'x' must not contain NA counts"
+  )
+})

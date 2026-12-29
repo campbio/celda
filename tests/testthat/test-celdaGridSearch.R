@@ -46,3 +46,28 @@ test_that("celdaGridSearch stops on non-integer counts", {
     regexp = "'x' must contain whole-number counts"
   )
 })
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that("celdaGridSearch ignores unused sample levels", {
+  sample <- rep(c("B", "C"), length.out = ncol(gsSim))
+  gridSearch <- function(label) {
+    celdaGridSearch(gsSim,
+      model = "celda_C",
+      paramsTest = list(K = 3),
+      paramsFixed = list(sampleLabel = label),
+      maxIter = 2,
+      nchains = 1,
+      verbose = FALSE,
+      perplexity = FALSE
+    )
+  }
+  clean <- gridSearch(factor(sample))
+  # "A" comes before the used levels, "D" after them
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    expect_no_error(res <- gridSearch(factor(sample, levels = levels)))
+    expect_identical(
+      bestLogLikelihood(resList(res)[[1]]),
+      bestLogLikelihood(resList(clean)[[1]])
+    )
+  }
+})

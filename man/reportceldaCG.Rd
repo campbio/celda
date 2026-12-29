@@ -57,7 +57,8 @@ more information.}
 more information.}
 
 \item{sampleLabel}{Vector or factor. Denotes the sample label for each cell
-(column) in the count matrix.}
+(column) in the count matrix. Can't contain NA. Unused factor levels are
+ignored.}
 
 \item{altExpName}{The name for the \link[SingleCellExperiment]{altExp} slot to use. Default
 \code{"featureSubset"}.}
