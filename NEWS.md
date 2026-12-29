@@ -1,9 +1,12 @@
 # celda (development version)
-* `celda_C()`, `celda_CG()`, `recursiveSplitCell()` and
-  `celdaGridSearch()` no longer stop with an error when `sampleLabel` is
-  a factor with unused levels, for example after subsetting a
-  SingleCellExperiment. `findMetaCells()` no longer reports samples that
-  have no cells (#488). An NA in `sampleLabel` now gives a clear error.
+* `celda_C()`, `celda_CG()`, `recursiveSplitCell()`,
+  `recursiveSplitModule()` with `zInit`, and `celdaGridSearch()` no
+  longer stop with an error when `sampleLabel` is a factor with unused
+  levels, for example after subsetting a SingleCellExperiment.
+  `findMetaCells()` no longer reports samples that have no cells (#488).
+  An NA in `sampleLabel` now gives a clear error. This includes
+  `recursiveSplitModule()` without `zInit`, which accepted NA before
+  because it doesn't use the labels.
 * The celda models, `celdaGridSearch()`, `recursiveSplitCell()`,
   `recursiveSplitModule()` and `splitModule()` now stop with a clear
   error when the counts contain negative, NA or infinite values. The

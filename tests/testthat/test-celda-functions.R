@@ -106,6 +106,10 @@ test_that(".processSampleLabels stops on NA labels", {
   expect_error(.processSampleLabels(factor(c("A", NA, "B")), 3),
     regexp = "'sampleLabel' contains NA values"
   )
+  # addNA() makes NA a level, which anyNA() doesn't see in a factor
+  expect_error(.processSampleLabels(addNA(factor(c("A", NA, "B"))), 3),
+    regexp = "'sampleLabel' contains NA values"
+  )
 })
 
 # GitHub issue #540: negative, NA and infinite counts

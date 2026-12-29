@@ -558,7 +558,8 @@ distinctColors <- function(n,
         " columns in the 'counts' matrix."
       )
     }
-    if (anyNA(sampleLabel)) {
+    # as.character() also finds NA stored as a factor level, as by addNA()
+    if (anyNA(as.character(sampleLabel))) {
       stop("'sampleLabel' contains NA values.")
     }
   }

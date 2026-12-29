@@ -1893,6 +1893,10 @@ setMethod("recursiveSplitModule",
             perplexity = perplexity,
             logfile = logfile,
             verbose = verbose)
+    # Unused levels are ignored when fitting, so don't store them either
+    if (is.factor(sampleLabel)) {
+        sampleLabel <- droplevels(sampleLabel)
+    }
     SummarizedExperiment::colData(sce)$"celda_sample_label" <- sampleLabel
     return(sce)
 
@@ -1943,6 +1947,10 @@ setMethod("recursiveSplitModule",
             perplexity = perplexity,
             logfile = logfile,
             verbose = verbose)
+    # Unused levels are ignored when fitting, so don't store them either
+    if (is.factor(sampleLabel)) {
+        sampleLabel <- droplevels(sampleLabel)
+    }
     SummarizedExperiment::colData(sce)$"celda_sample_label" <- sampleLabel
     return(sce)
 }
