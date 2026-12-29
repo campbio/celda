@@ -1,4 +1,11 @@
 # celda (development version)
+* `celda_C()`, `celda_G()`, `celda_CG()`, `celdaGridSearch()`,
+  `recursiveSplitCell()`, `recursiveSplitModule()` and `splitModule()`
+  now stop when the counts aren't whole numbers, and so does
+  `findMetaCells()` for each sample it splits. The module sampling step
+  in `celda_G()` and `celda_CG()` truncated fractional counts, such as
+  decontX output, without a warning (#484). Round such counts with
+  `round()` first. Results with integer counts don't change.
 * `celdaGridSearch()` with `cores = 1` (the default) now runs the chains
   in the current R session. It started a separate R process, which used
   the installed version of celda and failed if celda wasn't installed

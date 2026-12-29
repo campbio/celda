@@ -484,6 +484,16 @@ distinctColors <- function(n,
       " one count"
     )
   }
+
+  # The module Gibbs step indexes lookup tables with the counts, so
+  # fractional counts would be truncated (#484)
+  if (any(counts != round(counts))) {
+    stop(
+      "'x' must contain whole-number counts in the assay given by ",
+      "'useAssay'. Round non-integer counts, such as decontX output, ",
+      "with round() first."
+    )
+  }
 }
 
 
