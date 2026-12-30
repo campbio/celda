@@ -1,4 +1,11 @@
 # celda (development version)
+* `celda_C()` and `celda_CG()` no longer fail when every cell population or
+  every module has fewer than three members and a split is tried.
+  `celda_C()` stopped with an error, and `celda_CG()` could abort the R
+  session (#490).
+* `celda_G()` and `celda_CG()` no longer stop with "subscript out of bounds"
+  when most modules are too small to split, for example with almost as many
+  modules as features (#491).
 * `celda_C()`, `celda_CG()`, `recursiveSplitCell()`,
   `recursiveSplitModule()` with `zInit`, and `celdaGridSearch()` no
   longer stop with an error when `sampleLabel` is a factor with unused
