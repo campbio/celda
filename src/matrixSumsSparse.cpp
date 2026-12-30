@@ -114,7 +114,8 @@ Rcpp::NumericMatrix colSumByGroupChangeSparse(
     stop("'K' cannot be bigger than the number of columns in 'counts'.");
   }
   
-  NumericMatrix x = px; 
+  // Work on a copy so the caller's matrix isn't changed
+  NumericMatrix x = Rcpp::clone(px);
   
   for (int j = 0; j < counts.cols(); ++j)
   {
@@ -170,7 +171,8 @@ Rcpp::NumericMatrix rowSumByGroupChangeSparse(
     stop("'L' cannot be bigger than the number of rows in 'counts'.");
   }
   
-  NumericMatrix x = px;
+  // Work on a copy so the caller's matrix isn't changed
+  NumericMatrix x = Rcpp::clone(px);
   
   for (int j = 0; j < counts.cols(); ++j)
   {

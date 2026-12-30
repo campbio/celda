@@ -672,6 +672,7 @@
     newY <- y
     newY[ix] <- ySecond[ix]
     p <- .cGReDecomposeCounts(counts, newY, previousY, nTSByC, nByG, L)
+    nTSByC <- p$nTSByC
     llShuffle[i] <- .cGCalcLL(
       p$nTSByC,
       p$nByTS,
@@ -710,6 +711,7 @@
 
       ## Calculate likelihood of split
       p <- .cGReDecomposeCounts(counts, newY, previousY, nTSByC, nByG, L)
+      nTSByC <- p$nTSByC
       ySplitLl[splitIx] <- .cGCalcLL(
         p$nTSByC,
         p$nByTS,
