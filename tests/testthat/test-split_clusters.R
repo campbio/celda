@@ -97,3 +97,58 @@ test_that(".cGSplitY scores every candidate split on up-to-date counts", {
     )
   }
 })
+
+# GitHub issue #490: the early returns dropped count matrices
+test_that(".cCSplitZ returns all counts when no cluster can be split", {
+  counts <- .splitTestCounts(20, 6)
+  z <- rep(seq_len(3), each = 2)
+  s <- rep(1L, 6)
+  dc <- .cCDecomposeCounts(counts, s, z, 3)
+  res <- .cCSplitZ(counts,
+    mCPByS = dc$mCPByS,
+    nGByCP = dc$nGByCP,
+    nCP = dc$nCP,
+    s = s,
+    z = z,
+    K = 3,
+    nS = dc$nS,
+    nG = dc$nG,
+    alpha = 1,
+    beta = 1,
+    zProb = NULL
+  )
+  expect_match(res$message, "Cluster sizes too small")
+  expect_identical(res$z, z)
+  for (i in c("mCPByS", "nGByCP", "nCP")) {
+    expect_identical(res[[i]], dc[[i]], info = i)
+  }
+})
+
+test_that(".cCGSplitY returns all counts when no module can be split", {
+  counts <- .splitTestCounts(6, 20)
+  z <- rep(seq_len(4), each = 5)
+  y <- rep(seq_len(3), each = 2)
+  s <- rep(1L, 20)
+  dc <- .cCGDecomposeCounts(counts, s, z, y, 4, 3)
+  res <- .runCCGSplitY(counts, dc, s, z, y, K = 4, L = 3, yProb = NULL)
+  expect_match(res$message, "Cluster sizes too small")
+  expect_identical(res$y, y)
+  for (i in c("mCPByS", "nTSByCP", "nByTS", "nGByTS", "nCP")) {
+    expect_identical(res[[i]], dc[[i]], info = i)
+  }
+})
+
+test_that("celda_C runs when every cluster is too small to split", {
+  counts <- .splitTestCounts(20, 6)
+  expect_error(
+    model <- .celda_C(counts,
+      K = 3,
+      zInitialize = "predefined",
+      zInit = rep(seq_len(3), each = 2),
+      splitOnIter = 1,
+      maxIter = 3,
+      verbose = FALSE
+    ),
+    NA
+  )
+})

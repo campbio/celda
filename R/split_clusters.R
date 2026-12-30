@@ -27,8 +27,8 @@
     )
     return(list(
       z = z,
-      mCPByS,
-      nGByCP,
+      mCPByS = mCPByS,
+      nGByCP = nGByCP,
       nCP = nCP,
       message = m
     ))
@@ -426,6 +426,8 @@
       y = y,
       mCPByS = mCPByS,
       nTSByCP = nTSByCP,
+      nByTS = nByTS,
+      nGByTS = nGByTS,
       nCP = nCP,
       message = m
     ))
