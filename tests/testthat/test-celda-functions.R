@@ -63,3 +63,12 @@ test_that(desc = paste0("miscellaneous distance fxns that are not directly",
                           expect_equal(class(.hellingerDist(x)), "dist")
                           expect_equal(class(.spearmanDist(x)), "dist")
                         })
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that(".processSampleLabels drops unused levels and keeps their order", {
+  label <- factor(c("C", "B", "C"), levels = c("A", "C", "B", "D"))
+  expect_identical(
+    .processSampleLabels(label, 3),
+    factor(c("C", "B", "C"), levels = c("C", "B"))
+  )
+})

@@ -459,25 +459,52 @@ test_that("celda_G returns the chain with the highest log-likelihood", {
   simG <- simulateCells("celda_G", L = 10, C = 50, G = 100, seed = 1)
   simG <- selectFeatures(simG, 0, 0)
 
+  # Fix each chain's starting modules so the best chain doesn't depend on
+  # small numeric differences between platforms (#536): chain 2 starts
+  # from the simulated modules, chains 1 and 3 from fixed random ones.
+  features <- rownames(SingleCellExperiment::altExp(simG, "featureSubset"))
+  moduleLabels <- SummarizedExperiment::rowData(simG)$celda_feature_module
+  trueY <- as.integer(moduleLabels[match(features, rownames(simG))])
+  # The true labels must use every module
+  expect_setequal(trueY, seq(10))
+  randomY <- withr::with_seed(2, list(
+    sample(rep_len(seq(10), length(features))),
+    sample(rep_len(seq(10), length(features)))
+  ))
+  starts <- list(randomY[[1]], trueY, randomY[[2]])
+  chain <- 0L
+  local_mocked_bindings(.initializeCluster = function(n, len, ...) {
+    chain <<- chain %% 3L + 1L
+    starts[[chain]]
+  })
+
   # Chains run one after another from a single RNG stream, so three
   # single-chain runs from the same starting seed reproduce each chain.
-  # Random initialization and no splitting keep each chain independent of
-  # the multi-chain .celda_G() calls made inside those steps.
+  # No splitting keeps each chain independent of the multi-chain
+  # .celda_G() calls made inside those steps.
   set.seed(4)
-  multiChain <- celda_G(simG, L = 10, maxIter = 5, nchains = 3,
+  multiChain <- celda_G(
+    simG, L = 10, maxIter = 2, nchains = 3,
     yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
-    seed = NULL, verbose = FALSE)
+    seed = NULL, verbose = FALSE
+  )
+  # Each run must take one start per chain, in order
+  expect_identical(chain, 3L)
   set.seed(4)
   singleChains <- lapply(seq(3), function(i) {
-    celda_G(simG, L = 10, maxIter = 5, nchains = 1,
+    celda_G(
+      simG, L = 10, maxIter = 2, nchains = 1,
       yInitialize = "random", splitOnIter = -1, splitOnLast = FALSE,
-      seed = NULL, verbose = FALSE)
+      seed = NULL, verbose = FALSE
+    )
   })
+  expect_identical(chain, 3L)
   chainLogLik <- vapply(singleChains, bestLogLikelihood, numeric(1))
 
-  # The best chain must not be the last one, or the test can't fail
+  # Chain 2 starts from the true labels, so it is the best. It isn't the
+  # last chain, so returning the last chain would fail the checks below.
   best <- which.max(chainLogLik)
-  expect_lt(best, 3L)
+  expect_identical(best, 2L)
   expect_equal(bestLogLikelihood(multiChain), max(chainLogLik))
   expect_equal(celdaModules(multiChain),
     celdaModules(singleChains[[best]]))

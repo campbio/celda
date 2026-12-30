@@ -535,7 +535,9 @@ distinctColors <- function(n,
   if (!is.factor(sampleLabel)) {
     sampleLabel <- as.factor(sampleLabel)
   }
-  return(sampleLabel)
+  # The models use the integer codes as column indices, so the codes must
+  # cover only the samples that are present (#488)
+  return(droplevels(sampleLabel))
 }
 
 
