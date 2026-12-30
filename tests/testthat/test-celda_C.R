@@ -404,3 +404,42 @@ test_that("celda_C stops on non-integer sparse counts", {
     regexp = "'x' must contain whole-number counts"
   )
 })
+
+# GitHub issue #540: negative and NA counts must be rejected
+test_that("celda_C stops on negative and NA counts", {
+  negative <- counts
+  negative[1, 1] <- -1
+  expect_error(
+    celda_C(negative, K = K, verbose = FALSE),
+    regexp = "'x' must not contain negative counts"
+  )
+  missing <- counts
+  missing[1, 1] <- NA
+  expect_error(
+    celda_C(missing, K = K, verbose = FALSE),
+    regexp = "'x' must not contain NA counts"
+  )
+})
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that("celda_C ignores unused sample levels", {
+  simC <- simulateCells("celda_C", S = 2, C = 50, G = 40, K = 3, seed = 1)
+  simC <- selectFeatures(simC)
+  sample <- rep(c("B", "C"), length.out = ncol(simC))
+  fitC <- function(label) {
+    celda_C(simC,
+      sampleLabel = label, K = 3, maxIter = 3, nchains = 1, verbose = FALSE
+    )
+  }
+  clean <- fitC(factor(sample))
+  # "A" comes before the used levels, "D" after them
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    expect_no_error(res <- fitC(factor(sample, levels = levels)))
+    expect_identical(celdaClusters(res), celdaClusters(clean))
+    expect_identical(bestLogLikelihood(res), bestLogLikelihood(clean))
+    expect_identical(levels(sampleLabel(res)), c("B", "C"))
+    expect_identical(
+      colnames(factorizeMatrix(res)$counts$sample), c("B", "C")
+    )
+  }
+})

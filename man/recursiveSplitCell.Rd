@@ -80,7 +80,7 @@ recursiveSplitCell(
 \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment}
 with the matrix located in the assay slot under \code{useAssay}.
 Rows represent features and columns represent cells.
-Counts must be whole numbers.}
+Counts must be whole numbers of at least 0, with no NA values.}
 
 \item{useAssay}{A string specifying the name of the
 \link[SummarizedExperiment]{assay}
@@ -90,7 +90,8 @@ slot to use. Default "counts".}
 to use. Default "featureSubset".}
 
 \item{sampleLabel}{Vector or factor. Denotes the sample label for each cell
-(column) in the count matrix.}
+(column) in the count matrix. Can't contain NA. Unused factor
+levels are ignored.}
 
 \item{initialK}{Integer. Initial number of cell populations to try.
 Default \code{5}.}

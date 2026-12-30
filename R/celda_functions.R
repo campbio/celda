@@ -475,6 +475,24 @@ distinctColors <- function(n,
 # expectations are met
 #' @importFrom Matrix rowSums colSums
 .validateCounts <- function(counts) {
+  # These come first because NA breaks the comparisons below, and negative
+  # counts index outside the module Gibbs step's lookup tables (#540)
+  if (anyNA(counts)) {
+    stop("'x' must not contain NA counts in the assay given by 'useAssay'.")
+  }
+  if (any(counts < 0)) {
+    stop(
+      "'x' must not contain negative counts in the assay given by ",
+      "'useAssay'."
+    )
+  }
+  if (any(is.infinite(counts))) {
+    stop(
+      "'x' must not contain infinite counts in the assay given by ",
+      "'useAssay'."
+    )
+  }
+
   countRowSum <- rowSums(counts)
   countColSum <- colSums(counts)
 
@@ -540,12 +558,18 @@ distinctColors <- function(n,
         " columns in the 'counts' matrix."
       )
     }
+    # as.character() also finds NA stored as a factor level, as by addNA()
+    if (anyNA(as.character(sampleLabel))) {
+      stop("'sampleLabel' contains NA values.")
+    }
   }
 
   if (!is.factor(sampleLabel)) {
     sampleLabel <- as.factor(sampleLabel)
   }
-  return(sampleLabel)
+  # The models use the integer codes as column indices, so the codes must
+  # cover only the samples that are present (#488)
+  return(droplevels(sampleLabel))
 }
 
 

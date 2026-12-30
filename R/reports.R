@@ -16,7 +16,8 @@
 #' @param K Integer. Final number of cell populations. See \code{celda_CG} for
 #'   more information.
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
-#'   (column) in the count matrix.
+#'   (column) in the count matrix. Can't contain NA. Unused factor levels are
+#'   ignored.
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot to use. Default
 #'   \code{"featureSubset"}.
 #' @param useAssay A string specifying which \link[SummarizedExperiment]{assay} slot to use. Default

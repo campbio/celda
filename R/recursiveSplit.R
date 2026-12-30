@@ -188,14 +188,15 @@
 #'  \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment}
 #'  with the matrix located in the assay slot under \code{useAssay}.
 #'  Rows represent features and columns represent cells.
-#'  Counts must be whole numbers.
+#'  Counts must be whole numbers of at least 0, with no NA values.
 #' @param useAssay A string specifying the name of the
 #'  \link[SummarizedExperiment]{assay}
 #'  slot to use. Default "counts".
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
-#'  (column) in the count matrix.
+#'  (column) in the count matrix. Can't contain NA. Unused factor
+#'  levels are ignored.
 #' @param initialK Integer. Initial number of cell populations to try.
 #' Default \code{5}.
 #' @param maxK Integer. Maximum number of cell populations to try.
@@ -1031,7 +1032,7 @@ setMethod("recursiveSplitCell",
 #'  \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment}
 #'  with the matrix located in the assay slot under \code{useAssay}.
 #'  Rows represent features and columns represent cells.
-#'  Counts must be whole numbers.
+#'  Counts must be whole numbers of at least 0, with no NA values.
 #' @param useAssay A string specifying which \link[SummarizedExperiment]{assay}
 #'  slot to use if \code{x} is a
 #'  \link[SingleCellExperiment]{SingleCellExperiment} object. Default "counts".
@@ -1061,7 +1062,9 @@ setMethod("recursiveSplitCell",
 #'  them when \code{reorder = TRUE}, so use the partition rather than the
 #'  numbers to match them to \code{zInit}. Default \code{FALSE}.
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
-#'  (column) in the count matrix. Default \code{NULL}.
+#'  (column) in the count matrix. Can't contain NA. Unused factor
+#'  levels are ignored.
+#'  Default \code{NULL}.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Only used if \code{zInit} is set.
 #'  Default \code{1}.
@@ -1890,6 +1893,10 @@ setMethod("recursiveSplitModule",
             perplexity = perplexity,
             logfile = logfile,
             verbose = verbose)
+    # Unused levels are ignored when fitting, so don't store them either
+    if (is.factor(sampleLabel)) {
+        sampleLabel <- droplevels(sampleLabel)
+    }
     SummarizedExperiment::colData(sce)$"celda_sample_label" <- sampleLabel
     return(sce)
 
@@ -1940,6 +1947,10 @@ setMethod("recursiveSplitModule",
             perplexity = perplexity,
             logfile = logfile,
             verbose = verbose)
+    # Unused levels are ignored when fitting, so don't store them either
+    if (is.factor(sampleLabel)) {
+        sampleLabel <- droplevels(sampleLabel)
+    }
     SummarizedExperiment::colData(sce)$"celda_sample_label" <- sampleLabel
     return(sce)
 }

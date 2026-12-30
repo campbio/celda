@@ -83,7 +83,7 @@ recursiveSplitModule(
 \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment}
 with the matrix located in the assay slot under \code{useAssay}.
 Rows represent features and columns represent cells.
-Counts must be whole numbers.}
+Counts must be whole numbers of at least 0, with no NA values.}
 
 \item{useAssay}{A string specifying which \link[SummarizedExperiment]{assay}
 slot to use if \code{x} is a
@@ -121,7 +121,9 @@ them when \code{reorder = TRUE}, so use the partition rather than the
 numbers to match them to \code{zInit}. Default \code{FALSE}.}
 
 \item{sampleLabel}{Vector or factor. Denotes the sample label for each cell
-(column) in the count matrix. Default \code{NULL}.}
+(column) in the count matrix. Can't contain NA. Unused factor
+levels are ignored.
+Default \code{NULL}.}
 
 \item{alpha}{Numeric. Concentration parameter for Theta. Adds a pseudocount
 to each cell population in each sample. Only used if \code{zInit} is set.

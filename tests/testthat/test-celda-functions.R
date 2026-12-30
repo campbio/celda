@@ -89,3 +89,53 @@ test_that("retrieveFeatureIndex needs 'by' to be a single string", {
     regexp = "'by' must be a single character string"
   )
 })
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that(".processSampleLabels drops unused levels and keeps their order", {
+  label <- factor(c("C", "B", "C"), levels = c("A", "C", "B", "D"))
+  expect_identical(
+    .processSampleLabels(label, 3),
+    factor(c("C", "B", "C"), levels = c("C", "B"))
+  )
+})
+
+test_that(".processSampleLabels stops on NA labels", {
+  expect_error(.processSampleLabels(c("A", NA, "B"), 3),
+    regexp = "'sampleLabel' contains NA values"
+  )
+  expect_error(.processSampleLabels(factor(c("A", NA, "B")), 3),
+    regexp = "'sampleLabel' contains NA values"
+  )
+  # addNA() makes NA a level, which anyNA() doesn't see in a factor
+  expect_error(.processSampleLabels(addNA(factor(c("A", NA, "B"))), 3),
+    regexp = "'sampleLabel' contains NA values"
+  )
+})
+
+# GitHub issue #540: negative, NA and infinite counts
+test_that(".validateCounts stops on NA, negative and infinite counts", {
+  valid <- matrix(as.numeric(1:12), nrow = 3)
+  bad <- list(
+    list(value = NA, regexp = "'x' must not contain NA counts"),
+    list(value = NaN, regexp = "'x' must not contain NA counts"),
+    list(value = -1, regexp = "'x' must not contain negative counts"),
+    # Makes the column sum zero, which must not hide the negative count
+    list(value = -16, regexp = "'x' must not contain negative counts"),
+    list(value = -Inf, regexp = "'x' must not contain negative counts"),
+    list(value = Inf, regexp = "'x' must not contain infinite counts")
+  )
+  for (case in bad) {
+    dense <- valid
+    dense[2, 3] <- case$value
+    expect_error(.validateCounts(dense), regexp = case$regexp)
+    sparse <- as(dense, "CsparseMatrix")
+    expect_error(.validateCounts(sparse), regexp = case$regexp)
+  }
+  integerNA <- matrix(1:12, nrow = 3)
+  integerNA[2, 3] <- NA
+  expect_error(.validateCounts(integerNA),
+    regexp = "'x' must not contain NA counts"
+  )
+  expect_no_error(.validateCounts(valid))
+  expect_no_error(.validateCounts(as(valid, "CsparseMatrix")))
+})
