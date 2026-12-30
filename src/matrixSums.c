@@ -100,7 +100,6 @@ SEXP _rowSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
   int nr = nrows(R_x);
   int nc = ncols(R_x);
   int *x = INTEGER(R_x);
-  int *px = INTEGER(R_px);    
   int *group = INTEGER(R_group);
   int *pgroup = INTEGER(R_pgroup);
   
@@ -126,6 +125,10 @@ SEXP _rowSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
     }
   }  
 
+  // Work on a copy so the caller's matrix isn't changed
+  SEXP R_ans = PROTECT(duplicate(R_px));
+  int *ans = INTEGER(R_ans);
+
   int g_ix;
   int pg_ix;
   for (i = 0; i < nr; i++) {
@@ -133,13 +136,14 @@ SEXP _rowSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
       for (j = 0; j < nc; j++) {
         pg_ix = (j * nl) + (pgroup[i] - 1);
         g_ix = (j * nl) + (group[i] - 1);
-        px[pg_ix] -= x[j * nr + i];
-        px[g_ix] += x[j * nr + i];      
+        ans[pg_ix] -= x[j * nr + i];
+        ans[g_ix] += x[j * nr + i];      
       }
     }
   }
 
-  return(R_px);
+  UNPROTECT(1);
+  return(R_ans);
 }
 
 
@@ -150,7 +154,6 @@ SEXP _colSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
   int nr = nrows(R_x);
   int nc = ncols(R_x);
   int *x = INTEGER(R_x);
-  int *px = INTEGER(R_px);  
   int *group = INTEGER(R_group);
   int *pgroup = INTEGER(R_pgroup);
   
@@ -175,6 +178,10 @@ SEXP _colSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
       error("Labels in group and pgroup must not be NA.");
     }
   }  
+
+  // Work on a copy so the caller's matrix isn't changed
+  SEXP R_ans = PROTECT(duplicate(R_px));
+  int *ans = INTEGER(R_ans);
   
   // Sum the totals for each element of the 'group' variable,
   // But only where the group label is different than the previous label
@@ -184,13 +191,14 @@ SEXP _colSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
   for (j = 0; j < nc; j++) {
     if(group[j] != pgroup[j]) {
       for (i = 0; i < nr; i++) {
-        px[(group[j]-1) * nr + i] += x[j * nr + i];
-        px[(pgroup[j]-1) * nr + i] -= x[j * nr + i];
+        ans[(group[j]-1) * nr + i] += x[j * nr + i];
+        ans[(pgroup[j]-1) * nr + i] -= x[j * nr + i];
       }
     }
   }
 
-  return(R_px);
+  UNPROTECT(1);
+  return(R_ans);
 }
 
 
@@ -285,7 +293,6 @@ SEXP _rowSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
   int nr = nrows(R_x);
   int nc = ncols(R_x);
   double *x = REAL(R_x);
-  double *px = REAL(R_px);    
   int *group = INTEGER(R_group);
   int *pgroup = INTEGER(R_pgroup);
   
@@ -310,6 +317,10 @@ SEXP _rowSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
       error("Labels in group and pgroup must not be NA.");
     }
   }  
+
+  // Work on a copy so the caller's matrix isn't changed
+  SEXP R_ans = PROTECT(duplicate(R_px));
+  double *ans = REAL(R_ans);
   
   int g_ix;
   int pg_ix;
@@ -318,13 +329,14 @@ SEXP _rowSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
       for (j = 0; j < nc; j++) {
         pg_ix = (j * nl) + (pgroup[i] - 1);
         g_ix = (j * nl) + (group[i] - 1);
-        px[pg_ix] -= x[j * nr + i];
-        px[g_ix] += x[j * nr + i];      
+        ans[pg_ix] -= x[j * nr + i];
+        ans[g_ix] += x[j * nr + i];      
       }
     }
   }
   
-  return(R_px);
+  UNPROTECT(1);
+  return(R_ans);
 }
 
 
@@ -335,7 +347,6 @@ SEXP _colSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
   int nr = nrows(R_x);
   int nc = ncols(R_x);
   double *x = REAL(R_x);
-  double *px = REAL(R_px);  
   int *group = INTEGER(R_group);
   int *pgroup = INTEGER(R_pgroup);
   
@@ -360,6 +371,10 @@ SEXP _colSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
       error("Labels in group and pgroup must not be NA.");
     }
   }  
+
+  // Work on a copy so the caller's matrix isn't changed
+  SEXP R_ans = PROTECT(duplicate(R_px));
+  double *ans = REAL(R_ans);
   
   // Sum the totals for each element of the 'group' variable,
   // But only where the group label is different than the previous label
@@ -369,13 +384,14 @@ SEXP _colSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
   for (j = 0; j < nc; j++) {
     if(group[j] != pgroup[j]) {
       for (i = 0; i < nr; i++) {
-        px[(group[j]-1) * nr + i] += x[j * nr + i];
-        px[(pgroup[j]-1) * nr + i] -= x[j * nr + i];
+        ans[(group[j]-1) * nr + i] += x[j * nr + i];
+        ans[(pgroup[j]-1) * nr + i] -= x[j * nr + i];
       }
     }
   }
   
-  return(R_px);
+  UNPROTECT(1);
+  return(R_ans);
 }
 
 

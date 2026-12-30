@@ -27,8 +27,8 @@
     )
     return(list(
       z = z,
-      mCPByS,
-      nGByCP,
+      mCPByS = mCPByS,
+      nGByCP = nGByCP,
       nCP = nCP,
       message = m
     ))
@@ -217,7 +217,7 @@
     nrow = length(z),
     ncol = length(zToSplit) * maxClustersToTry
   )
-  zSplitLl <- rep(NA, ncol = length(zToSplit) * maxClustersToTry)
+  zSplitLl <- rep(NA, times = length(zToSplit) * maxClustersToTry)
   zSplitLl[1] <- .cCGCalcLL(
     K,
     L,
@@ -426,6 +426,8 @@
       y = y,
       mCPByS = mCPByS,
       nTSByCP = nTSByCP,
+      nByTS = nByTS,
+      nGByTS = nGByTS,
       nCP = nCP,
       message = m
     ))
@@ -451,11 +453,12 @@
   ySecond <- apply(yProb, 1, which.max)
 
   ## Set up initial variables
+  ## The first column holds the current labels
   ySplit <- matrix(NA,
     nrow = length(y),
-    ncol = length(yToSplit) * maxClustersToTry
+    ncol = 1 + length(yToSplit) * maxClustersToTry
   )
-  ySplitLl <- rep(NA, ncol = length(yToSplit) * maxClustersToTry)
+  ySplitLl <- rep(NA, times = 1 + length(yToSplit) * maxClustersToTry)
   ySplitLl[1] <- .cCGCalcLL(
     K,
     L,
@@ -645,11 +648,12 @@
   ySecond <- apply(yProb, 1, which.max)
 
   ## Set up initial variables
+  ## The first column holds the current labels
   ySplit <- matrix(NA,
     nrow = length(y),
-    ncol = length(yToSplit) * maxClustersToTry
+    ncol = 1 + length(yToSplit) * maxClustersToTry
   )
-  ySplitLl <- rep(NA, ncol = length(yToSplit) * maxClustersToTry)
+  ySplitLl <- rep(NA, times = 1 + length(yToSplit) * maxClustersToTry)
   ySplitLl[1] <- .cGCalcLL(
     nTSByC,
     nByTS,
@@ -672,6 +676,7 @@
     newY <- y
     newY[ix] <- ySecond[ix]
     p <- .cGReDecomposeCounts(counts, newY, previousY, nTSByC, nByG, L)
+    nTSByC <- p$nTSByC
     llShuffle[i] <- .cGCalcLL(
       p$nTSByC,
       p$nByTS,
@@ -710,6 +715,7 @@
 
       ## Calculate likelihood of split
       p <- .cGReDecomposeCounts(counts, newY, previousY, nTSByC, nByG, L)
+      nTSByC <- p$nTSByC
       ySplitLl[splitIx] <- .cGCalcLL(
         p$nTSByC,
         p$nByTS,

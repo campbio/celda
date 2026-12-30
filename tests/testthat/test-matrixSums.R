@@ -75,6 +75,34 @@ test_that(desc = "Testing .colSumByGroupNumeric", {
     expect_true(all(res == t(rowsum(t(mat), label3))))
 })
 
+# GitHub issue #489: the change functions overwrote their input matrix
+test_that("SumByGroupChange functions don't modify the previous sums", {
+  counts <- matrix(seq_len(60), nrow = 6, ncol = 10)
+  matrices <- list(
+    integer = counts,
+    numeric = counts + 0,
+    sparse = methods::as(counts + 0, "CsparseMatrix")
+  )
+  oldRow <- c(1L, 1L, 2L, 2L, 3L, 3L)
+  newRow <- c(2L, 1L, 2L, 3L, 3L, 1L)
+  oldCol <- rep(seq_len(5), times = 2)
+  newCol <- rev(oldCol)
+
+  for (type in names(matrices)) {
+    x <- matrices[[type]]
+
+    previous <- .rowSumByGroup(x, oldRow, 3)
+    res <- .rowSumByGroupChange(x, previous, newRow, oldRow, 3)
+    expect_equal(res, .rowSumByGroup(x, newRow, 3), info = type)
+    expect_equal(previous, .rowSumByGroup(x, oldRow, 3), info = type)
+
+    previous <- .colSumByGroup(x, oldCol, 5)
+    res <- .colSumByGroupChange(x, previous, newCol, oldCol, 5)
+    expect_equal(res, .colSumByGroup(x, newCol, 5), info = type)
+    expect_equal(previous, .colSumByGroup(x, oldCol, 5), info = type)
+  }
+})
+
 # test_that(desc = "Testing fastNormProp Rcpp funtion",{
 #   res <- fastNormProp(mat, 0)
 #   res2 <- prop.table(mat, 2)
