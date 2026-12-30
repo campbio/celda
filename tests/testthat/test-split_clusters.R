@@ -152,3 +152,39 @@ test_that("celda_C runs when every cluster is too small to split", {
     NA
   )
 })
+
+# GitHub issue #491: when only small modules are shuffled, every one of them
+# pairs with the splittable module, which needed one more column than allocated
+# 20 one-gene modules and a five-gene module that is costly to reassign
+.smallModuleCounts <- function() {
+  counts <- .splitTestCounts(25, 30)
+  counts[21:25, 1:15] <- counts[21:25, 1:15] + 200L
+  return(counts)
+}
+smallModuleY <- c(seq_len(20), rep(21L, 5))
+
+test_that(".cGSplitY has room for every candidate split", {
+  counts <- .smallModuleCounts()
+  yProb <- .splitTestYProb(25, 21)
+  expect_error(
+    .runCGSplitY(counts, smallModuleY, 21, yProb, maxClustersToTry = 10),
+    NA
+  )
+})
+
+test_that(".cCGSplitY has room for every candidate split", {
+  counts <- .smallModuleCounts()
+  yProb <- .splitTestYProb(25, 21)
+  z <- rep(seq_len(3), times = 10)
+  s <- rep(1L, 30)
+  dc <- .cCGDecomposeCounts(counts, s, z, smallModuleY, 3, 21)
+  expect_error(
+    .runCCGSplitY(counts, dc, s, z, smallModuleY,
+      K = 3,
+      L = 21,
+      yProb = yProb,
+      maxClustersToTry = 10
+    ),
+    NA
+  )
+})

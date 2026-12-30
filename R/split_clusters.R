@@ -217,7 +217,7 @@
     nrow = length(z),
     ncol = length(zToSplit) * maxClustersToTry
   )
-  zSplitLl <- rep(NA, ncol = length(zToSplit) * maxClustersToTry)
+  zSplitLl <- rep(NA, times = length(zToSplit) * maxClustersToTry)
   zSplitLl[1] <- .cCGCalcLL(
     K,
     L,
@@ -453,11 +453,12 @@
   ySecond <- apply(yProb, 1, which.max)
 
   ## Set up initial variables
+  ## The first column holds the current labels
   ySplit <- matrix(NA,
     nrow = length(y),
-    ncol = length(yToSplit) * maxClustersToTry
+    ncol = 1 + length(yToSplit) * maxClustersToTry
   )
-  ySplitLl <- rep(NA, ncol = length(yToSplit) * maxClustersToTry)
+  ySplitLl <- rep(NA, times = 1 + length(yToSplit) * maxClustersToTry)
   ySplitLl[1] <- .cCGCalcLL(
     K,
     L,
@@ -647,11 +648,12 @@
   ySecond <- apply(yProb, 1, which.max)
 
   ## Set up initial variables
+  ## The first column holds the current labels
   ySplit <- matrix(NA,
     nrow = length(y),
-    ncol = length(yToSplit) * maxClustersToTry
+    ncol = 1 + length(yToSplit) * maxClustersToTry
   )
-  ySplitLl <- rep(NA, ncol = length(yToSplit) * maxClustersToTry)
+  ySplitLl <- rep(NA, times = 1 + length(yToSplit) * maxClustersToTry)
   ySplitLl[1] <- .cGCalcLL(
     nTSByC,
     nByTS,
