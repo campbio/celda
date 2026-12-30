@@ -1,8 +1,8 @@
 # celda (development version)
-* `celda_C()` and `celda_CG()` no longer fail when every cell population or
-  every module has fewer than three members and a split is tried.
-  `celda_C()` stopped with an error, and `celda_CG()` could abort the R
-  session (#490).
+* `celda_C()` no longer stops with an error when it tries a split and every
+  cell population has fewer than three cells. `celda_CG()` no longer fails,
+  which could abort the R session, when every module has fewer than three
+  features (#490).
 * `celda_G()` and `celda_CG()` no longer stop with "subscript out of bounds"
   when most modules are too small to split, for example with almost as many
   modules as features (#491).

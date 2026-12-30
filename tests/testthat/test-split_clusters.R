@@ -175,7 +175,8 @@ test_that(".cGSplitY has room for every candidate split", {
 test_that(".cCGSplitY has room for every candidate split", {
   counts <- .smallModuleCounts()
   yProb <- .splitTestYProb(25, 21)
-  z <- rep(seq_len(3), times = 10)
+  # Keep the cells with high counts together, so the pattern isn't averaged out
+  z <- rep(seq_len(3), each = 10)
   s <- rep(1L, 30)
   dc <- .cCGDecomposeCounts(counts, s, z, smallModuleY, 3, 21)
   expect_error(
