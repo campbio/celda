@@ -1,3 +1,10 @@
+# celda v1.30.3 (2026-12-29)
+* `celda_C()`, `celda_CG()`, `recursiveSplitCell()`,
+  `recursiveSplitModule()` with `zInit`, and `celdaGridSearch()` no
+  longer stop with an error when `sampleLabel` is a factor with unused
+  levels, for example after subsetting a SingleCellExperiment (#488).
+  Results for other labels don't change.
+
 # celda v1.30.2 (2026-12-12)
 * `celda_G()` and `celda_CG()` now return the chain with the highest
   log-likelihood when `nchains > 1`. They returned the last chain instead

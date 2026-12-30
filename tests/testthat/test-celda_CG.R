@@ -233,3 +233,76 @@ test_that("celda_CG returns the chain with the highest log-likelihood", {
   expect_equal(logLikelihoodHistory(multiChain),
     logLikelihoodHistory(singleChains[[best]]))
 })
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that("celda_CG ignores unused sample levels", {
+  simCG <- simulateCells("celda_CG",
+    S = 2, C = 50, G = 60, K = 3, L = 4, seed = 1
+  )
+  simCG <- selectFeatures(simCG, minCount = 0, minCell = 0)
+  sample <- rep(c("B", "C"), length.out = ncol(simCG))
+  fitCG <- function(label) {
+    celda_CG(simCG,
+      sampleLabel = label, K = 3, L = 4, maxIter = 3, nchains = 1,
+      verbose = FALSE
+    )
+  }
+  clean <- fitCG(factor(sample))
+  # "A" comes before the used levels, "D" after them
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    expect_no_error(res <- fitCG(factor(sample, levels = levels)))
+    expect_identical(celdaClusters(res), celdaClusters(clean))
+    expect_identical(celdaModules(res), celdaModules(clean))
+    expect_identical(bestLogLikelihood(res), bestLogLikelihood(clean))
+    expect_identical(
+      colnames(factorizeMatrix(res)$counts$sample), c("B", "C")
+    )
+  }
+})
+
+rsSim <- simulateCells("celda_CG",
+  S = 1, K = 4, L = 6, G = 150, CRange = c(80, 100), seed = 7
+)
+rsSim <- selectFeatures(rsSim, minCount = 0, minCell = 0)
+rsZ <- as.integer(rsSim$celda_cell_cluster)
+
+test_that("recursiveSplitCell ignores unused sample levels", {
+  sample <- rep(c("B", "C"), length.out = ncol(rsSim))
+  splitCells <- function(label) {
+    recursiveSplitCell(rsSim,
+      sampleLabel = label, initialK = 2, maxK = 3, verbose = FALSE
+    )
+  }
+  logLiks <- function(res) {
+    vapply(resList(res), bestLogLikelihood, numeric(1))
+  }
+  clean <- splitCells(factor(sample))
+  # "A" comes before the used levels, "D" after them
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    expect_no_error(res <- splitCells(factor(sample, levels = levels)))
+    expect_identical(logLiks(res), logLiks(clean))
+    expect_identical(levels(sampleLabel(res)), c("B", "C"))
+  }
+})
+
+test_that("recursiveSplitModule ignores unused sample levels", {
+  sample <- rep(c("B", "C"), length.out = ncol(rsSim))
+  splitModules <- function(label, ...) {
+    recursiveSplitModule(rsSim,
+      sampleLabel = label, initialL = 3, maxL = 4, verbose = FALSE, ...
+    )
+  }
+  clean <- splitModules(factor(sample), zInit = rsZ)
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    label <- factor(sample, levels = levels)
+    expect_no_error(res <- splitModules(label, zInit = rsZ))
+    expect_identical(
+      vapply(resList(res), bestLogLikelihood, numeric(1)),
+      vapply(resList(clean), bestLogLikelihood, numeric(1))
+    )
+    expect_identical(levels(sampleLabel(res)), c("B", "C"))
+  }
+  # The default tempK doesn't use the labels but still stores them
+  res <- splitModules(factor(sample, levels = c("A", "B", "C")))
+  expect_identical(levels(sampleLabel(res)), c("B", "C"))
+})

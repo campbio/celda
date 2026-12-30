@@ -394,3 +394,60 @@ test_that(desc = "Testing celdaGridSearch with celda_C", {
 #     expect_error(perplexity.celda_C(celdaCSim$counts, modelC),
 #         "could not find function \"perplexity.celda_C\"")
 # })
+
+# GitHub issue #488: sample labels with unused factor levels
+test_that("celda_C ignores unused sample levels", {
+  simC <- simulateCells("celda_C", S = 2, C = 50, G = 40, K = 3, seed = 1)
+  simC <- selectFeatures(simC)
+  sample <- rep(c("B", "C"), length.out = ncol(simC))
+  fitC <- function(label) {
+    celda_C(simC,
+      sampleLabel = label, K = 3, maxIter = 3, nchains = 1, verbose = FALSE
+    )
+  }
+  clean <- fitC(factor(sample))
+  # "A" comes before the used levels, "D" after them
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    expect_no_error(res <- fitC(factor(sample, levels = levels)))
+    expect_identical(celdaClusters(res), celdaClusters(clean))
+    expect_identical(bestLogLikelihood(res), bestLogLikelihood(clean))
+    expect_identical(levels(sampleLabel(res)), c("B", "C"))
+    expect_identical(
+      colnames(factorizeMatrix(res)$counts$sample), c("B", "C")
+    )
+  }
+})
+
+gsSim <- selectFeatures(
+  simulateCells("celda_C", S = 2, C = 50, G = 40, K = 3)
+)
+
+test_that("celdaGridSearch ignores unused sample levels", {
+  # Workers load the installed celda, not the code in this session, so run
+  # the loop here instead
+  local_mocked_bindings(
+    registerDoParallel = function(...) foreach::registerDoSEQ(),
+    .package = "doParallel"
+  )
+  sample <- rep(c("B", "C"), length.out = ncol(gsSim))
+  gridSearch <- function(label) {
+    celdaGridSearch(gsSim,
+      model = "celda_C",
+      paramsTest = list(K = 3),
+      paramsFixed = list(sampleLabel = label),
+      maxIter = 2,
+      nchains = 1,
+      verbose = FALSE,
+      perplexity = FALSE
+    )
+  }
+  clean <- gridSearch(factor(sample))
+  # "A" comes before the used levels, "D" after them
+  for (levels in list(c("A", "B", "C"), c("B", "C", "D"))) {
+    expect_no_error(res <- gridSearch(factor(sample, levels = levels)))
+    expect_identical(
+      bestLogLikelihood(resList(res)[[1]]),
+      bestLogLikelihood(resList(clean)[[1]])
+    )
+  }
+})
