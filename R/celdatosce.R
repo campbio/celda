@@ -170,7 +170,7 @@ setMethod("celdatosce",
         sce <- SingleCellExperiment::SingleCellExperiment(assays = ls)
         SingleCellExperiment::altExp(sce, altExpName) <- sce
         xClass <- "matrix"
-        model <- celdaModel@celdaGridSearchParameters$model
+        model <- class(resList(celdaModel)[[1]])[1]
         paramsTest <- celdaModel@celdaGridSearchParameters$paramsTest
         paramsFixed <-
             celdaModel@celdaGridSearchParameters$paramsFixed

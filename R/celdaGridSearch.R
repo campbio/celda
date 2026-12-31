@@ -512,13 +512,13 @@ setMethod("subsetCeldaList",
             )
         }
 
-        ## Subset 'runParams' based on items in 'params'
-        newRunParams <- runParams(x, altExpName = altExpName)
+        ## Find the rows of 'runParams' that match the items in 'params'
+        allRunParams <- runParams(x, altExpName = altExpName)
+        ix <- seq_len(nrow(allRunParams))
         for (i in names(params)) {
-            newRunParams <-
-                subset(newRunParams, newRunParams[, i] %in% params[[i]])
+            ix <- ix[allRunParams[ix, i] %in% params[[i]]]
 
-            if (nrow(newRunParams) == 0) {
+            if (length(ix) == 0) {
                 stop("No runs matched the criteria given in 'params'. Check",
                     " 'runParams(x, altExpName = altExpName)' for complete",
                     " list of parameters used",
@@ -526,18 +526,14 @@ setMethod("subsetCeldaList",
             }
         }
 
-        ## Get index of selected models, subset celdaList, and return
-        ix <- match(newRunParams$index, runParams(x,
-            altExpName = altExpName)$index)
         altExp <- SingleCellExperiment::altExp(x, altExpName)
 
         if (length(ix) == 1) {
             altExp <- .subsetCeldaListSCE(altExp, ix)
         } else {
-            altExp@metadata$celda_grid_search@runParams <-
-                as.data.frame(newRunParams)
-            altExp@metadata$celda_grid_search@resList <-
-                altExp@metadata$celda_grid_search@resList[ix]
+            S4Vectors::metadata(altExp)$celda_grid_search <-
+                .subsetCeldaListRows(
+                    S4Vectors::metadata(altExp)$celda_grid_search, ix)
         }
         SingleCellExperiment::altExp(x, altExpName) <- altExp
         return(x)
@@ -563,27 +559,23 @@ setMethod("subsetCeldaList",
             )
         }
 
-        ## Subset 'runParams' based on items in 'params'
-        newRunParams <- runParams(x)
+        ## Find the rows of 'runParams' that match the items in 'params'
+        allRunParams <- runParams(x)
+        ix <- seq_len(nrow(allRunParams))
         for (i in names(params)) {
-            newRunParams <-
-                subset(newRunParams, newRunParams[, i] %in% params[[i]])
+            ix <- ix[allRunParams[ix, i] %in% params[[i]]]
 
-            if (nrow(newRunParams) == 0) {
+            if (length(ix) == 0) {
                 stop("No runs matched the criteria given in 'params'. Check",
                     " 'runParams(x)' for complete list of parameters used",
                     " to generate 'x'.")
             }
         }
 
-        ## Get index of selected models, subset celdaList, and return
-        ix <- match(newRunParams$index, runParams(x)$index)
         if (length(ix) == 1) {
             return(resList(x)[[ix]])
         } else {
-            x@runParams <- as.data.frame(newRunParams)
-            x@resList <- resList(x)[ix]
-            return(x)
+            return(.subsetCeldaListRows(x, ix))
         }
     }
 )
@@ -641,24 +633,14 @@ setMethod("selectBestModel", signature(x = "SingleCellExperiment"),
     function(x, asList = FALSE, altExpName = "featureSubset") {
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)
-        logLikelihood <- NULL
-        group <- setdiff(colnames(runParams(x, altExpName = altExpName)),
-            c("index", "chain", "logLikelihood", "mean_perplexity", "seed"))
-        runParams <- S4Vectors::metadata(altExp)$celda_grid_search@runParams
-        dt <- data.table::as.data.table(runParams)
-        .SD <- NULL # fix check note
-        newRunParams <- as.data.frame(dt[, .SD[which.max(logLikelihood)],
-            by = group])
-        newRunParams <- newRunParams[, colnames(runParams)]
-
-        ix <- match(newRunParams$index, runParams$index)
-        if (nrow(newRunParams) == 1 & !asList) {
+        ix <- .bestRunRows(runParams(x, altExpName = altExpName))
+        if (length(ix) == 1 & !asList) {
             altExp <- .subsetCeldaListSCE(altExp, ix)
         } else {
-            altExp@metadata$celda_grid_search@runParams <-
-                as.data.frame(newRunParams)
-            altExp@metadata$celda_grid_search@resList <-
-                altExp@metadata$celda_grid_search@resList[ix]
+            best <- .subsetCeldaListRows(
+                S4Vectors::metadata(altExp)$celda_grid_search, ix)
+            rownames(best@runParams) <- NULL
+            S4Vectors::metadata(altExp)$celda_grid_search <- best
         }
         SingleCellExperiment::altExp(x, altExpName) <- altExp
         return(x)
@@ -675,25 +657,38 @@ setMethod("selectBestModel", signature(x = "SingleCellExperiment"),
 #' @export
 setMethod("selectBestModel", signature(x = "celdaList"),
     function(x, asList = FALSE) {
-        logLikelihood <- NULL
-        group <- setdiff(colnames(runParams(x)),
-            c("index", "chain", "logLikelihood", "mean_perplexity", "seed"))
-        dt <- data.table::as.data.table(runParams(x))
-        .SD <- NULL # fix check note
-        newRunParams <- as.data.frame(dt[, .SD[which.max(logLikelihood)],
-            by = group])
-        newRunParams <- newRunParams[, colnames(runParams(x))]
-
-        ix <- match(newRunParams$index, runParams(x)$index)
-        if (nrow(newRunParams) == 1 & !asList) {
+        ix <- .bestRunRows(runParams(x))
+        if (length(ix) == 1 & !asList) {
             return(resList(x)[[ix]])
         } else {
-            x@runParams <- as.data.frame(newRunParams)
-            x@resList <- resList(x)[ix]
-            return(x)
+            best <- .subsetCeldaListRows(x, ix)
+            rownames(best@runParams) <- NULL
+            return(best)
         }
     }
 )
+
+
+# Rows of 'runParams' with the best log likelihood for each combination of
+# parameters
+.bestRunRows <- function(runParams) {
+  logLikelihood <- .I <- NULL # fix check note
+  group <- setdiff(
+    colnames(runParams),
+    c("index", "chain", "logLikelihood", "mean_perplexity", "seed")
+  )
+  dt <- data.table::as.data.table(runParams)
+  dt[, .I[which.max(logLikelihood)], by = group]$V1
+}
+
+
+# Keep the models in rows 'ix' of a celdaList. Works by position, because
+# 'index' can repeat in lists combined by older versions (#514).
+.subsetCeldaListRows <- function(celdaList, ix) {
+  celdaList@runParams <- runParams(celdaList)[ix, , drop = FALSE]
+  celdaList@resList <- resList(celdaList)[ix]
+  celdaList
+}
 
 
 .createSCEceldaGridSearch <- function(celdaList,
