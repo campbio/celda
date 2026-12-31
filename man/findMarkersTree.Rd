@@ -25,7 +25,10 @@ findMarkersTree(
 \arguments{
 \item{features}{features-by-samples numeric matrix, e.g. counts matrix.}
 
-\item{class}{Vector of cell cluster labels.}
+\item{class}{Vector of cell cluster labels: integer, character or factor.
+Labels that are all numbers are listed in numeric order. Otherwise, a
+factor keeps the order of its levels and other labels are sorted. Unused
+factor levels are ignored.}
 
 \item{oneoffMetric}{A character string. What one-off metric to run, either
 `modified F1` or `pairwise AUC`. Default is 'modified F1'.}
@@ -43,11 +46,16 @@ of features (e.g. gene modules) and user wishes to expand tree results to
 individual features (e.g. score individual genes within marker gene
 modules). Row names should be individual feature names.}
 
-\item{celda}{A \emph{celda_CG} or \emph{celda_C} object.
-Counts matrix has to be provided as well.}
+\item{celda}{A \emph{celda_CG} model. Its modules are used as features and
+its cell clusters as classes. Counts matrix has to be provided as well.
+For other clusterings, use \code{features} and \code{class}.}
 
-\item{seurat}{A seurat object. Note that the seurat functions
-\emph{RunPCA} and \emph{FindClusters} must have been run on the object.}
+\item{seurat}{A Seurat object, v3 or v5, with a normalized "RNA" assay and
+a "pca" reduction. The Seurat functions \emph{NormalizeData},
+\emph{RunPCA} and \emph{FindClusters} must have been run on the object. If
+the assay has split layers, join them first with \emph{JoinLayers}. Each
+gene belongs to the PC with its highest loading, and the features are the
+proportion of each PC's genes in each cell.}
 
 \item{threshold}{Numeric between 0 and 1. The threshold for the oneoff
 metric. Smaller values will result in more one-off splits. Default is 0.90.
@@ -56,8 +64,8 @@ only to metaclusters with a one-off marker at this threshold. A
 metacluster without one is identified by the absence of the other
 metaclusters' markers. Two or more without one are merged into one
 metacluster (names joined with "+") whose clusters are separated in its
-own subtree. If no metacluster has a marker, the tree is built without
-metaclusters.}
+own subtree. If no metacluster has a marker, or there is only one
+metacluster, the tree is built without metaclusters.}
 
 \item{reuseFeatures}{Logical. Whether or not a feature can be used more than
 once on the same cluster. Default is FALSE.}
@@ -88,7 +96,7 @@ is computed as for the "modified F1" one-off metric. Lower values keep
 weaker forced markers. Default is 0.6.}
 }
 \value{
-A named list with six elements:
+A named list with these elements:
 \itemize{
   \item rules - A named list with one data frame for every label. Each
  data frame gives the set of rules for distinguishing each label, with
@@ -111,13 +119,20 @@ A named list with six elements:
  \code{altSplit}. These rules are not used for prediction.
    \item metacluster - Optional. If metaclusters were used, the metacluster
     this rule is applied to.
+   \item gene, geneAUC - Optional. If metaclusters were used and there are
+    feature labels and counts, each rule has one row for every gene with
+    that feature label, with the gene's name and its AUC.
   }
  \item dendro - A dendrogram object of the decision tree output. Plot with 
  plotDendro()
  \item classLabels - A vector of the class labels used in the model, i.e.
   cell cluster labels.
- \item metaclusterLabels - A vector of the metacluster labels
-  used in the model
+ \item metaclusterLabels - Optional. If metaclusters were used, a vector of
+  the metacluster labels used in the model
+ \item branchPoints - A named list with a table of rules for each branch
+  point of the tree. Plot with plotMarkerHeatmap()
+ \item featureLabels - Optional. The feature labels used to get the
+  gene-level rules.
  \item prediction - A character vector of label of predictions of the
  training data using the final model. "MISSING" if label prediction was
  ambiguous.

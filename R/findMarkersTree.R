@@ -9,7 +9,10 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  to determine rules for identifying clusters by a single feature, and a
 #'  balanced metric to determine rules for identifying sets of similar clusters.
 #' @param features features-by-samples numeric matrix, e.g. counts matrix.
-#' @param class Vector of cell cluster labels.
+#' @param class Vector of cell cluster labels: integer, character or factor.
+#'  Labels that are all numbers are listed in numeric order. Otherwise, a
+#'  factor keeps the order of its levels and other labels are sorted. Unused
+#'  factor levels are ignored.
 #' @param oneoffMetric A character string. What one-off metric to run, either
 #'  `modified F1` or `pairwise AUC`. Default is 'modified F1'.
 #' @param metaclusters List where each element is a metacluster (e.g. known
@@ -22,10 +25,15 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  of features (e.g. gene modules) and user wishes to expand tree results to
 #'  individual features (e.g. score individual genes within marker gene
 #'  modules). Row names should be individual feature names.
-#' @param celda A \emph{celda_CG} or \emph{celda_C} object.
-#'  Counts matrix has to be provided as well.
-#' @param seurat A seurat object. Note that the seurat functions
-#' \emph{RunPCA} and \emph{FindClusters} must have been run on the object.
+#' @param celda A \emph{celda_CG} model. Its modules are used as features and
+#'  its cell clusters as classes. Counts matrix has to be provided as well.
+#'  For other clusterings, use \code{features} and \code{class}.
+#' @param seurat A Seurat object, v3 or v5, with a normalized "RNA" assay and
+#'  a "pca" reduction. The Seurat functions \emph{NormalizeData},
+#'  \emph{RunPCA} and \emph{FindClusters} must have been run on the object. If
+#'  the assay has split layers, join them first with \emph{JoinLayers}. Each
+#'  gene belongs to the PC with its highest loading, and the features are the
+#'  proportion of each PC's genes in each cell.
 #' @param threshold Numeric between 0 and 1. The threshold for the oneoff
 #'  metric. Smaller values will result in more one-off splits. Default is 0.90.
 #'  When metaclusters are used, the top-level tree gives a positive marker
@@ -33,8 +41,8 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  metacluster without one is identified by the absence of the other
 #'  metaclusters' markers. Two or more without one are merged into one
 #'  metacluster (names joined with "+") whose clusters are separated in its
-#'  own subtree. If no metacluster has a marker, the tree is built without
-#'  metaclusters.
+#'  own subtree. If no metacluster has a marker, or there is only one
+#'  metacluster, the tree is built without metaclusters.
 #' @param reuseFeatures Logical. Whether or not a feature can be used more than
 #'  once on the same cluster. Default is FALSE.
 #' @param altSplit Logical. Whether or not to force a marker for clusters that
@@ -57,7 +65,7 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  a marker forced by \code{altSplit} must have to be added. The statistic
 #'  is computed as for the "modified F1" one-off metric. Lower values keep
 #'  weaker forced markers. Default is 0.6.
-#' @return A named list with six elements:
+#' @return A named list with these elements:
 #' \itemize{
 #'   \item rules - A named list with one data frame for every label. Each
 #'  data frame gives the set of rules for distinguishing each label, with
@@ -80,13 +88,20 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  \code{altSplit}. These rules are not used for prediction.
 #'    \item metacluster - Optional. If metaclusters were used, the metacluster
 #'     this rule is applied to.
+#'    \item gene, geneAUC - Optional. If metaclusters were used and there are
+#'     feature labels and counts, each rule has one row for every gene with
+#'     that feature label, with the gene's name and its AUC.
 #'   }
 #'  \item dendro - A dendrogram object of the decision tree output. Plot with 
 #'  plotDendro()
 #'  \item classLabels - A vector of the class labels used in the model, i.e.
 #'   cell cluster labels.
-#'  \item metaclusterLabels - A vector of the metacluster labels
-#'   used in the model
+#'  \item metaclusterLabels - Optional. If metaclusters were used, a vector of
+#'   the metacluster labels used in the model
+#'  \item branchPoints - A named list with a table of rules for each branch
+#'   point of the tree. Plot with plotMarkerHeatmap()
+#'  \item featureLabels - Optional. The feature labels used to get the
+#'   gene-level rules.
 #'  \item prediction - A character vector of label of predictions of the
 #'  training data using the final model. "MISSING" if label prediction was
 #'  ambiguous.
@@ -148,47 +163,25 @@ findMarkersTree <- function(features,
                             seed = 12345,
                             altSplitThreshold = 0.6) {
   
-  if(methods::hasArg(celda)){
-    #check that counts matrix is provided 
-    if(!methods::hasArg(counts)){
-      stop("Please provide counts matrix in addition to celda object.")
-    }
-    
-    #factorize matrix (proportion of each module in each cell)
-    features <- celda::factorizeMatrix(counts, celda)$proportions$cell
-    
-    #get class labels
-    class <- celda@clusters$z
-    
-    #get feature labels
-    featureLabels <- paste0('L',celda@clusters$y)
+  # Get the input from the celda or Seurat object if one is given
+  input <- NULL
+  if (methods::hasArg(celda)) {
+    input <- .celdaTreeInput(celda, counts)
+  } else if (methods::hasArg(seurat)) {
+    input <- .seuratTreeInput(seurat)
+    counts <- input$counts
   }
-  else if(methods::hasArg(seurat)){
-    #get counts matrix from seurat object
-    counts <- as.matrix(seurat@assays$RNA@data)
-    
-    #get class labels
-    class <- as.character(Seurat::Idents(seurat))
-    
-    #get feature labels
-    featureLabels <- unlist(apply(seurat@reductions$pca@feature.loadings,1,
-                                  function(x)
-                                    return(names(x)[which(x==max(x))])))
-    
-    #sum counts for each PC in each cell
-    features <- matrix(unlist(lapply(unique(featureLabels), function(pc){
-      colSums(counts[featureLabels==pc,])
-    })),
-    ncol = length(class), byrow = TRUE,
-    dimnames = list(unique(featureLabels),colnames(counts)))
-    
-    #normalize column-wise (i.e. convert counts to proportions)
-    features <- apply(features, 2, function(x) x/sum(x))
+  if (!is.null(input)) {
+    features <- input$features
+    class <- input$class
+    featureLabels <- input$featureLabels
   }
-  
+
   if (ncol(features) != length(class)) {
     stop("Number of columns of features must equal length of class")
   }
+
+  class <- .orderedClass(class)
   
   if (any(is.na(class))) {
     stop("NA class values")
@@ -196,6 +189,10 @@ findMarkersTree <- function(features,
   
   if (any(is.na(features))){
     stop("NA feature values")
+  }
+
+  if (nlevels(class) < 2) {
+    stop("'class' must have at least two clusters.")
   }
   
   # Match the oneoffMetric argument
@@ -231,8 +228,10 @@ findMarkersTree <- function(features,
       
       #if seurat object then use seurat's UMAP parameters
       if(methods::hasArg(seurat)){
-        suppressMessages(seurat <- Seurat::RunUMAP(seurat, dims = seq_len(ncol(seurat@reductions$pca@feature.loadings))))
-        umap <- seurat@reductions$umap@cell.embeddings
+        nPcs <- ncol(Seurat::Loadings(seurat, reduction = "pca"))
+        seurat <- Seurat::RunUMAP(seurat, dims = seq_len(nPcs),
+                                  verbose = FALSE)
+        umap <- Seurat::Embeddings(seurat, reduction = "umap")
       }
       else{
         if(is.null(seed)){
@@ -253,7 +252,7 @@ findMarkersTree <- function(features,
       
       # place each population in the correct metacluster
       mapping <-
-        unlist(lapply(sort(as.integer(unique(class))),
+        unlist(lapply(levels(class),
                       function(population) {
                         #get indexes of occurences of this population
                         indexes <- which(class == population)
@@ -271,23 +270,28 @@ findMarkersTree <- function(features,
       # fill in list of populations for each metacluster
       for(i in unique(mapping)){
         metaclusters[[i]] <- 
-          sort(as.integer(unique(class)))[which(mapping == i)]
+          levels(class)[which(mapping == i)]
       }
       names(metaclusters) <- paste0("M", unique(mapping))
       
       message("Identified ", length(metaclusters), " metaclusters")
     }
     
+    # Compare clusters by name, whatever type the labels are
+    metaclusters <- lapply(metaclusters, .clusterNames, class = class)
+
     # Check that cell types match class labels
     if (mean(unlist(metaclusters) %in% unique(class)) != 1) {
       stop("Provided cell types do not match class labels. ",
            "Please check the 'metaclusters' argument.")
     }
     
-    # Create vector with metacluster labels
-    metaclusterLabels <- class
-    for (i in names(metaclusters)) {
-      metaclusterLabels[metaclusterLabels %in% metaclusters[[i]]] <- i
+    # Create vector with metacluster labels. Clusters are looked up in
+    # `class`, as a metacluster can have the same name as a cluster. In
+    # reverse, so that a cluster listed twice stays in its first metacluster
+    metaclusterLabels <- as.character(class)
+    for (i in rev(names(metaclusters))) {
+      metaclusterLabels[class %in% metaclusters[[i]]] <- i
     }
     
     # Rename metaclusters with just one cluster
@@ -307,8 +311,6 @@ findMarkersTree <- function(features,
                               class, oneoffMetric, threshold, reuseFeatures,
                               consecutiveOneoff)
     if (is.null(top)) {
-      message("No metacluster has a positive marker at the top level, so ",
-              "the tree is built without metaclusters.")
       return(.findMarkersTreeFlat(features, class, oneoffMetric, threshold,
                                   reuseFeatures, altSplit,
                                   consecutiveOneoff, altSplitThreshold))
@@ -724,6 +726,122 @@ findMarkersTree <- function(features,
     # Final return
     return(tree)
   }
+}
+
+# Get the features (the proportion of each module in each cell), the cell
+# cluster labels and the module label of each gene from a celda_CG model
+.celdaTreeInput <- function(celda, counts) {
+  if (!methods::is(celda, "celda_CG")) {
+    stop("'celda' must be a celda_CG model. For other clusterings, use ",
+         "'features' and 'class', with the labels from celdaClusters().",
+         call. = FALSE)
+  }
+  if (missing(counts)) {
+    stop("Please provide counts matrix in addition to celda object.",
+         call. = FALSE)
+  }
+  clusters <- celdaClusters(celda)
+  factorized <- factorizeMatrix(counts, celda, type = "proportion")
+  list(
+    features = factorized$proportions$cell,
+    class = clusters$z,
+    # factorizeMatrix() names modules by their integer codes
+    featureLabels = paste0("L", as.integer(clusters$y))
+  )
+}
+
+# Get the normalized counts of a Seurat object's RNA assay, v3 or v5
+.seuratNormalizedCounts <- function(seurat) {
+  if (!"RNA" %in% Seurat::Assays(seurat)) {
+    stop("'seurat' must have an \"RNA\" assay.", call. = FALSE)
+  }
+  # GetAssayData() stops for several data layers. Without a data layer it
+  # warns and returns an empty matrix. In v5 assays it searches for the layer
+  # by pattern, and "data" alone would also find "scale.data". Split layers
+  # are named "data.<name>".
+  isV3 <- methods::is(seurat[["RNA"]], "Assay")
+  counts <- tryCatch(
+    suppressWarnings(
+      Seurat::GetAssayData(seurat, assay = "RNA",
+                           layer = if (isV3) "data" else "^data($|\\.)")
+    ),
+    error = function(e) {
+      if (!grepl("multiple layers", conditionMessage(e))) {
+        stop(e)
+      }
+      stop("The RNA assay of 'seurat' has several data layers. Run ",
+           "JoinLayers() on the assay first.", call. = FALSE)
+    }
+  )
+  if (length(counts) == 0) {
+    stop("The RNA assay of 'seurat' has no normalized data. Run ",
+         "NormalizeData() first.", call. = FALSE)
+  }
+  counts
+}
+
+# Get the features (the proportion of each PC's genes in each cell), the
+# cluster labels, the PC label of each gene and the normalized counts from a
+# Seurat object. Each gene in the PCA belongs to the PC with its highest
+# loading, the first one if tied. Genes of the assay that aren't in the PCA
+# have an NA label.
+.seuratTreeInput <- function(seurat) {
+  if (!"pca" %in% Seurat::Reductions(seurat)) {
+    stop("'seurat' must have a \"pca\" reduction. Run RunPCA() first.",
+         call. = FALSE)
+  }
+  counts <- .seuratNormalizedCounts(seurat)
+  loadings <- Seurat::Loadings(seurat, reduction = "pca")
+
+  genePcs <- colnames(loadings)[max.col(loadings, ties.method = "first")]
+  featureLabels <- genePcs[match(rownames(counts), rownames(loadings))]
+  labelled <- which(!is.na(featureLabels))
+  if (length(labelled) == 0) {
+    stop("No gene in the PCA of 'seurat' is in its RNA assay.", call. = FALSE)
+  }
+
+  # Sum the genes of each PC, with the PCs in the order of the loadings
+  features <- rowsum(as.matrix(counts[labelled, , drop = FALSE]),
+                     featureLabels[labelled])
+  pcs <- intersect(colnames(loadings), rownames(features))
+  features <- features[pcs, , drop = FALSE]
+
+  # Convert to proportions. A cell without counts in these genes keeps zeros.
+  totals <- colSums(features)
+  totals[totals == 0] <- 1
+  list(
+    features = sweep(features, 2, totals, "/"),
+    class = Seurat::Idents(seurat),
+    featureLabels = featureLabels,
+    counts = counts
+  )
+}
+
+# Convert cluster labels to a factor without unused levels. Levels are in
+# numeric order if all are numbers. Otherwise, a factor keeps its order and
+# other labels are sorted. For integers, this equals as.factor(class).
+.orderedClass <- function(class) {
+  labels <- levels(droplevels(as.factor(class)))
+  numbers <- suppressWarnings(as.numeric(labels))
+  if (!anyNA(numbers)) {
+    labels <- labels[order(numbers)]
+  }
+  factor(class, levels = labels, ordered = FALSE)
+}
+
+# Names of the clusters listed in a metacluster. Numbers are also compared by
+# value, because as.character(100000) is "1e+05".
+.clusterNames <- function(clusters, class) {
+  clusterNames <- as.character(clusters)
+  unmatched <- which(!clusterNames %in% levels(class))
+  if (is.numeric(clusters) && length(unmatched) > 0) {
+    values <- suppressWarnings(as.numeric(levels(class)))
+    found <- levels(class)[match(clusters[unmatched], values,
+                                 incomparables = NA)]
+    clusterNames[unmatched] <- ifelse(is.na(found), clusterNames[unmatched],
+                                      found)
+  }
+  clusterNames
 }
 
 #helper function to create table for each branch point in the tree
@@ -1769,7 +1887,9 @@ findMarkersTree <- function(features,
     .metaclusterDisplayNames(toMerge, metaclusterLabels, class),
     collapse = "+"
   )
-  mergedClusters <- sort(unique(class[metaclusterLabels %in% toMerge]))
+  mergedClusters <- as.character(
+    sort(unique(class[metaclusterLabels %in% toMerge]))
+  )
   inMerge <- vapply(metaclusters, function(clusters) {
     all(clusters %in% mergedClusters)
   }, FUN.VALUE = logical(1))
@@ -1788,10 +1908,17 @@ findMarkersTree <- function(features,
 # the others' markers. Two or more without one are merged with
 # .mergeMetaclusters() and the tree is built again, until at most one is
 # left without a marker. Returns the tree and the metacluster labels and
-# list, or NULL when no metacluster has a marker.
+# list, or NULL, with a message, when there is only one metacluster or none
+# has a marker.
 .buildTopLevelTree <- function(features, metaclusterLabels, metaclusters,
                                class, oneoffMetric, threshold,
                                reuseFeatures, consecutiveOneoff) {
+  if (length(unique(metaclusterLabels)) == 1) {
+    message("All clusters are in one metacluster, so the tree is built ",
+            "without metaclusters.")
+    return(NULL)
+  }
+
   mergedNames <- character(0)
   repeat {
     message("Building top-level tree across all metaclusters...")
@@ -1800,6 +1927,8 @@ findMarkersTree <- function(features,
                               consecutiveOneoff)
     topLevel <- tree[[1]][[1]]
     if (topLevel$statUsed != "One-off") {
+      message("No metacluster has a positive marker at the top level, so ",
+              "the tree is built without metaclusters.")
       return(NULL)
     }
     noMarker <- .unmarkedMetaclusters(topLevel, metaclusterLabels)
@@ -2728,7 +2857,8 @@ plotDendro <- function(tree,
 #' @param featureLabels List of feature cluster assignments. Length should
 #' be equal to number of rows in counts matrix, and formatting should match
 #' that used in \emph{findMarkersTree()}. Required when using clusters
-#' of features and not previously provided to \emph{findMarkersTree()}
+#' of features and not previously provided to \emph{findMarkersTree()}. Not
+#' needed when the tree's features are rows of the counts matrix, e.g. genes.
 #' @param topFeatures Integer. Number of genes to plot per marker module.
 #' Genes are sorted based on their AUC for their respective cluster. 
 #' Default is 10.
@@ -2776,23 +2906,15 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
   #get marker features
   marker <- unique(branch$feature)
   
-  #add feature labels
-  if('featureLabels' %in% names(tree)){
+  # Use the tree's feature labels if it has them. If none are given, the
+  # features can still be the rows of the counts matrix.
+  if (!is.null(tree$featureLabels)) {
     featureLabels <- tree$featureLabels
-  }
-  
-  #check that feature labels are provided
-  if(missing(featureLabels) &
-     !('featureLabels' %in% names(tree)) &
-     (sum(marker %in% rownames(counts)) != length(marker))){
-    stop("Please provide feature labels, i.e. gene cluster labels")
-  }
-  else{
-    if(missing(featureLabels) &
-       !('featureLabels' %in% names(tree)) &
-       (sum(marker %in% rownames(counts)) == length(marker))){
-      featureLabels == rownames(counts)
+  } else if (missing(featureLabels) || is.null(featureLabels)) {
+    if (!all(marker %in% rownames(counts))) {
+      stop("Please provide feature labels, i.e. gene cluster labels")
     }
+    featureLabels <- rownames(counts)
   }
   
   #make sure feature labels match the table

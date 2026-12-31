@@ -888,3 +888,460 @@ test_that("forced markers need a statistic of altSplitThreshold", {
     regexp = "'altSplitThreshold' must be a single number between 0 and 1"
   )
 })
+
+# Classes 1-4 have 20 cells each. a-d each mark one class, ab marks classes
+# 1 and 2 together and cd marks classes 3 and 4 together.
+.fourClassFixture <- function() {
+  withr::with_seed(508, {
+    class <- rep(seq_len(4), each = 20)
+    n <- length(class)
+    markedClasses <- list(a = 1, b = 2, c = 3, d = 4, ab = 1:2, cd = 3:4)
+    features <- t(vapply(markedClasses, function(marked) {
+      ifelse(class %in% marked, runif(n, 5, 6), runif(n, 0, 1))
+    }, FUN.VALUE = double(n)))
+  })
+  colnames(features) <- paste0("Cell_", seq_len(n))
+  list(features = features, class = class)
+}
+
+.quietTree <- function(...) suppressMessages(findMarkersTree(...))
+
+# Stands in for uwot::umap(), with the cells of each group close together and
+# the groups far apart. The real layout of these small fixtures, and whether
+# irlba warns while making it, depend on the platform and the irlba version.
+.fixedUmap <- function(group) {
+  function(...) cbind(100 * group, seq_along(group) / 1000)
+}
+
+test_that("findMarkersTree gives the same tree for every type of label", {
+  # Issue 508: factors and names stopped with an error with metaclusters
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  class <- fixture$class
+  metaclusters <- list(A = 1:2, B = 3:4)
+  local_mocked_bindings(umap = .fixedUmap(rep(1:2, each = 40)),
+                        .package = "uwot")
+  auto <- .quietTree(features, class)
+  expect_identical(auto$metaclusterLabels, rep(c("M1", "M2"), each = 40))
+  explicit <- .quietTree(features, class, metaclusters = metaclusters)
+
+  for (labels in list(as.character(class), factor(class),
+                      factor(class, ordered = TRUE))) {
+    expect_no_error(tree <- .quietTree(features, labels))
+    expect_identical(tree, auto)
+    expect_no_error(
+      tree <- .quietTree(features, labels, metaclusters = metaclusters)
+    )
+    expect_identical(tree, explicit)
+  }
+
+  clusterNames <- c("B cell", "Mono", "NK", "T")
+  namedMetaclusters <- lapply(metaclusters, function(i) clusterNames[i])
+  for (labels in list(clusterNames[class], factor(clusterNames[class]))) {
+    # Names are not numbers, but that is not worth a warning
+    expect_no_warning(
+      expect_no_error(tree <- .quietTree(features, labels))
+    )
+    expect_identical(tree$classLabels, clusterNames[class])
+    expect_identical(tree$metaclusterLabels, auto$metaclusterLabels)
+    expect_no_error(
+      tree <- .quietTree(features, labels, metaclusters = namedMetaclusters)
+    )
+    expect_identical(tree$classLabels, clusterNames[class])
+    expect_identical(tree$metaclusterLabels, explicit$metaclusterLabels)
+  }
+})
+
+test_that("findMarkersTree keeps numeric labels in numeric order", {
+  fixture <- .fourClassFixture()
+  class <- c(1, 2, 10, 11)[fixture$class]
+  tree <- .quietTree(fixture$features, as.character(class),
+                     autoMetaclusters = FALSE)
+  expect_named(tree$rules, c("1", "2", "10", "11"))
+  expect_identical(levels(tree$classLabels), c("1", "2", "10", "11"))
+
+  # A factor with its levels in another order and an unused level
+  labels <- factor(class, levels = c(1, 10, 11, 2, 99))
+  metaclusters <- list(A = c(1, 2), B = c(10, 11))
+  expect_no_error(
+    tree <- .quietTree(fixture$features, labels, metaclusters = metaclusters)
+  )
+  expect_identical(
+    tree,
+    .quietTree(fixture$features, class, metaclusters = metaclusters)
+  )
+})
+
+test_that("findMarkersTree keeps the order of a factor's names", {
+  fixture <- .fourClassFixture()
+  clusterNames <- c("T", "NK", "Mono", "B cell")
+  labels <- factor(clusterNames[fixture$class], levels = clusterNames)
+  tree <- .quietTree(fixture$features, labels, autoMetaclusters = FALSE)
+  expect_named(tree$rules, clusterNames)
+  expect_identical(tree$classLabels, labels)
+})
+
+test_that("findMarkersTree ignores unused factor levels", {
+  fixture <- .fourClassFixture()
+  expect_no_error(
+    tree <- .quietTree(fixture$features, factor(fixture$class, levels = 1:6),
+                       autoMetaclusters = FALSE)
+  )
+  expect_identical(
+    tree,
+    .quietTree(fixture$features, fixture$class, autoMetaclusters = FALSE)
+  )
+  # NA as a factor level is still an NA label
+  labels <- fixture$class
+  labels[1] <- NA
+  expect_error(.quietTree(fixture$features, addNA(labels)), "NA class values")
+})
+
+test_that("a metacluster can have the same name as a cluster", {
+  # Each metacluster was matched against labels already replaced by others
+  fixture <- .fourClassFixture()
+  tree <- .quietTree(fixture$features, fixture$class,
+                     metaclusters = list("2" = 1, "9" = 2, Z = 3:4))
+  expect_identical(tree$metaclusterLabels, rep(c("2", "9", "Z"), c(20, 20, 40)))
+
+  class <- c("T1", "T2", "T", "NK")[fixture$class]
+  metaclusters <- list(T = c("T1", "T2"), Other = c("T", "NK"))
+  tree <- .quietTree(fixture$features, class, metaclusters = metaclusters)
+  expect_identical(tree$metaclusterLabels, rep(c("T", "Other"), each = 40))
+
+  # Automatic metaclusters are named M1, M2 and so on
+  local_mocked_bindings(umap = .fixedUmap(fixture$class), .package = "uwot")
+  class <- paste0("M", 4:1)[fixture$class]
+  expect_no_error(tree <- .quietTree(fixture$features, class))
+  auto <- .quietTree(fixture$features, fixture$class)
+  # Metacluster names can differ, but not the cells they group
+  firstCell <- function(labels) match(labels, labels)
+  expect_identical(firstCell(tree$metaclusterLabels),
+                   firstCell(auto$metaclusterLabels))
+  expect_identical(firstCell(tree$metaclusterLabels),
+                   firstCell(fixture$class))
+})
+
+test_that("metaclusters can list large cluster numbers", {
+  # as.character(100000) is "1e+05", which isn't the name of the cluster
+  fixture <- .fourClassFixture()
+  class <- c(99999L, 100000L, 200000L, 300000L)[fixture$class]
+  metaclusters <- list(A = c(99999, 100000), B = c(200000, 300000))
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(fixture$features, class, metaclusters = metaclusters)
+  )
+  expect_identical(tree$metaclusterLabels, rep(c("A", "B"), each = 40))
+})
+
+test_that("a cluster listed in two metaclusters stays in the first one", {
+  fixture <- .fourClassFixture()
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(fixture$features, fixture$class,
+                       metaclusters = list(A = 1:2, B = 2:4))
+  )
+  expect_identical(tree$metaclusterLabels, rep(c("A", "B"), each = 40))
+})
+
+test_that("findMarkersTree accepts celda_CG models with factor labels", {
+  # Issue 507: fitted models have factor labels, which stopped with an error
+  # with metaclusters. The bundled model has integer labels.
+  data(celdaCGSim, celdaCGMod, package = "celda", envir = environment())
+  counts <- celdaCGSim$counts
+  factorModel <- celdaCGMod
+  factorModel@clusters <- lapply(celdaCGMod@clusters, factor)
+
+  clusters <- seq_len(params(celdaCGMod)$K)
+  metaclusters <- list(A = clusters[1:2], B = clusters[-(1:2)])
+  metaclusterArguments <- list(
+    automatic = list(),
+    explicit = list(metaclusters = metaclusters),
+    none = list(autoMetaclusters = FALSE)
+  )
+  for (arguments in metaclusterArguments) {
+    arguments$counts <- counts
+    expected <- do.call(.quietTree, c(arguments, celda = celdaCGMod))
+    expect_no_error(
+      tree <- do.call(.quietTree, c(arguments, celda = factorModel))
+    )
+    expect_identical(tree, expected)
+  }
+
+  # Trees with metaclusters give rules for the genes of each module
+  tree <- .quietTree(counts = counts, celda = celdaCGMod,
+                     metaclusters = metaclusters)
+  modules <- paste0("L", celdaClusters(celdaCGMod)$y)
+  for (rules in tree$rules) {
+    expect_true(all(c("gene", "geneAUC") %in% names(rules)))
+    expect_identical(modules[match(rules$gene, rownames(counts))],
+                     rules$feature)
+  }
+})
+
+test_that("findMarkersTree rejects input that is not a celda_CG model", {
+  data(celdaCSim, celdaCMod, celdaGSim, celdaGMod, sceCeldaCG,
+       package = "celda", envir = environment())
+  message <- "'celda' must be a celda_CG model"
+  expect_error(findMarkersTree(counts = celdaCSim$counts, celda = celdaCMod),
+               message)
+  expect_error(findMarkersTree(counts = celdaGSim$counts, celda = celdaGMod),
+               message)
+  # The message comes before the one about missing counts
+  expect_error(findMarkersTree(celda = sceCeldaCG), message)
+})
+
+test_that("findMarkersTree needs counts with a celda_CG model", {
+  data(celdaCGMod, package = "celda", envir = environment())
+  expect_error(findMarkersTree(celda = celdaCGMod),
+               "Please provide counts matrix")
+})
+
+# PCA loadings of 9 genes: g1-g4 load on PC_1, g5 on PC_2 and g6-g9 on PC_3
+.seuratLoadings <- function() {
+  loadings <- matrix(0, nrow = 9, ncol = 3)
+  loadings[cbind(1:9, rep(1:3, c(4, 1, 4)))] <- 1
+  dimnames(loadings) <- list(paste0("g", 1:9), paste0("PC_", 1:3))
+  loadings
+}
+
+# A Seurat object with 20 genes and three clusters ("0" to "2") of 20 cells.
+# g1-g3 mark cluster 0 and g4-g6 mark cluster 1. The PCA has only the genes
+# in `loadings`. With `emptyCell = TRUE`, the first cell has no counts in
+# g1-g9. With `normalize = FALSE`, a v5 object has no data layer.
+.seuratFixture <- function(version, loadings = .seuratLoadings(),
+                           emptyCell = FALSE, normalize = TRUE,
+                           assay = "RNA") {
+  skip_if_not_installed("Seurat", "5.0.0")
+  withr::local_options(Seurat.object.assay.version = version)
+  withr::with_seed(470, {
+    class <- rep(0:2, each = 20)
+    marked <- rep(0:2, c(3, 3, 14))
+    counts <- vapply(class, function(cluster) {
+      rpois(20, 1 + 20 * (marked == cluster))
+    }, FUN.VALUE = double(20))
+    embeddings <- matrix(rnorm(60 * 3, mean = 10 * outer(class, 0:2, "==")),
+                         nrow = 60)
+  })
+  if (emptyCell) {
+    counts[1:9, 1] <- 0
+  }
+  dimnames(counts) <- list(paste0("g", 1:20), paste0("c", 1:60))
+  dimnames(embeddings) <- list(colnames(counts), colnames(loadings))
+  seurat <- Seurat::CreateSeuratObject(methods::as(counts, "dgCMatrix"),
+                                       assay = assay)
+  if (normalize) {
+    seurat <- Seurat::NormalizeData(seurat, verbose = FALSE)
+  }
+  seurat[["pca"]] <- Seurat::CreateDimReducObject(
+    embeddings = embeddings,
+    loadings = loadings,
+    key = "PC_",
+    assay = assay
+  )
+  Seurat::Idents(seurat) <- factor(class)
+  seurat
+}
+
+test_that("findMarkersTree sums only the genes of each Seurat PC", {
+  # Issue 506: the genes of the PCA were matched to those of the assay by
+  # position
+  seurat <- .seuratFixture("v3")
+  counts <- as.matrix(Seurat::GetAssayData(seurat, assay = "RNA",
+                                           layer = "data"))
+  features <- rbind(PC_1 = colSums(counts[1:4, ]), PC_2 = counts[5, ],
+                    PC_3 = colSums(counts[6:9, ]))
+  features <- sweep(features, 2, colSums(features), "/")
+  expected <- .quietTree(features, rep(0:2, each = 20),
+                         autoMetaclusters = FALSE)
+  tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  expect_equal(tree$rules, expected$rules)
+  expect_equal(tree$prediction, expected$prediction)
+
+  # Neither the order of the genes nor ties change which PC a gene is in: a
+  # tie goes to the first PC
+  shuffled <- .seuratLoadings()[c(7, 2, 9, 5, 1, 3, 8, 6, 4), ]
+  tied <- .seuratLoadings()
+  tied["g1", "PC_2"] <- 1
+  for (loadings in list(shuffled, tied)) {
+    seurat <- .seuratFixture("v3", loadings)
+    expect_equal(.quietTree(seurat = seurat, autoMetaclusters = FALSE), tree)
+  }
+})
+
+test_that("gene-level rules for Seurat PCs list only the genes of the PC", {
+  loadings <- .seuratLoadings()[c(7, 2, 9, 5, 1, 3, 8, 6, 4), ]
+  seurat <- .seuratFixture("v3", loadings)
+  tree <- .quietTree(seurat = seurat,
+                     metaclusters = list(A = c("0", "1"), B = "2"))
+  rules <- do.call(rbind, tree$rules)
+  genePcs <- stats::setNames(rep(paste0("PC_", 1:3), c(4, 1, 4)),
+                             paste0("g", 1:9))
+  expect_identical(unname(genePcs[rules$gene]), rules$feature)
+
+  # featureLabels has one entry per gene, NA for genes without a loading
+  expect_identical(tree$featureLabels, c(unname(genePcs), rep(NA, 11)))
+  withr::local_pdf(NULL)
+  counts <- Seurat::GetAssayData(seurat, assay = "RNA", layer = "data")
+  expect_no_error(plotMarkerHeatmap(tree, counts, "top_level"))
+})
+
+test_that("a cell without counts in the PCA genes does not stop the tree", {
+  seurat <- .seuratFixture("v3", emptyCell = TRUE)
+  expect_no_error(
+    tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  )
+  expect_length(tree$prediction, 60)
+})
+
+test_that("findMarkersTree stops if no gene of the PCA is in the assay", {
+  loadings <- .seuratLoadings()
+  rownames(loadings) <- paste0("other", 1:9)
+  seurat <- .seuratFixture("v3", loadings)
+  message <- "No gene in the PCA of 'seurat' is in its RNA assay"
+  expect_error(findMarkersTree(seurat = seurat), message)
+
+  # A PCA from another tool can have no loadings at all
+  seurat[["pca"]] <- Seurat::CreateDimReducObject(
+    embeddings = Seurat::Embeddings(seurat, reduction = "pca"),
+    key = "PC_",
+    assay = "RNA"
+  )
+  expect_no_warning(expect_error(findMarkersTree(seurat = seurat), message))
+})
+
+test_that("findMarkersTree accepts Seurat v5 objects", {
+  # Issue 470: the slots of v3 objects were read directly
+  seurat <- .seuratFixture("v5")
+  expect_no_error(
+    tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  )
+  expect_equal(
+    tree,
+    .quietTree(seurat = .seuratFixture("v3"), autoMetaclusters = FALSE)
+  )
+  # Seurat warns about its default UMAP method once per session
+  expect_no_error(
+    tree <- suppressWarnings(.quietTree(seurat = seurat))
+  )
+  expect_identical(tree$classLabels, as.character(rep(0:2, each = 20)))
+})
+
+test_that("findMarkersTree explains what a Seurat object is missing", {
+  splitLayers <- .seuratFixture("v5")
+  splitLayers[["RNA"]] <- split(splitLayers[["RNA"]],
+                                f = rep(c("a", "b"), 30))
+  expect_error(findMarkersTree(seurat = splitLayers), "Run JoinLayers()",
+               fixed = TRUE)
+
+  notNormalized <- .seuratFixture("v5", normalize = FALSE)
+  expect_no_warning(
+    expect_error(findMarkersTree(seurat = notNormalized),
+                 "Run NormalizeData()", fixed = TRUE)
+  )
+
+  noPca <- .seuratFixture("v5")
+  noPca[["pca"]] <- NULL
+  expect_error(findMarkersTree(seurat = noPca), "Run RunPCA()", fixed = TRUE)
+
+  noRna <- .seuratFixture("v5", assay = "Spatial")
+  expect_error(findMarkersTree(seurat = noRna), "must have an \"RNA\" assay")
+})
+
+test_that("findMarkersTree does not use scaled data as normalized data", {
+  # Without a data layer, Seurat returns scale.data when asked for "data"
+  seurat <- .seuratFixture("v5")
+  seurat <- Seurat::ScaleData(seurat, features = rownames(seurat),
+                              verbose = FALSE)
+  seurat[["RNA"]]$data <- NULL
+  expect_error(.quietTree(seurat = seurat, autoMetaclusters = FALSE),
+               "no normalized data")
+})
+
+test_that("findMarkersTree ignores other Seurat layers named like data", {
+  seurat <- .seuratFixture("v5")
+  expected <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  seurat[["RNA"]]$data_raw <- seurat[["RNA"]]$counts
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  )
+  expect_identical(tree, expected)
+})
+
+test_that("plotMarkerHeatmap does not need featureLabels for genes", {
+  # Issue 509: `==` was used instead of an assignment
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  flat <- .quietTree(features, fixture$class, autoMetaclusters = FALSE)
+  meta <- .quietTree(features, fixture$class,
+                     metaclusters = list(A = 1:2, B = 3:4))
+  withr::local_pdf(NULL)
+  expect_no_error(plotMarkerHeatmap(flat, features, "level_1"))
+  expect_no_error(plotMarkerHeatmap(meta, features, "top_level"))
+  expect_no_error(plotMarkerHeatmap(meta, features, "A_level_1"))
+  expect_no_error(
+    plotMarkerHeatmap(meta, features, "top_level", featureLabels = NULL)
+  )
+
+  # Labels are still needed when the features are not rows of the counts
+  renamed <- features
+  rownames(renamed) <- paste0("gene", seq_len(nrow(renamed)))
+  for (branchPoint in c("top_level", "A_level_1")) {
+    expect_error(plotMarkerHeatmap(meta, renamed, branchPoint),
+                 "Please provide feature labels")
+  }
+  expect_no_error(
+    plotMarkerHeatmap(meta, renamed, "top_level",
+                      featureLabels = rownames(features))
+  )
+})
+
+test_that("findMarkersTree works with only one metacluster", {
+  # Issue 548: a top-level tree needs at least two metaclusters
+  # Overlapping classes, with all cells in one group of the UMAP
+  withr::with_seed(548, {
+    class <- rep(seq_len(3), each = 20)
+    features <- t(vapply(seq_len(3), function(k) {
+      ifelse(class == k, runif(60, 0.5, 1.5), runif(60, 0, 1))
+    }, FUN.VALUE = double(60)))
+  })
+  dimnames(features) <- list(paste0("f", 1:3), paste0("Cell_", 1:60))
+  flat <- .quietTree(features, class, autoMetaclusters = FALSE)
+
+  local_mocked_bindings(umap = .fixedUmap(rep(1, 60)), .package = "uwot")
+  messages <- character()
+  collectMessages <- function(expr) {
+    messages <<- capture_messages(tree <- expr)
+    tree
+  }
+  expect_no_error(auto <- collectMessages(findMarkersTree(features, class)))
+  expect_match(messages, "Identified 1 metaclusters", all = FALSE)
+  expect_match(messages, "All clusters are in one metacluster", all = FALSE)
+  expect_identical(auto, flat)
+
+  expect_no_error(explicit <- collectMessages(
+    findMarkersTree(features, class, metaclusters = list(A = 1:3),
+                    counts = features, featureLabels = rownames(features))
+  ))
+  expect_match(messages, "All clusters are in one metacluster", all = FALSE)
+  expect_identical(explicit, flat)
+
+  # One listed metacluster can be enough, as unlisted clusters keep their
+  # own labels
+  fixture <- .fourClassFixture()
+  tree <- .quietTree(fixture$features, fixture$class,
+                     metaclusters = list(A = 1:2))
+  expect_identical(tree$metaclusterLabels, rep(c("A", "3", "4"),
+                                               c(40, 20, 20)))
+})
+
+test_that("findMarkersTree needs at least two clusters", {
+  features <- .fourClassFixture()$features
+  class <- factor(rep("T", ncol(features)), levels = c("T", "B"))
+  message <- "'class' must have at least two clusters"
+  expect_error(.quietTree(features, class), message)
+  expect_error(.quietTree(features, class, autoMetaclusters = FALSE), message)
+  expect_error(.quietTree(features, class, metaclusters = list(A = "T")),
+               message)
+})
