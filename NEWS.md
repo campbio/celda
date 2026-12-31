@@ -6,7 +6,8 @@
   (#513).
 * `moduleHeatmap()` now accepts `normalizedCounts`, which always gave an
   error. It stops if the feature or cell names don't match those of
-  `altExp(x, altExpName)` (#504).
+  `altExp(x, altExpName)`. Sparse counts now also work with `scaleRow = NULL`
+  (#504).
 * `moduleHeatmap()` now accepts one `moduleLabel` for each module, as
   documented (#503).
 * `plotDimReduceModule()` now shows the modules in the order given in

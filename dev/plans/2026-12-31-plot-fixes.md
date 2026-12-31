@@ -173,3 +173,11 @@ All seven bugs reproduce. Part of the bug-fix wave tracked in #546.
 - `moduleHeatmap()` fails for every celda_G model (#556).
 - `plotDimReduceFeature(zscore = TRUE)` gives NaN for a feature with no
   variance (#557).
+
+## Added after code review
+
+- #504: a sparse matrix with `scaleRow = NULL` stopped in
+  `ComplexHeatmap::Heatmap()`, also without `normalizedCounts`. The selected
+  rows and columns are now made dense in `.plotModuleHeatmap()`.
+- #501 and #513: stronger tests, for numeric `modules` that don't match row
+  positions and for `celdaHeatmap()` with an empty module.

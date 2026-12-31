@@ -121,7 +121,6 @@ moduleProbability <- matrix(c(0.1, 0.2, 0.3, 0.4,
 }
 
 test_that("plotDimReduceModule keeps the order of modules (#501)", {
-  # Numbers are module names, not positions
   for (modules in list(c("3", "1", "2"), c(3, 1, 2))) {
     data <- .modulePlotData(moduleProbability, modules)
     expect_equal(levels(data$facet), c("L3", "L1", "L2"))
@@ -129,6 +128,11 @@ test_that("plotDimReduceModule keeps the order of modules (#501)", {
   # Each panel still shows its own module
   third <- data[data$facet == "L3", ]
   expect_equal(third$Expression[order(third$x)], c(1, 2 / 3, 1 / 3, 0))
+
+  # Numbers are module names, not positions
+  rownames(moduleProbability) <- c("L3", "L1", "L2")
+  data <- .modulePlotData(moduleProbability, c(1, 3, 2))
+  expect_equal(levels(data$facet), c("L1", "L3", "L2"))
 })
 
 test_that("plotDimReduceModule allows unknown and repeated modules (#501)", {

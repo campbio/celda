@@ -61,6 +61,18 @@ test_that("moduleHeatmap uses normalizedCounts (#504)", {
     expect_equal(shown, expected)
   }
 
+  # Scaling makes the matrix dense, so sparse input is also tested without it
+  shown <- NULL
+  expect_no_error(
+    shown <- moduleHeatmap(sceCeldaCG, featureModule = 1, scaleRow = NULL,
+                           normalizedCounts = methods::as(norm, "dgCMatrix"))
+  )
+  expect_equal(
+    shown@matrix,
+    moduleHeatmap(sceCeldaCG, featureModule = 1, scaleRow = NULL,
+                  normalizedCounts = norm)@matrix
+  )
+
   # The matrix that is given is the one that is plotted
   other <- normalizeCounts(counts, normalize = "proportion",
                            transformationFun = log1p)

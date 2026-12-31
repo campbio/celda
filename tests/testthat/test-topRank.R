@@ -45,10 +45,19 @@ test_that("celdaHeatmap and featureModuleTable allow an empty module (#513)", {
   for (sce in list(sceCeldaCG, sceCeldaG)) {
     sce <- .emptySecondModule(sce)
     features <- NULL
-    local_mocked_bindings(plotHeatmap = function(counts, y, ...) {
+    plotWith <- function(counts, y, ...) {
+      # The empty module adds no row
+      expect_false(anyNA(rownames(counts)))
+      expect_false(anyNA(y))
       features <<- split(rownames(counts), y)
-    }, .package = "celda")
-    expect_no_error(celdaHeatmap(sce, nfeatures = 3))
+    }
+    expect_no_error(with_mocked_bindings(
+      celdaHeatmap(sce, nfeatures = 3),
+      plotHeatmap = plotWith, .package = "celda"
+    ))
+    shown <- NULL
+    expect_no_error(shown <- celdaHeatmap(sce, nfeatures = 3))
+    expect_s3_class(shown, "gtable")
     modules <- celdaModules(sce)
     # Every other module still has its own features
     expect_setequal(names(features), setdiff(levels(modules), "2"))

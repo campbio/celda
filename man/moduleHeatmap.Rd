@@ -107,8 +107,8 @@ probabilities in the module heatmap for each featureModule. If \code{NULL},
 plot all features in the module. Default \code{NULL}.}
 
 \item{normalizedCounts}{Numeric matrix, dense or sparse. Rows represent
-features and columns represent cells. If you have a normalized matrix result from
-\link{normalizeCounts}, you can pass through the result here to
+features and columns represent cells. If you have a normalized matrix
+result from \link{normalizeCounts}, you can pass through the result here to
 skip the normalization step in this function. The colnames and
 rownames must match those of \code{altExp(x, altExpName)}, in the same
 order. This matrix should
