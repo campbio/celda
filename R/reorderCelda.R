@@ -115,7 +115,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
 
 .reorderCeldaC <- function(counts, res, method = "complete") {
     if (params(res)$K > 2 & isTRUE(length(unique(celdaClusters(res)$z)) > 1)) {
-        res@clusters$z <- as.integer(as.factor(celdaClusters(res)$z))
+        res@clusters$z <- as.integer(factor(celdaClusters(res)$z))
         fm <- factorizeMatrix(counts, res, type = "posterior")
         uniqueZ <- sort(unique(celdaClusters(res)$z))
         d <- .cosineDist(fm$posterior$module[, uniqueZ])
@@ -134,7 +134,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
         altExpName))$celda_parameters$K > 2 &
             isTRUE(length(unique(celdaClusters(sce, altExpName))) > 1)) {
         celdaClusters(sce, altExpName) <-
-            as.integer(as.factor(celdaClusters(sce, altExpName)))
+            as.integer(factor(celdaClusters(sce, altExpName)))
         fm <- factorizeMatrix(sce,
             useAssay = useAssay,
             altExpName = altExpName,
@@ -153,7 +153,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
 
 .reorderCeldaG <- function(counts, res, method = "complete") {
     if (params(res)$L > 2 & isTRUE(length(unique(celdaClusters(res)$y)) > 1)) {
-        res@clusters$y <- as.integer(as.factor(celdaClusters(res)$y))
+        res@clusters$y <- as.integer(factor(celdaClusters(res)$y))
         fm <- factorizeMatrix(counts, res, type = "posterior")
         uniqueY <- sort(unique(celdaClusters(res)$y))
         cs <- prop.table(t(fm$posterior$cell[uniqueY, ]), 2)
@@ -170,7 +170,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
         altExpName))$celda_parameters$L > 2 &
             isTRUE(length(unique(celdaModules(sce, altExpName))) > 1)) {
         celdaModules(sce, altExpName) <-
-            as.integer(as.factor(celdaModules(sce, altExpName)))
+            as.integer(factor(celdaModules(sce, altExpName)))
         fm <- factorizeMatrix(sce,
             useAssay = useAssay,
             altExpName = altExpName,
@@ -191,7 +191,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
 .reorderCeldaCG <- function(counts, res, method = "complete") {
     # Reorder K
     if (params(res)$K > 2 & isTRUE(length(unique(celdaClusters(res)$z)) > 1)) {
-        res@clusters$z <- as.integer(as.factor(celdaClusters(res)$z))
+        res@clusters$z <- as.integer(factor(celdaClusters(res)$z))
         fm <- factorizeMatrix(counts, res, type = "posterior")
         uniqueZ <- sort(unique(celdaClusters(res)$z))
         d <- .cosineDist(fm$posterior$cellPopulation[, uniqueZ])
@@ -202,7 +202,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
 
     # Reorder L
     if (params(res)$L > 2 & isTRUE(length(unique(celdaClusters(res)$y)) > 1)) {
-        res@clusters$y <- as.integer(as.factor(celdaClusters(res)$y))
+        res@clusters$y <- as.integer(factor(celdaClusters(res)$y))
         fm <- factorizeMatrix(counts, res, type = "posterior")
         uniqueY <- sort(unique(celdaClusters(res)$y))
         cs <- prop.table(t(fm$posterior$cellPopulation[uniqueY, ]), 2)
@@ -221,7 +221,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
         altExpName))$celda_parameters$K > 2 &
             isTRUE(length(unique(celdaClusters(sce, altExpName))) > 1)) {
         celdaClusters(sce, altExpName) <-
-            as.integer(as.factor(celdaClusters(sce, altExpName)))
+            as.integer(factor(celdaClusters(sce, altExpName)))
         fm <- factorizeMatrix(sce,
             useAssay = useAssay,
             altExpName = altExpName,
@@ -240,7 +240,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
         altExpName))$celda_parameters$L > 2 &
             isTRUE(length(unique(celdaModules(sce, altExpName))) > 1)) {
         celdaModules(sce, altExpName) <-
-            as.integer(as.factor(celdaModules(sce, altExpName)))
+            as.integer(factor(celdaModules(sce, altExpName)))
         fm <- factorizeMatrix(sce,
             useAssay = useAssay,
             altExpName = altExpName,

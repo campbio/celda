@@ -52,8 +52,9 @@ setMethod("clusterProbability", signature(sce = "SingleCellExperiment"),
             s <- as.integer(.processSampleLabels(
                 SummarizedExperiment::colData(altExp)$celda_sample_label,
                 ncol(counts)))
-            z <- as.integer(
-                SummarizedExperiment::colData(altExp)$celda_cell_cluster)
+            z <- .labelsToIntegers(
+                SummarizedExperiment::colData(altExp)$celda_cell_cluster,
+                S4Vectors::metadata(altExp)$celda_parameters$K)
             K <- S4Vectors::metadata(altExp)$celda_parameters$K
             alpha <- S4Vectors::metadata(altExp)$celda_parameters$alpha
 
@@ -69,11 +70,13 @@ setMethod("clusterProbability", signature(sce = "SingleCellExperiment"),
             s <- as.integer(.processSampleLabels(
                 SummarizedExperiment::colData(altExp)$celda_sample_label,
                 ncol(counts)))
-            z <- as.integer(
-                SummarizedExperiment::colData(altExp)$celda_cell_cluster)
+            z <- .labelsToIntegers(
+                SummarizedExperiment::colData(altExp)$celda_cell_cluster,
+                S4Vectors::metadata(altExp)$celda_parameters$K)
             K <- S4Vectors::metadata(altExp)$celda_parameters$K
-            y <- as.integer(
-                SummarizedExperiment::rowData(altExp)$celda_feature_module)
+            y <- .labelsToIntegers(
+                SummarizedExperiment::rowData(altExp)$celda_feature_module,
+                S4Vectors::metadata(altExp)$celda_parameters$L)
             L <- S4Vectors::metadata(altExp)$celda_parameters$L
             alpha <- S4Vectors::metadata(altExp)$celda_parameters$alpha
             delta <- S4Vectors::metadata(altExp)$celda_parameters$delta
@@ -92,8 +95,9 @@ setMethod("clusterProbability", signature(sce = "SingleCellExperiment"),
                 gamma = gamma,
                 log = log)
         } else if (model == "celda_G") {
-            y <- as.integer(
-                SummarizedExperiment::rowData(altExp)$celda_feature_module)
+            y <- .labelsToIntegers(
+                SummarizedExperiment::rowData(altExp)$celda_feature_module,
+                S4Vectors::metadata(altExp)$celda_parameters$L)
             L <- S4Vectors::metadata(altExp)$celda_parameters$L
             delta <- S4Vectors::metadata(altExp)$celda_parameters$delta
             gamma <- S4Vectors::metadata(altExp)$celda_parameters$gamma

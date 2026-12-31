@@ -95,7 +95,8 @@ setMethod("splitModule", signature(x = "SingleCellExperiment"),
     .validateCounts(counts)
     
     L <- S4Vectors::metadata(x)$celda_parameters$L
-    y <- as.numeric(SummarizedExperiment::rowData(x)$celda_feature_module)
+    y <- .labelsToIntegers(
+        SummarizedExperiment::rowData(x)$celda_feature_module, L)
     ix <- y == module
     
     if (sum(ix) < n) {

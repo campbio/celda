@@ -1090,10 +1090,13 @@ setMethod("plotDimReduceCluster",
   naIx <- is.na(dim1) | is.na(dim2)
   df <- df[!naIx, ]
   df[3] <- as.factor(df[[3]])
-  clusterColors <- distinctColors(nlevels(as.factor(cluster)))
+  # Named, as ggplot2 would otherwise skip the colors of unused levels
+  clusterLevels <- levels(as.factor(cluster))
+  clusterColors <- distinctColors(length(clusterLevels))
+  names(clusterColors) <- clusterLevels
 
   if (!is.null(specificClusters)) {
-    clusterColors[!levels(df[[3]]) %in% specificClusters] <- "gray92"
+    clusterColors[!clusterLevels %in% specificClusters] <- "gray92"
   }
 
   g <-
@@ -1211,7 +1214,7 @@ setMethod("plotCeldaViolin",
                    dotSize = 0.1) {
             counts <- SummarizedExperiment::assay(x, i = useAssay)
             cluster <-
-              as.integer(celdaClusters(x, altExpName = altExpName))
+              .labelsToIntegers(celdaClusters(x, altExpName = altExpName))
 
             if (is.null(displayName)) {
               featuresIx <- retrieveFeatureIndex(features,

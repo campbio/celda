@@ -876,8 +876,10 @@ setMethod("celda_C",
     zInclude <- rep(TRUE, ncol(counts))
 
     if (totalCellsToRemove > 0) {
-        zTa <- tabulate(SummarizedExperiment::colData(sce)$celda_cell_cluster,
-            S4Vectors::metadata(sce)$celda_parameters$K)
+        K <- S4Vectors::metadata(sce)$celda_parameters$K
+        z <- .labelsToIntegers(
+            SummarizedExperiment::colData(sce)$celda_cell_cluster, K)
+        zTa <- tabulate(z, K)
 
         ## Number of cells that can be sampled from each cluster without
         ## going below the minimum threshold
@@ -895,9 +897,7 @@ setMethod("celda_C",
 
         ## Perform sampling for each cluster
         for (i in which(clusterNToSample > 0)) {
-            zInclude[sample(which(
-                SummarizedExperiment::colData(sce)$celda_cell_cluster == i),
-                clusterNToSample[i])] <- FALSE
+            zInclude[sample(which(z == i), clusterNToSample[i])] <- FALSE
         }
     }
 

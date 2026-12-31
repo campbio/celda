@@ -36,8 +36,8 @@ setMethod("logLikelihood", signature(x = "SingleCellExperiment"),
 
         counts <- SummarizedExperiment::assay(altExp, i = useAssay)
         sampleLabel <- sampleLabel(x, altExpName = altExpName)
-        z <- as.integer(celdaClusters(x, altExpName = altExpName))
-        y <- as.integer(celdaModules(x, altExpName = altExpName))
+        z <- .labelsToIntegers(celdaClusters(x, altExpName = altExpName))
+        y <- .labelsToIntegers(celdaModules(x, altExpName = altExpName))
         K <- S4Vectors::metadata(altExp)$celda_parameters$K
         L <- S4Vectors::metadata(altExp)$celda_parameters$L
         alpha <- S4Vectors::metadata(altExp)$celda_parameters$alpha
@@ -85,7 +85,7 @@ setMethod("logLikelihood", signature(x = "SingleCellExperiment"),
 setMethod("logLikelihood", signature(x = "matrix", celdaMod = "celda_C"),
     function(x, celdaMod) {
         sampleLabel <- sampleLabel(celdaMod)
-        z <- as.integer(celdaClusters(celdaMod)$z)
+        z <- .labelsToIntegers(celdaClusters(celdaMod)$z)
         K <- params(celdaMod)$K
         alpha <- params(celdaMod)$alpha
         beta <- params(celdaMod)$beta
@@ -105,7 +105,7 @@ setMethod("logLikelihood", signature(x = "matrix", celdaMod = "celda_C"),
 #' @export
 setMethod("logLikelihood", signature(x = "matrix", celdaMod = "celda_G"),
     function(x, celdaMod) {
-        y <- as.integer(celdaClusters(celdaMod)$y)
+        y <- .labelsToIntegers(celdaClusters(celdaMod)$y)
         L <- params(celdaMod)$L
         beta <- params(celdaMod)$beta
         delta <- params(celdaMod)$delta
@@ -127,8 +127,8 @@ setMethod("logLikelihood", signature(x = "matrix", celdaMod = "celda_G"),
 setMethod("logLikelihood", signature(x = "matrix", celdaMod = "celda_CG"),
     function(x, celdaMod) {
         sampleLabel <- sampleLabel(celdaMod)
-        z <- as.integer(celdaClusters(celdaMod)$z)
-        y <- as.integer(celdaClusters(celdaMod)$y)
+        z <- .labelsToIntegers(celdaClusters(celdaMod)$z)
+        y <- .labelsToIntegers(celdaClusters(celdaMod)$y)
         K <- params(celdaMod)$K
         L <- params(celdaMod)$L
         alpha <- params(celdaMod)$alpha

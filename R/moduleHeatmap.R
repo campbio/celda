@@ -230,6 +230,11 @@ setMethod("moduleHeatmap",
             stop("Invalid 'moduleLabel' length")
         }
 
+        # A factor would select modules by the position of its levels
+        if (is.factor(featureModule)) {
+            featureModule <- .labelsToIntegers(featureModule)
+        }
+
         # factorize counts matrix
         factorizedMatrix <- factorizeMatrix(x,
             useAssay = useAssay,
@@ -424,7 +429,9 @@ setMethod("moduleHeatmap",
     zToPlot <- z[cellIx]
 
     uniquezToPlot <- sort(unique(zToPlot))
-    ccols <- distinctColors(length(unique(z)))[uniquezToPlot]
+    zIntegers <- .labelsToIntegers(z)
+    ccols <- distinctColors(max(zIntegers, 0))[
+        zIntegers[match(uniquezToPlot, z)]]
     names(ccols) <- uniquezToPlot
 
     yToPlot <- y[geneIx]

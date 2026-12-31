@@ -131,6 +131,39 @@ normalizeCounts <- function(counts,
 }
 
 
+# Cell cluster or feature module labels as integers from 1 to 'n'. Labels that
+# are numbers keep their value, so that label 4 stays 4 when label 3 has no
+# factor level. Other labels, such as names, are numbered by factor level.
+.labelsToIntegers <- function(labels, n = NULL) {
+  if (is.null(labels)) {
+    return(NULL)
+  }
+  labels <- as.factor(labels)
+  values <- suppressWarnings(as.numeric(levels(labels)))
+  if (!all(is.finite(values)) || any(values < 1 | values != round(values)) ||
+      anyDuplicated(values)) {
+    values <- seq_along(values)
+  }
+  res <- values[as.integer(labels)]
+  if (!is.null(n) && any(res > n, na.rm = TRUE)) {
+    stop("The object has a cell cluster or feature module label above ", n,
+      ", the number in the model. Labels must be whole numbers from 1 to ", n,
+      ".", call. = FALSE)
+  }
+  return(as.integer(res))
+}
+
+
+# Change labels with the mapping from 'from' to 'to'. The result has all levels
+# in number order, also those without a cell or feature.
+.recodeLabels <- function(labels, from, to) {
+  labels <- as.factor(labels)
+  allLevels <- .labelsToIntegers(factor(levels(labels), levels(labels)))
+  res <- plyr::mapvalues(.labelsToIntegers(labels), from = from, to = to)
+  factor(res, levels = sort(unique(as.numeric(c(unique(res), allLevels)))))
+}
+
+
 #' @title Recode cell cluster labels
 #' @description Recode cell subpopulaton clusters using a mapping in the
 #'  \code{from} and \code{to} arguments.
@@ -162,11 +195,8 @@ recodeClusterZ <- function(sce, from, to, altExpName = "featureSubset") {
         stop("Provided 'sce' argument does not have a 'celda_cell_cluster'",
             " column in 'colData(altExp(sce, altExpName))'")
     }
-    z <- as.integer(celdaClusters(sce, altExpName = altExpName))
-    new.clusters <- plyr::mapvalues(z,
-                                    from = from, to = to)
-    new.clusters <- factor(new.clusters, levels =
-                             sort(as.numeric(unique(new.clusters))))
+    new.clusters <- .recodeLabels(celdaClusters(sce, altExpName = altExpName),
+        from = from, to = to)
 
     celdaClusters(sce, altExpName = altExpName) <- new.clusters
     return(sce)
@@ -181,10 +211,8 @@ recodeClusterZ <- function(sce, from, to, altExpName = "featureSubset") {
     if (is.null(celdaClusters(celdaMod)$z)) {
         stop("Provided celdaMod argument does not have a z attribute")
     }
-    z <- as.integer(celdaClusters(celdaMod)$z)
-    new.clusters <- plyr::mapvalues(z, from = from, to = to)
-    new.clusters <- factor(new.clusters, levels =
-                             sort(as.numeric(unique(new.clusters))))
+    new.clusters <- .recodeLabels(celdaClusters(celdaMod)$z,
+        from = from, to = to)
     
     celdaMod@clusters$z <- new.clusters
     return(celdaMod)
@@ -219,10 +247,8 @@ recodeClusterY <- function(sce, from, to, altExpName = "featureSubset") {
         stop("Provided 'sce' argument does not have a 'celda_feature_module'",
             " column in 'rowData(altExp(sce, altExpName))'")
     }
-    y <- as.integer(celdaModules(sce, altExpName = altExpName))
-    new.clusters <- plyr::mapvalues(y, from = from, to = to)
-    new.clusters <- factor(new.clusters, levels =
-                             sort(as.numeric(unique(new.clusters))))
+    new.clusters <- .recodeLabels(celdaModules(sce, altExpName = altExpName),
+        from = from, to = to)
     
     celdaModules(sce, altExpName = altExpName) <- new.clusters
     return(sce)
@@ -237,11 +263,8 @@ recodeClusterY <- function(sce, from, to, altExpName = "featureSubset") {
     if (is.null(celdaClusters(celdaMod)$y)) {
         stop("Provided celdaMod argument does not have a y attribute")
     }
-    y <- as.integer(celdaClusters(celdaMod)$y)
-    
-    new.clusters <- plyr::mapvalues(y, from = from, to = to)
-    new.clusters <- factor(new.clusters, levels =
-                             sort(as.numeric(unique(new.clusters))))
+    new.clusters <- .recodeLabels(celdaClusters(celdaMod)$y,
+        from = from, to = to)
     
     celdaMod@clusters$y <- new.clusters
     return(celdaMod)

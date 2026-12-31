@@ -1,4 +1,19 @@
 # celda (development version)
+* Cluster and module labels now keep their number when a lower one is missing,
+  for example after `droplevels()`, or after subsetting and recoding. Label 4
+  was read as 3 when label 3 was missing, so `splitModule()` split the wrong
+  module, `moduleHeatmap()` and `plotDimReduceModule()` showed the wrong one,
+  and `factorizeMatrix()`, `clusterProbability()`, `celdaHeatmap()`,
+  `plotCeldaViolin()` and others used the wrong names. Objects with complete
+  labels aren't affected (#549).
+* `recodeClusterZ()` and `recodeClusterY()` now keep unused levels, and recode
+  the right labels when one is missing (#549).
+* Functions that use the model parameters now stop with a clear error when a
+  label is above K or L. For model objects, `factorizeMatrix()` and
+  `perplexity()` added clusters or modules instead (#549).
+* `moduleHeatmap()` and `plotDimReduceCluster()` now give each cluster its own
+  color when a cluster is unused. `specificClusters` could highlight the wrong
+  cluster (#549).
 * `topRank()` now returns names for every column that has values above the
   threshold. One column without such values, such as an empty module, removed
   the names of all columns, and `celdaHeatmap()` and `featureModuleTable()`
