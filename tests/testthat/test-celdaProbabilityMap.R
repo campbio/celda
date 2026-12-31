@@ -34,3 +34,18 @@ test_that("celdaProbabilityMap shows the altExpName model (#499)", {
   plots <- celdaProbabilityMap(x, altExpName = "custom", level = "sample")
   expect_equal(.absoluteProbability(plots), expected)
 })
+
+test_that("celdaProbabilityMap works for celda_CG with one sample (#500)", {
+  data(sceCeldaCG, envir = environment())
+  results <- altExp(sceCeldaCG, "featureSubset")
+  results$celda_sample_label <- factor(rep("Sample_1", ncol(results)))
+  metadata(results)$celda_parameters$sampleLevels <- "Sample_1"
+  altExp(sceCeldaCG, "featureSubset") <- results
+
+  plots <- NULL
+  expect_no_error(plots <- celdaProbabilityMap(sceCeldaCG, level = "sample"))
+  # Relative abundance needs two samples, so there is only one heatmap
+  expect_s4_class(plots, "Heatmap")
+  expect_equal(plots@matrix, sampleProbability(sceCeldaCG))
+  expect_equal(ncol(plots@matrix), 1)
+})

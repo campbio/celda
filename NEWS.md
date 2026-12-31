@@ -1,4 +1,26 @@
 # celda (development version)
+* `topRank()` now returns names for every column that has values above the
+  threshold. One column without such values, such as an empty module, removed
+  the names of all columns, and `celdaHeatmap()` and `featureModuleTable()`
+  stopped with an error. The results are now always lists, also with `n = 1`
+  (#513).
+* `moduleHeatmap()` now accepts `normalizedCounts`, which always gave an
+  error. It stops if the feature or cell names don't match those of
+  `altExp(x, altExpName)`. Sparse counts now also work with `scaleRow = NULL`
+  (#504).
+* `moduleHeatmap()` now accepts one `moduleLabel` for each module, as
+  documented (#503).
+* `plotDimReduceModule()` now shows the modules in the order given in
+  `modules`, and no longer stops when some of them are unknown or repeated
+  (#501).
+* `plotDimReduceModule()` with `rescale = TRUE` now shows a module with the
+  same probability in every cell in the low color. It was shown as missing
+  (#502).
+* `celdaProbabilityMap()` with `level = "sample"` now works for `celda_CG()`
+  results with only one sample (#500).
+* The `silent` argument of `plotHeatmap()`, `celdaHeatmap()` and
+  `plotMarkerHeatmap()` is deprecated, as it had no effect. Use `plot()` to
+  draw the heatmap they return (#505).
 * `findMarkersTree()` with `seurat` now sums only the genes assigned to each
   PC. When the PCA used only some of the genes in the assay, which is the
   default, it summed mostly unrelated genes, and gene-level rules listed

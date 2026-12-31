@@ -19,3 +19,75 @@ test_that("moduleHeatmap plots the modules of the altExpName model (#498)", {
   plots <- moduleHeatmap(x, altExpName = "custom", returnAsList = TRUE)
   expect_length(plots, nModules)
 })
+
+test_that("moduleHeatmap accepts one moduleLabel per module (#503)", {
+  labels <- character()
+  local_mocked_bindings(
+    .plotModuleHeatmap = function(..., moduleLabel) {
+      labels <<- c(labels, moduleLabel)
+      ComplexHeatmap::Heatmap(matrix(1:4, 2))
+    },
+    .package = "celda"
+  )
+  .heatmaps <- function(...) {
+    labels <<- character()
+    moduleHeatmap(sceCeldaCG, returnAsList = TRUE, ...)
+  }
+  expect_no_error(
+    .heatmaps(featureModule = 1:2, moduleLabel = c("A", "B"))
+  )
+  expect_equal(labels, c("A", "B"))
+  # As before: one label for all modules, or labels made from the modules
+  .heatmaps(featureModule = 1:2, moduleLabel = "A")
+  expect_equal(labels, c("A", "A"))
+  .heatmaps(featureModule = 2:3)
+  expect_equal(labels, c("Module 2", "Module 3"))
+  expect_error(.heatmaps(featureModule = 1:3, moduleLabel = c("A", "B")),
+               "Invalid 'moduleLabel' length")
+})
+
+test_that("moduleHeatmap uses normalizedCounts (#504)", {
+  .shown <- function(normalizedCounts) {
+    moduleHeatmap(sceCeldaCG, featureModule = 1,
+                  normalizedCounts = normalizedCounts)@matrix
+  }
+  counts <- counts(altExp(sceCeldaCG))
+  norm <- normalizeCounts(counts, normalize = "proportion",
+                          transformationFun = sqrt)
+  expected <- moduleHeatmap(sceCeldaCG, featureModule = 1)@matrix
+  for (input in list(norm, methods::as(norm, "dgCMatrix"), NULL, NA)) {
+    shown <- NULL
+    expect_no_error(shown <- .shown(input))
+    expect_equal(shown, expected)
+  }
+
+  # Scaling makes the matrix dense, so sparse input is also tested without it
+  shown <- NULL
+  expect_no_error(
+    shown <- moduleHeatmap(sceCeldaCG, featureModule = 1, scaleRow = NULL,
+                           normalizedCounts = methods::as(norm, "dgCMatrix"))
+  )
+  expect_equal(
+    shown@matrix,
+    moduleHeatmap(sceCeldaCG, featureModule = 1, scaleRow = NULL,
+                  normalizedCounts = norm)@matrix
+  )
+
+  # The matrix that is given is the one that is plotted
+  other <- normalizeCounts(counts, normalize = "proportion",
+                           transformationFun = log1p)
+  shown <- NULL
+  expect_no_error(shown <- .shown(other))
+  expect_equal(
+    shown,
+    moduleHeatmap(sceCeldaCG, featureModule = 1,
+                  transformationFun = log1p)@matrix
+  )
+  expect_false(isTRUE(all.equal(shown, expected)))
+
+  # Rows and columns are used by position, so they have to match
+  message <- "'normalizedCounts' must have the same row and column names"
+  expect_error(.shown(norm[rev(seq_len(nrow(norm))), ]), message)
+  expect_error(.shown(norm[, rev(seq_len(ncol(norm)))]), message)
+  expect_error(.shown(unname(norm)), message)
+})

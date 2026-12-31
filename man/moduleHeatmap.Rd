@@ -106,14 +106,15 @@ NULL, all cells will be plotted. Default 100.}
 probabilities in the module heatmap for each featureModule. If \code{NULL},
 plot all features in the module. Default \code{NULL}.}
 
-\item{normalizedCounts}{Integer matrix. Rows represent features and columns
-represent cells. If you have a normalized matrix result from
-\link{normalizeCounts}, you can pass through the result here to
-skip the normalization step in this function. Make sure the colnames and
-rownames match the object in x. This matrix should
+\item{normalizedCounts}{Numeric matrix, dense or sparse. Rows represent
+features and columns represent cells. If you have a normalized matrix
+result from \link{normalizeCounts}, you can pass through the result here to
+skip the normalization step in this function. The colnames and
+rownames must match those of \code{altExp(x, altExpName)}, in the same
+order. This matrix should
 correspond to one generated from this count matrix
-\code{assay(altExp(x, altExpName), i = useAssay)}. If \code{NA},
-normalization will be carried out in the following form
+\code{assay(altExp(x, altExpName), i = useAssay)}. If \code{NA} or
+\code{NULL}, normalization will be carried out in the following form
 \code{normalizeCounts(assay(altExp(x, altExpName), i = useAssay),
 normalize = "proportion", transformationFun = sqrt)}.
 Use of this parameter is particularly useful for plotting many
@@ -121,7 +122,7 @@ module heatmaps, where normalizing the counts matrix repeatedly would
 be too time consuming. Default NA.}
 
 \item{normalize}{Character. Passed to \link{normalizeCounts} if
-\code{normalizedCounts} is \code{NA}.
+\code{normalizedCounts} is \code{NA} or \code{NULL}.
 Divides counts by the library sizes for each cell. One of 'proportion',
 'cpm', 'median', or 'mean'. 'proportion' uses the total counts for each
 cell as the library size. 'cpm' divides the library size of each cell by
@@ -131,8 +132,9 @@ divides the library size of each cell by the mean library size across all
 cells. Default "proportion".}
 
 \item{transformationFun}{Function. Passed to \link{normalizeCounts} if
-\code{normalizedCounts} is \code{NA}. Applies a transformation such as
-\link{sqrt}, \link{log}, \link{log2}, \link{log10}, or \link{log1p}.
+\code{normalizedCounts} is \code{NA} or \code{NULL}. Applies a
+transformation such as \link{sqrt}, \link{log}, \link{log2}, \link{log10},
+or \link{log1p}.
 If \code{NULL}, no transformation will be applied. Occurs after
 normalization. Default \link{sqrt}.}
 

@@ -51,7 +51,6 @@ semiPheatmap(
   fileName = NA,
   width = NA,
   height = NA,
-  silent = FALSE,
   rowLabel,
   colLabel,
   rowGroupOrder = NULL,
@@ -197,8 +196,6 @@ unless specified otherwise.}
 
 \item{height}{manual option for determining the output file height in inches.}
 
-\item{silent}{do not draw the plot (useful when using the gtable output)}
-
 \item{rowLabel}{row cluster labels for semi-clustering}
 
 \item{colLabel}{column cluster labels for semi-clustering}
@@ -213,15 +210,7 @@ semisupervised clustering is performed on the \code{z} labels.}
 passed to \code{\link{grid.text}}, see \code{\link{gpar}}.}
 }
 \value{
-Invisibly a list of components
-\itemize{
-    \item \code{treeRow} the clustering of rows as \code{\link{hclust}}
-      object
-    \item \code{treeCol} the clustering of columns as \code{\link{hclust}}
-      object
-    \item \code{kmeans} the kmeans clustering of rows if parameter
-      \code{kmeansK} was specified
-}
+A \code{gtable} object. Use \code{plot()} to draw it.
 }
 \description{
 A function to draw clustered heatmaps where one has better

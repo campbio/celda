@@ -45,7 +45,7 @@ celda_CG or celda_G model results returned by \link{celda_CG} or
 \item{...}{Additional parameters passed to \link{plotHeatmap}.}
 }
 \value{
-list A list containing dendrogram information and the heatmap grob
+A \code{gtable} object. Use \code{plot()} to draw it.
 }
 \description{
 Render a stylable heatmap of count data based on celda
@@ -53,7 +53,7 @@ Render a stylable heatmap of count data based on celda
 }
 \examples{
 data(sceCeldaCG)
-celdaHeatmap(sceCeldaCG)
+plot(celdaHeatmap(sceCeldaCG))
 }
 \seealso{
 `celdaTsne()` for generating 2-dimensional tSNE coordinates

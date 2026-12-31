@@ -1576,7 +1576,6 @@ vplayout <- function(x, y) {
 #'  unless specified otherwise.
 #' @param width manual option for determining the output file width in inches.
 #' @param height manual option for determining the output file height in inches.
-#' @param silent do not draw the plot (useful when using the gtable output)
 #' @param rowLabel row cluster labels for semi-clustering
 #' @param colLabel column cluster labels for semi-clustering
 #' @param rowGroupOrder Vector. Specifies the order of feature clusters when
@@ -1586,15 +1585,7 @@ vplayout <- function(x, y) {
 #' @param \dots graphical parameters for the text used in plot. Parameters
 #'  passed to \code{\link{grid.text}}, see \code{\link{gpar}}.
 #' @return
-#' Invisibly a list of components
-#' \itemize{
-#'     \item \code{treeRow} the clustering of rows as \code{\link{hclust}}
-#'       object
-#'     \item \code{treeCol} the clustering of columns as \code{\link{hclust}}
-#'       object
-#'     \item \code{kmeans} the kmeans clustering of rows if parameter
-#'       \code{kmeansK} was specified
-#' }
+#' A \code{gtable} object. Use \code{plot()} to draw it.
 #' @author  Raivo Kolde <rkolde@@gmail.com>
 #' #@examples
 #' # Create test matrix
@@ -1726,7 +1717,6 @@ semiPheatmap <- function(mat,
                          fileName = NA,
                          width = NA,
                          height = NA,
-                         silent = FALSE,
                          rowLabel,
                          colLabel,
                          rowGroupOrder = NULL,

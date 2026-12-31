@@ -70,14 +70,16 @@
 #' @param treeheightCell Numeric. Height of the cell dendrogram. Set to 0 to
 #'  disable plotting of this dendrogram. Default: if clusterCell == TRUE, then
 #'  treeheightCell = 50, else treeheightCell = 0.
-#' @param silent Logical. Whether to plot the heatmap.
+#' @param silent Deprecated. This argument has no effect. Use \code{plot()}
+#'  to draw the returned heatmap.
 #' @param ... Other arguments to be passed to underlying pheatmap function.
 #' @examples
 #' data(celdaCGSim, celdaCGMod)
-#' plotHeatmap(celdaCGSim$counts,
+#' heatmap <- plotHeatmap(celdaCGSim$counts,
 #'   z = celdaClusters(celdaCGMod)$z, y = celdaClusters(celdaCGMod)$y
 #' )
-#' @return list A list containing dendrogram information and the heatmap grob
+#' plot(heatmap)
+#' @return A \code{gtable} object. Use \code{plot()} to draw it.
 #' @import graphics
 #' @import grid
 #' @export
@@ -109,8 +111,13 @@ plotHeatmap <- function(counts,
     hclustMethod = "ward.D2",
     treeheightFeature = ifelse(clusterFeature, 50, 0),
     treeheightCell = ifelse(clusterCell, 50, 0),
-    silent = FALSE,
+    silent = NULL,
     ...) {
+    if (!is.null(silent)) {
+        .Deprecated(msg = paste("The 'silent' argument is deprecated and has",
+            "no effect. Use plot() to draw the returned heatmap."))
+    }
+
     # Check for same lengths for z and y group variables
     if (!is.null(z) & length(z) != ncol(counts)) {
         stop("Length of z must match number of columns in counts matrix")
@@ -313,7 +320,6 @@ plotHeatmap <- function(counts,
         colLabel = z,
         rowGroupOrder = rowGroupOrder,
         colGroupOrder = colGroupOrder,
-        silent = TRUE,
         ...
     )
     return(sp)

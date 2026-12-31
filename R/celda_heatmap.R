@@ -16,7 +16,7 @@
 #'  \link{celda_G}.}
 #' @param ... Additional parameters passed to \link{plotHeatmap}.
 #' @seealso `celdaTsne()` for generating 2-dimensional tSNE coordinates
-#' @return list A list containing dendrogram information and the heatmap grob
+#' @return A \code{gtable} object. Use \code{plot()} to draw it.
 #' @export
 setGeneric("celdaHeatmap",
     function(sce,
@@ -33,7 +33,7 @@ setGeneric("celdaHeatmap",
 #' @rdname celdaHeatmap
 #' @examples
 #' data(sceCeldaCG)
-#' celdaHeatmap(sceCeldaCG)
+#' plot(celdaHeatmap(sceCeldaCG))
 #' @export
 setMethod("celdaHeatmap", signature(sce = "SingleCellExperiment"),
     function(sce, useAssay = "counts", altExpName = "featureSubset",
@@ -107,7 +107,9 @@ setMethod("celdaHeatmap", signature(sce = "SingleCellExperiment"),
 
     top <- topRank(fm$proportions$module, n = nfeatures)
     ix <- unlist(top$index)
-    rn <- unlist(top$names)
+    # An empty module has no features
+    ix <- ix[!is.na(ix)]
+    rn <- rownames(fm$proportions$module)[ix]
     norm <- normalizeCounts(counts,
         normalize = "proportion",
         transformationFun = sqrt)
@@ -122,7 +124,9 @@ setMethod("celdaHeatmap", signature(sce = "SingleCellExperiment"),
 .celdaHeatmapCelda_G <- function(counts, fm, y, nfeatures, ...) {
     top <- topRank(fm$proportions$module, n = nfeatures)
     ix <- unlist(top$index)
-    rn <- unlist(top$names)
+    # An empty module has no features
+    ix <- ix[!is.na(ix)]
+    rn <- rownames(fm$proportions$module)[ix]
     norm <- normalizeCounts(counts,
         normalize = "proportion",
         transformationFun = sqrt)

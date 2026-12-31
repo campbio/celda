@@ -98,3 +98,62 @@ test_that("plotDimReduceFeature falls back to displayName if exactMatch FALSE", 
   )
   expect_equal(.facetLabels(g), c("symA", "symC"))
 })
+
+# plotDimReduceModule
+# Module probabilities by cell; module 2 has the same value in every cell
+moduleProbability <- matrix(c(0.1, 0.2, 0.3, 0.4,
+                              0, 0, 0, 0,
+                              0.9, 0.8, 0.7, 0.6),
+                            nrow = 3,
+                            byrow = TRUE,
+                            dimnames = list(c("L1", "L2", "L3"),
+                                            paste0("cell", 1:4)))
+
+.modulePlotData <- function(probability, modules = NULL) {
+  g <- .plotDimReduceModule(
+    dim1 = 1:4, dim2 = 4:1,
+    factorized = list(proportions = list(cell = probability)),
+    modules = modules, rescale = TRUE, limits = c(0, 1), size = 1,
+    xlab = "x", ylab = "y", colorLow = "grey90", colorHigh = "red",
+    ncol = NULL, decreasing = FALSE
+  )
+  g$data
+}
+
+test_that("plotDimReduceModule keeps the order of modules (#501)", {
+  for (modules in list(c("3", "1", "2"), c(3, 1, 2))) {
+    data <- .modulePlotData(moduleProbability, modules)
+    expect_equal(levels(data$facet), c("L3", "L1", "L2"))
+  }
+  # Each panel still shows its own module
+  third <- data[data$facet == "L3", ]
+  expect_equal(third$Expression[order(third$x)], c(1, 2 / 3, 1 / 3, 0))
+
+  # Numbers are module names, not positions
+  rownames(moduleProbability) <- c("L3", "L1", "L2")
+  data <- .modulePlotData(moduleProbability, c(1, 3, 2))
+  expect_equal(levels(data$facet), c("L1", "L3", "L2"))
+})
+
+test_that("plotDimReduceModule allows unknown and repeated modules (#501)", {
+  data <- NULL
+  expect_no_error(data <- .modulePlotData(moduleProbability, c("99", "1")))
+  expect_equal(levels(data$facet), "L1")
+  data <- NULL
+  expect_no_error(
+    data <- .modulePlotData(moduleProbability, c("1", "1", "2"))
+  )
+  expect_equal(levels(data$facet), c("L1", "L2"))
+  expect_error(.modulePlotData(moduleProbability, "99"), "do not exist")
+})
+
+test_that("plotDimReduceModule rescales a constant module to 0 (#502)", {
+  for (value in c(0, 0.5)) {
+    moduleProbability["L2", ] <- value
+    data <- .modulePlotData(moduleProbability)
+    expect_equal(data$Expression[data$facet == "L2"], rep(0, 4))
+    # The other modules still span 0 to 1
+    expect_equal(range(data$Expression[data$facet == "L1"]), c(0, 1))
+    expect_equal(range(data$Expression[data$facet == "L3"]), c(0, 1))
+  }
+})
