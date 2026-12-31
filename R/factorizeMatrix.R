@@ -62,7 +62,6 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
             alpha <- S4Vectors::metadata(altExp)$celda_parameters$alpha
             sampleLabel <-
                 SummarizedExperiment::colData(altExp)$celda_sample_label
-            sNames <- S4Vectors::metadata(altExp)$celda_parameters$sampleLevels
 
             res <- .factorizeMatrixC(
                 counts = counts,
@@ -72,7 +71,6 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
                 beta = beta,
                 sampleLabel = sampleLabel,
                 rNames = rNames,
-                sNames = sNames,
                 type = type)
         } else if (celdaModel(x, altExpName = altExpName) == "celda_CG") {
             K <- S4Vectors::metadata(altExp)$celda_parameters$K
@@ -87,7 +85,6 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
             sampleLabel <-
                 SummarizedExperiment::colData(altExp)$celda_sample_label
             cNames <- colnames(altExp)
-            sNames <- S4Vectors::metadata(altExp)$celda_parameters$sampleLevels
 
             res <- .factorizeMatrixCG(
                 counts = counts,
@@ -102,7 +99,6 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
                 sampleLabel = sampleLabel,
                 cNames = cNames,
                 rNames = rNames,
-                sNames = sNames,
                 type = type)
         } else if (celdaModel(x, altExpName = altExpName) == "celda_G") {
             y <- as.integer(
@@ -168,7 +164,6 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
 
         cNames <- matrixNames(celdaMod)$column
         rNames <- matrixNames(celdaMod)$row
-        sNames <- matrixNames(celdaMod)$sample
 
         res <- .factorizeMatrixCG(
             counts = counts,
@@ -183,7 +178,6 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
             sampleLabel = sampleLabel,
             cNames = cNames,
             rNames = rNames,
-            sNames = sNames,
             type = type)
         return(res)
     }
@@ -202,9 +196,10 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
     sampleLabel,
     cNames,
     rNames,
-    sNames,
     type) {
 
+    # The stored labels can have unused levels after subsetting (#542)
+    sampleLabel <- .processSampleLabels(sampleLabel, ncol(counts))
     s <- as.integer(sampleLabel)
 
     ## Calculate counts one time up front
@@ -230,7 +225,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
     colnames(GByTS) <- LNames
     rownames(GByTS) <- rNames
     rownames(mCPByS) <- KNames
-    colnames(mCPByS) <- sNames
+    colnames(mCPByS) <- levels(sampleLabel)
     colnames(nTSByCP) <- KNames
     rownames(nTSByCP) <- LNames
 
@@ -328,7 +323,6 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
         beta <- params(celdaMod)$beta
         sampleLabel <- sampleLabel(celdaMod)
         rNames <- matrixNames(celdaMod)$row
-        sNames <- matrixNames(celdaMod)$sample
 
         res <- .factorizeMatrixC(
             counts = counts,
@@ -338,7 +332,6 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
             beta = beta,
             sampleLabel = sampleLabel,
             rNames = rNames,
-            sNames = sNames,
             type = type)
         return(res)
     }
@@ -353,9 +346,10 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
     beta,
     sampleLabel,
     rNames,
-    sNames,
     type) {
 
+    # The stored labels can have unused levels after subsetting (#542)
+    sampleLabel <- .processSampleLabels(sampleLabel, ncol(counts))
     s <- as.integer(sampleLabel)
 
     p <- .cCDecomposeCounts(counts, s, z, K)
@@ -365,7 +359,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
     rownames(nGByCP) <- rNames
     colnames(nGByCP) <- KNames
     rownames(mCPByS) <- KNames
-    colnames(mCPByS) <- sNames
+    colnames(mCPByS) <- levels(sampleLabel)
 
     countsList <- c()
     propList <- c()

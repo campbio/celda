@@ -49,8 +49,9 @@ setMethod("clusterProbability", signature(sce = "SingleCellExperiment"),
         beta <- S4Vectors::metadata(altExp)$celda_parameters$beta
 
         if (model == "celda_C") {
-            s <- as.integer(
-                SummarizedExperiment::colData(altExp)$celda_sample_label)
+            s <- as.integer(.processSampleLabels(
+                SummarizedExperiment::colData(altExp)$celda_sample_label,
+                ncol(counts)))
             z <- as.integer(
                 SummarizedExperiment::colData(altExp)$celda_cell_cluster)
             K <- S4Vectors::metadata(altExp)$celda_parameters$K
@@ -65,8 +66,9 @@ setMethod("clusterProbability", signature(sce = "SingleCellExperiment"),
                 beta = beta,
                 log = log)
         } else if (model == "celda_CG") {
-            s <- as.integer(
-                SummarizedExperiment::colData(altExp)$celda_sample_label)
+            s <- as.integer(.processSampleLabels(
+                SummarizedExperiment::colData(altExp)$celda_sample_label,
+                ncol(counts)))
             z <- as.integer(
                 SummarizedExperiment::colData(altExp)$celda_cell_cluster)
             K <- S4Vectors::metadata(altExp)$celda_parameters$K

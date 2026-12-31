@@ -55,7 +55,8 @@ setMethod("perplexity", signature(x = "SingleCellExperiment"),
                 useAssay = useAssay,
                 altExpName = altExpName,
                 type = "posterior")
-            s <- as.integer(sampleLabel(x, altExpName = altExpName))
+            s <- as.integer(.processSampleLabels(
+                sampleLabel(x, altExpName = altExpName), ncol(counts)))
             p <- .perplexityCelda_C(
                 counts = counts,
                 factorized = factorized,
@@ -66,7 +67,8 @@ setMethod("perplexity", signature(x = "SingleCellExperiment"),
                 useAssay = useAssay,
                 altExpName = altExpName,
                 type = c("posterior", "counts"))
-            s <- as.integer(sampleLabel(x, altExpName = altExpName))
+            s <- as.integer(.processSampleLabels(
+                sampleLabel(x, altExpName = altExpName), ncol(counts)))
             p <- .perplexityCelda_CG(counts = counts,
                 factorized = factorized,
                 s = s,
@@ -126,7 +128,8 @@ setMethod("perplexity", signature(x = "ANY", celdaMod = "celda_CG"),
         theta <- log(factorized$posterior$sample)
         phi <- factorized$posterior$cellPopulation
         psi <- factorized$posterior$module
-        s <- as.integer(sampleLabel(celdaMod))
+        s <- as.integer(.processSampleLabels(
+            sampleLabel(celdaMod), ncol(counts)))
         eta <- factorized$posterior$geneDistribution
         nGByTS <- factorized$counts$geneDistribution
 
@@ -176,7 +179,8 @@ setMethod(
         )
         theta <- log(factorized$posterior$sample)
         phi <- log(factorized$posterior$module)
-        s <- as.integer(sampleLabel(celdaMod))
+        s <- as.integer(.processSampleLabels(
+            sampleLabel(celdaMod), ncol(counts)))
 
         # inner.log.prob = (t(phi) %*% newCounts) + theta[, s]
         inner.log.prob <- .countsTimesProbs(newCounts, phi) + theta[, s]

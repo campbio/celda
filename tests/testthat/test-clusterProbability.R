@@ -18,3 +18,23 @@ test_that("clusterProbability works for celda_G on sparse counts", {
   SingleCellExperiment::altExp(dense) <- altExp
   expect_equal(prob, clusterProbability(dense)$yProbability)
 })
+
+# GitHub issue #542
+test_that("clusterProbability works after a sample is removed", {
+  counts <- matrix(rep(1:5, length.out = 20 * 12), 20, 12,
+    dimnames = list(paste0("g", 1:20), paste0("c", 1:12)))
+  sample <- rep(c("A", "B", "C"), 4)
+  fits <- list(
+    celda_C(counts, sampleLabel = sample, K = 2, maxIter = 2, nchains = 1,
+      verbose = FALSE),
+    celda_CG(counts, sampleLabel = sample, K = 2, L = 3, maxIter = 2,
+      nchains = 1, verbose = FALSE)
+  )
+  for (fit in fits) {
+    subset <- fit[, sample != "A"]
+    clean <- subset
+    sampleLabel(clean) <- droplevels(sampleLabel(clean))
+    expect_no_error(prob <- clusterProbability(subset))
+    expect_equal(prob, clusterProbability(clean))
+  }
+})
