@@ -278,7 +278,7 @@ findMarkersTree <- function(features,
     }
     
     # Compare clusters by name, whatever type the labels are
-    metaclusters <- lapply(metaclusters, as.character)
+    metaclusters <- lapply(metaclusters, .clusterNames, class = class)
 
     # Check that cell types match class labels
     if (mean(unlist(metaclusters) %in% unique(class)) != 1) {
@@ -287,9 +287,10 @@ findMarkersTree <- function(features,
     }
     
     # Create vector with metacluster labels. Clusters are looked up in
-    # `class`, as a metacluster can have the same name as a cluster
+    # `class`, as a metacluster can have the same name as a cluster. In
+    # reverse, so that a cluster listed twice stays in its first metacluster
     metaclusterLabels <- as.character(class)
-    for (i in names(metaclusters)) {
+    for (i in rev(names(metaclusters))) {
       metaclusterLabels[class %in% metaclusters[[i]]] <- i
     }
     
@@ -755,10 +756,13 @@ findMarkersTree <- function(features,
     stop("'seurat' must have an \"RNA\" assay.", call. = FALSE)
   }
   # GetAssayData() stops for several data layers. Without a data layer it
-  # warns and returns an empty matrix.
+  # warns and returns an empty matrix. In v5 assays it searches for the layer
+  # by pattern, and "data" alone would also find "scale.data".
+  isV3 <- methods::is(seurat[["RNA"]], "Assay")
   counts <- tryCatch(
     suppressWarnings(
-      Seurat::GetAssayData(seurat, assay = "RNA", layer = "data")
+      Seurat::GetAssayData(seurat, assay = "RNA",
+                           layer = if (isV3) "data" else "^data")
     ),
     error = function(e) {
       if (!grepl("multiple layers", conditionMessage(e))) {
@@ -822,6 +826,21 @@ findMarkersTree <- function(features,
     labels <- labels[order(numbers)]
   }
   factor(class, levels = labels, ordered = FALSE)
+}
+
+# Names of the clusters listed in a metacluster. Numbers are also compared by
+# value, because as.character(100000) is "1e+05".
+.clusterNames <- function(clusters, class) {
+  clusterNames <- as.character(clusters)
+  unmatched <- which(!clusterNames %in% levels(class))
+  if (is.numeric(clusters) && length(unmatched) > 0) {
+    values <- suppressWarnings(as.numeric(levels(class)))
+    found <- levels(class)[match(clusters[unmatched], values,
+                                 incomparables = NA)]
+    clusterNames[unmatched] <- ifelse(is.na(found), clusterNames[unmatched],
+                                      found)
+  }
+  clusterNames
 }
 
 #helper function to create table for each branch point in the tree

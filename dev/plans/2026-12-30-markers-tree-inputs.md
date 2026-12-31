@@ -387,3 +387,16 @@ points, checked against the code (it reviewed the first draft and prototype):
 | 15 | Where to check for one metacluster; confirm scope | Accepted, in #548. |
 | 16 | #509 would be easy to port | Accepted, noted under the release port. |
 | 17 | `@return` is out of date; NEWS omits new gene-level output for `seurat` | First accepted. Second rejected: that output already existed, with wrong genes. |
+
+## Code review follow-up
+
+`/code-review` found three problems in the first version, all fixed with a
+test:
+- A v5 object without a data layer but with `scale.data` was analysed on its
+  scaled values, because Seurat searches for layer names by pattern. v5 assays
+  are now asked for `"^data"` (#470).
+- A cluster listed in two metaclusters stopped the run. It stays in the first
+  one again, as before this PR (#508).
+- Large round cluster numbers such as 100000 didn't match the labels, because
+  `as.character()` gives "1e+05". Numbers are now also compared by value
+  (#508).

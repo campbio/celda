@@ -1009,6 +1009,28 @@ test_that("a metacluster can have the same name as a cluster", {
                    firstCell(auto$metaclusterLabels))
 })
 
+test_that("metaclusters can list large cluster numbers", {
+  # as.character(100000) is "1e+05", which isn't the name of the cluster
+  fixture <- .fourClassFixture()
+  class <- c(99999L, 100000L, 200000L, 300000L)[fixture$class]
+  metaclusters <- list(A = c(99999, 100000), B = c(200000, 300000))
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(fixture$features, class, metaclusters = metaclusters)
+  )
+  expect_identical(tree$metaclusterLabels, rep(c("A", "B"), each = 40))
+})
+
+test_that("a cluster listed in two metaclusters stays in the first one", {
+  fixture <- .fourClassFixture()
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(fixture$features, fixture$class,
+                       metaclusters = list(A = 1:2, B = 2:4))
+  )
+  expect_identical(tree$metaclusterLabels, rep(c("A", "B"), each = 40))
+})
+
 test_that("findMarkersTree accepts celda_CG models with factor labels", {
   # Issue 507: fitted models have factor labels, which stopped with an error
   # with metaclusters. The bundled model has integer labels.
@@ -1210,6 +1232,16 @@ test_that("findMarkersTree explains what a Seurat object is missing", {
 
   noRna <- .seuratFixture("v5", assay = "Spatial")
   expect_error(findMarkersTree(seurat = noRna), "must have an \"RNA\" assay")
+})
+
+test_that("findMarkersTree does not use scaled data as normalized data", {
+  # Without a data layer, Seurat returns scale.data when asked for "data"
+  seurat <- .seuratFixture("v5")
+  seurat <- Seurat::ScaleData(seurat, features = rownames(seurat),
+                              verbose = FALSE)
+  seurat[["RNA"]]$data <- NULL
+  expect_error(.quietTree(seurat = seurat, autoMetaclusters = FALSE),
+               "no normalized data")
 })
 
 test_that("plotMarkerHeatmap does not need featureLabels for genes", {
