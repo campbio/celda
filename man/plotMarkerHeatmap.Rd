@@ -24,7 +24,8 @@ Name should match those in \emph{tree$branchPoints}.}
 \item{featureLabels}{List of feature cluster assignments. Length should
 be equal to number of rows in counts matrix, and formatting should match
 that used in \emph{findMarkersTree()}. Required when using clusters
-of features and not previously provided to \emph{findMarkersTree()}}
+of features and not previously provided to \emph{findMarkersTree()}. Not
+needed when the tree's features are rows of the counts matrix, e.g. genes.}
 
 \item{topFeatures}{Integer. Number of genes to plot per marker module.
 Genes are sorted based on their AUC for their respective cluster. 

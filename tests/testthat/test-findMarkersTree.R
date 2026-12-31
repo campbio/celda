@@ -1191,3 +1191,31 @@ test_that("findMarkersTree explains what a Seurat object is missing", {
   noRna <- .seuratFixture("v5", assay = "Spatial")
   expect_error(findMarkersTree(seurat = noRna), "must have an \"RNA\" assay")
 })
+
+test_that("plotMarkerHeatmap does not need featureLabels for genes", {
+  # Issue 509: `==` was used instead of an assignment
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  flat <- .quietTree(features, fixture$class, autoMetaclusters = FALSE)
+  meta <- .quietTree(features, fixture$class,
+                     metaclusters = list(A = 1:2, B = 3:4))
+  withr::local_pdf(NULL)
+  expect_no_error(plotMarkerHeatmap(flat, features, "level_1"))
+  expect_no_error(plotMarkerHeatmap(meta, features, "top_level"))
+  expect_no_error(plotMarkerHeatmap(meta, features, "A_level_1"))
+  expect_no_error(
+    plotMarkerHeatmap(meta, features, "top_level", featureLabels = NULL)
+  )
+
+  # Labels are still needed when the features are not rows of the counts
+  renamed <- features
+  rownames(renamed) <- paste0("gene", seq_len(nrow(renamed)))
+  for (branchPoint in c("top_level", "A_level_1")) {
+    expect_error(plotMarkerHeatmap(meta, renamed, branchPoint),
+                 "Please provide feature labels")
+  }
+  expect_no_error(
+    plotMarkerHeatmap(meta, renamed, "top_level",
+                      featureLabels = rownames(features))
+  )
+})

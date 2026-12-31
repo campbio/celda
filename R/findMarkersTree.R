@@ -65,7 +65,7 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  a marker forced by \code{altSplit} must have to be added. The statistic
 #'  is computed as for the "modified F1" one-off metric. Lower values keep
 #'  weaker forced markers. Default is 0.6.
-#' @return A named list with six elements:
+#' @return A named list with these elements:
 #' \itemize{
 #'   \item rules - A named list with one data frame for every label. Each
 #'  data frame gives the set of rules for distinguishing each label, with
@@ -88,13 +88,20 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  \code{altSplit}. These rules are not used for prediction.
 #'    \item metacluster - Optional. If metaclusters were used, the metacluster
 #'     this rule is applied to.
+#'    \item gene, geneAUC - Optional. If metaclusters were used and there are
+#'     feature labels and counts, each rule has one row for every gene with
+#'     that feature label, with the gene's name and its AUC.
 #'   }
 #'  \item dendro - A dendrogram object of the decision tree output. Plot with 
 #'  plotDendro()
 #'  \item classLabels - A vector of the class labels used in the model, i.e.
 #'   cell cluster labels.
-#'  \item metaclusterLabels - A vector of the metacluster labels
-#'   used in the model
+#'  \item metaclusterLabels - Optional. If metaclusters were used, a vector of
+#'   the metacluster labels used in the model
+#'  \item branchPoints - A named list with a table of rules for each branch
+#'   point of the tree. Plot with plotMarkerHeatmap()
+#'  \item featureLabels - Optional. The feature labels used to get the
+#'   gene-level rules.
 #'  \item prediction - A character vector of label of predictions of the
 #'  training data using the final model. "MISSING" if label prediction was
 #'  ambiguous.
@@ -2819,7 +2826,8 @@ plotDendro <- function(tree,
 #' @param featureLabels List of feature cluster assignments. Length should
 #' be equal to number of rows in counts matrix, and formatting should match
 #' that used in \emph{findMarkersTree()}. Required when using clusters
-#' of features and not previously provided to \emph{findMarkersTree()}
+#' of features and not previously provided to \emph{findMarkersTree()}. Not
+#' needed when the tree's features are rows of the counts matrix, e.g. genes.
 #' @param topFeatures Integer. Number of genes to plot per marker module.
 #' Genes are sorted based on their AUC for their respective cluster. 
 #' Default is 10.
@@ -2867,23 +2875,15 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
   #get marker features
   marker <- unique(branch$feature)
   
-  #add feature labels
-  if('featureLabels' %in% names(tree)){
+  # Use the tree's feature labels if it has them. If none are given, the
+  # features can still be the rows of the counts matrix.
+  if (!is.null(tree$featureLabels)) {
     featureLabels <- tree$featureLabels
-  }
-  
-  #check that feature labels are provided
-  if(missing(featureLabels) &
-     !('featureLabels' %in% names(tree)) &
-     (sum(marker %in% rownames(counts)) != length(marker))){
-    stop("Please provide feature labels, i.e. gene cluster labels")
-  }
-  else{
-    if(missing(featureLabels) &
-       !('featureLabels' %in% names(tree)) &
-       (sum(marker %in% rownames(counts)) == length(marker))){
-      featureLabels == rownames(counts)
+  } else if (missing(featureLabels) || is.null(featureLabels)) {
+    if (!all(marker %in% rownames(counts))) {
+      stop("Please provide feature labels, i.e. gene cluster labels")
     }
+    featureLabels <- rownames(counts)
   }
   
   #make sure feature labels match the table
