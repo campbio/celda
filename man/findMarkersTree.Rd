@@ -25,7 +25,10 @@ findMarkersTree(
 \arguments{
 \item{features}{features-by-samples numeric matrix, e.g. counts matrix.}
 
-\item{class}{Vector of cell cluster labels.}
+\item{class}{Vector of cell cluster labels: integer, character or factor.
+Labels that are all numbers are listed in numeric order. Otherwise, a
+factor keeps the order of its levels and other labels are sorted. Unused
+factor levels are ignored.}
 
 \item{oneoffMetric}{A character string. What one-off metric to run, either
 `modified F1` or `pairwise AUC`. Default is 'modified F1'.}

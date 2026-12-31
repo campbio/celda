@@ -888,3 +888,111 @@ test_that("forced markers need a statistic of altSplitThreshold", {
     regexp = "'altSplitThreshold' must be a single number between 0 and 1"
   )
 })
+
+# Classes 1-4 have 20 cells each. a-d each mark one class, ab marks classes
+# 1 and 2 together and cd marks classes 3 and 4 together.
+.fourClassFixture <- function() {
+  withr::with_seed(508, {
+    class <- rep(seq_len(4), each = 20)
+    n <- length(class)
+    markedClasses <- list(a = 1, b = 2, c = 3, d = 4, ab = 1:2, cd = 3:4)
+    features <- t(vapply(markedClasses, function(marked) {
+      ifelse(class %in% marked, runif(n, 5, 6), runif(n, 0, 1))
+    }, FUN.VALUE = double(n)))
+  })
+  colnames(features) <- paste0("Cell_", seq_len(n))
+  list(features = features, class = class)
+}
+
+.quietTree <- function(...) suppressMessages(findMarkersTree(...))
+
+test_that("findMarkersTree gives the same tree for every type of label", {
+  # Issue 508: factors and names stopped with an error with metaclusters
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  class <- fixture$class
+  metaclusters <- list(A = 1:2, B = 3:4)
+  auto <- .quietTree(features, class)
+  explicit <- .quietTree(features, class, metaclusters = metaclusters)
+
+  for (labels in list(as.character(class), factor(class),
+                      factor(class, ordered = TRUE))) {
+    expect_no_error(tree <- .quietTree(features, labels))
+    expect_identical(tree, auto)
+    expect_no_error(
+      tree <- .quietTree(features, labels, metaclusters = metaclusters)
+    )
+    expect_identical(tree, explicit)
+  }
+
+  clusterNames <- c("B cell", "Mono", "NK", "T")
+  namedMetaclusters <- lapply(metaclusters, function(i) clusterNames[i])
+  for (labels in list(clusterNames[class], factor(clusterNames[class]))) {
+    expect_no_error(tree <- .quietTree(features, labels))
+    expect_identical(tree$classLabels, clusterNames[class])
+    expect_identical(tree$metaclusterLabels, auto$metaclusterLabels)
+    expect_no_error(
+      tree <- .quietTree(features, labels, metaclusters = namedMetaclusters)
+    )
+    expect_identical(tree$classLabels, clusterNames[class])
+    expect_identical(tree$metaclusterLabels, explicit$metaclusterLabels)
+  }
+})
+
+test_that("findMarkersTree keeps numeric labels in numeric order", {
+  fixture <- .fourClassFixture()
+  class <- c(1, 2, 10, 11)[fixture$class]
+  tree <- .quietTree(fixture$features, as.character(class),
+                     autoMetaclusters = FALSE)
+  expect_named(tree$rules, c("1", "2", "10", "11"))
+  expect_identical(levels(tree$classLabels), c("1", "2", "10", "11"))
+
+  # A factor with its levels in another order and an unused level
+  labels <- factor(class, levels = c(1, 10, 11, 2, 99))
+  metaclusters <- list(A = c(1, 2), B = c(10, 11))
+  expect_no_error(
+    tree <- .quietTree(fixture$features, labels, metaclusters = metaclusters)
+  )
+  expect_identical(
+    tree,
+    .quietTree(fixture$features, class, metaclusters = metaclusters)
+  )
+})
+
+test_that("findMarkersTree ignores unused factor levels", {
+  fixture <- .fourClassFixture()
+  expect_no_error(
+    tree <- .quietTree(fixture$features, factor(fixture$class, levels = 1:6),
+                       autoMetaclusters = FALSE)
+  )
+  expect_identical(
+    tree,
+    .quietTree(fixture$features, fixture$class, autoMetaclusters = FALSE)
+  )
+  # NA as a factor level is still an NA label
+  labels <- fixture$class
+  labels[1] <- NA
+  expect_error(.quietTree(fixture$features, addNA(labels)), "NA class values")
+})
+
+test_that("a metacluster can have the same name as a cluster", {
+  # Each metacluster was matched against labels already replaced by others
+  fixture <- .fourClassFixture()
+  tree <- .quietTree(fixture$features, fixture$class,
+                     metaclusters = list("2" = 1, "9" = 2, Z = 3:4))
+  expect_identical(tree$metaclusterLabels, rep(c("2", "9", "Z"), c(20, 20, 40)))
+
+  class <- c("T1", "T2", "T", "NK")[fixture$class]
+  metaclusters <- list(T = c("T1", "T2"), Other = c("T", "NK"))
+  tree <- .quietTree(fixture$features, class, metaclusters = metaclusters)
+  expect_identical(tree$metaclusterLabels, rep(c("T", "Other"), each = 40))
+
+  # Automatic metaclusters are named M1, M2 and so on
+  class <- paste0("M", 4:1)[fixture$class]
+  expect_no_error(tree <- .quietTree(fixture$features, class))
+  auto <- .quietTree(fixture$features, fixture$class)
+  # Metacluster names can differ, but not the cells they group
+  firstCell <- function(labels) match(labels, labels)
+  expect_identical(firstCell(tree$metaclusterLabels),
+                   firstCell(auto$metaclusterLabels))
+})

@@ -9,7 +9,10 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  to determine rules for identifying clusters by a single feature, and a
 #'  balanced metric to determine rules for identifying sets of similar clusters.
 #' @param features features-by-samples numeric matrix, e.g. counts matrix.
-#' @param class Vector of cell cluster labels.
+#' @param class Vector of cell cluster labels: integer, character or factor.
+#'  Labels that are all numbers are listed in numeric order. Otherwise, a
+#'  factor keeps the order of its levels and other labels are sorted. Unused
+#'  factor levels are ignored.
 #' @param oneoffMetric A character string. What one-off metric to run, either
 #'  `modified F1` or `pairwise AUC`. Default is 'modified F1'.
 #' @param metaclusters List where each element is a metacluster (e.g. known
@@ -189,6 +192,8 @@ findMarkersTree <- function(features,
   if (ncol(features) != length(class)) {
     stop("Number of columns of features must equal length of class")
   }
+
+  class <- .orderedClass(class)
   
   if (any(is.na(class))) {
     stop("NA class values")
@@ -253,7 +258,7 @@ findMarkersTree <- function(features,
       
       # place each population in the correct metacluster
       mapping <-
-        unlist(lapply(sort(as.integer(unique(class))),
+        unlist(lapply(levels(class),
                       function(population) {
                         #get indexes of occurences of this population
                         indexes <- which(class == population)
@@ -271,23 +276,27 @@ findMarkersTree <- function(features,
       # fill in list of populations for each metacluster
       for(i in unique(mapping)){
         metaclusters[[i]] <- 
-          sort(as.integer(unique(class)))[which(mapping == i)]
+          levels(class)[which(mapping == i)]
       }
       names(metaclusters) <- paste0("M", unique(mapping))
       
       message("Identified ", length(metaclusters), " metaclusters")
     }
     
+    # Compare clusters by name, whatever type the labels are
+    metaclusters <- lapply(metaclusters, as.character)
+
     # Check that cell types match class labels
     if (mean(unlist(metaclusters) %in% unique(class)) != 1) {
       stop("Provided cell types do not match class labels. ",
            "Please check the 'metaclusters' argument.")
     }
     
-    # Create vector with metacluster labels
-    metaclusterLabels <- class
+    # Create vector with metacluster labels. Clusters are looked up in
+    # `class`, as a metacluster can have the same name as a cluster
+    metaclusterLabels <- as.character(class)
     for (i in names(metaclusters)) {
-      metaclusterLabels[metaclusterLabels %in% metaclusters[[i]]] <- i
+      metaclusterLabels[class %in% metaclusters[[i]]] <- i
     }
     
     # Rename metaclusters with just one cluster
@@ -724,6 +733,18 @@ findMarkersTree <- function(features,
     # Final return
     return(tree)
   }
+}
+
+# Convert cluster labels to a factor without unused levels. Levels are in
+# numeric order if all are numbers. Otherwise, a factor keeps its order and
+# other labels are sorted. For integers, this equals as.factor(class).
+.orderedClass <- function(class) {
+  labels <- levels(droplevels(as.factor(class)))
+  numbers <- suppressWarnings(as.numeric(labels))
+  if (!anyNA(numbers)) {
+    labels <- labels[order(numbers)]
+  }
+  factor(class, levels = labels, ordered = FALSE)
 }
 
 #helper function to create table for each branch point in the tree
@@ -1769,7 +1790,9 @@ findMarkersTree <- function(features,
     .metaclusterDisplayNames(toMerge, metaclusterLabels, class),
     collapse = "+"
   )
-  mergedClusters <- sort(unique(class[metaclusterLabels %in% toMerge]))
+  mergedClusters <- as.character(
+    sort(unique(class[metaclusterLabels %in% toMerge]))
+  )
   inMerge <- vapply(metaclusters, function(clusters) {
     all(clusters %in% mergedClusters)
   }, FUN.VALUE = logical(1))
