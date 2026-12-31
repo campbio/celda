@@ -1,4 +1,24 @@
 # celda (development version)
+* `selectBestModel()` and `subsetCeldaList()` could return the wrong model
+  from a list made with `appendCeldaList()`, because the `index` values in
+  `runParams()` repeated. They now return the right one, also for lists saved
+  by older versions. `appendCeldaList()` now numbers the models from 1, keeps
+  the search settings so that `celdatosce()` works on the result, and keeps
+  perplexity when both lists have it from the same counts and number of
+  resamplings. It stops with a clear error when the lists hold different
+  model types or `runParams()` columns, and warns when their `paramsFixed`
+  differ (#514).
+* `plotGridSearchPerplexity()` and `plotRPC()` now show the right perplexity
+  after `selectBestModel()` or `subsetCeldaList()`, which kept the values of
+  all the models. For results saved after selecting models with an older
+  version, run `resamplePerplexity()` again (#547).
+* `celdaGridSearch()` with more than one core no longer leaves a closed
+  cluster registered with foreach, which made a later `%dopar%` loop fail.
+  Log file names no longer end in `_Seed-NULL`; the chain's seed was already
+  in the name (#495).
+* `subsetCeldaList()` and `selectBestModel()` on `celdaGridSearch()` results
+  now record the algorithm, stopping, splitting and initialization settings
+  of the selected model in `celda_parameters`. They were `NULL` (#496).
 * `reorderCelda()` with an `altExpName` other than "featureSubset" no longer
   stops with an error, or numbers the clusters and modules in the wrong
   order when "featureSubset" holds another model (#497). Which cells and

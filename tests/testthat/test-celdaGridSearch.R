@@ -71,3 +71,366 @@ test_that("celdaGridSearch ignores unused sample levels", {
     )
   }
 })
+
+# A quick celda_C grid search on 'gsSim'. Arguments in '...' replace or add to
+# the ones below.
+quickGrid <- function(...) {
+  args <- list(
+    x = gsSim,
+    model = "celda_C",
+    paramsTest = list(K = 3),
+    maxIter = 1,
+    nchains = 1,
+    perplexity = FALSE,
+    verbose = FALSE
+  )
+  changed <- list(...)
+  args[names(changed)] <- changed
+  do.call(celdaGridSearch, args)
+}
+
+# The celdaList in the result of a grid search
+gridList <- function(sce) {
+  S4Vectors::metadata(altExp(sce))$celda_grid_search
+}
+
+# The settings recorded for the selected model
+modelSettings <- function(sce) {
+  S4Vectors::metadata(altExp(sce))$celda_parameters
+}
+
+# Log likelihood and cell labels of a model or a SingleCellExperiment
+fitOf <- function(x) {
+  if (is(x, "SingleCellExperiment")) {
+    return(list(
+      modelSettings(x)$finalLogLik,
+      as.integer(altExp(x)$celda_cell_cluster)
+    ))
+  }
+  list(bestLogLikelihood(x), as.integer(celdaClusters(x)$z))
+}
+
+# The worst and the best of four one-model lists that differ only in the seed
+worstAndBestLists <- function() {
+  lists <- lapply(1:4, function(seed) {
+    gridList(quickGrid(
+      seed = seed,
+      paramsFixed = list(zInitialize = "random", splitOnLast = FALSE)
+    ))
+  })
+  logLiks <- vapply(lists, function(x) runParams(x)$logLikelihood, 0)
+  expect_lt(min(logLiks), max(logLiks))
+  list(
+    worst = lists[[which.min(logLiks)]],
+    best = lists[[which.max(logLiks)]]
+  )
+}
+
+# GitHub issue #514: the best model may come from the second list
+test_that("selectBestModel finds the best model in an appended list", {
+  lists <- worstAndBestLists()
+  expected <- fitOf(resList(lists$best)[[1]])
+
+  appended <- appendCeldaList(lists$worst, lists$best)
+  expect_equal(runParams(appended)$index, 1:2)
+  expect_equal(fitOf(selectBestModel(appended)), expected)
+
+  sce <- celdatosce(appended, as.matrix(counts(altExp(gsSim))))
+  expect_equal(fitOf(selectBestModel(sce)), expected)
+
+  # Appending to an appended list
+  expect_no_warning(nested <- appendCeldaList(appended, lists$worst))
+  expect_equal(runParams(nested)$index, 1:3)
+  expect_equal(fitOf(selectBestModel(nested)), expected)
+})
+
+test_that("models are found in appended lists from older versions", {
+  lists <- worstAndBestLists()
+  expected <- fitOf(resList(lists$best)[[1]])
+  bestSeed <- list(seed = runParams(lists$best)$seed)
+
+  # Older versions repeated 'index' and recorded no settings
+  old <- methods::new("celdaList",
+    runParams = rbind(runParams(lists$worst), runParams(lists$best)),
+    resList = c(resList(lists$worst), resList(lists$best)),
+    countChecksum = countChecksum(lists$worst),
+    perplexity = matrix(nrow = 0, ncol = 0)
+  )
+  expect_equal(runParams(old)$index, c(1, 1))
+  expect_equal(fitOf(selectBestModel(old)), expected)
+  expect_equal(fitOf(subsetCeldaList(old, bestSeed)), expected)
+  best <- selectBestModel(old, asList = TRUE)
+  expect_equal(
+    bestLogLikelihood(resList(best)[[1]]),
+    runParams(best)$logLikelihood
+  )
+
+  sce <- celdatosce(old, as.matrix(counts(altExp(gsSim))))
+  expect_equal(fitOf(selectBestModel(sce)), expected)
+  expect_equal(fitOf(subsetCeldaList(sce, bestSeed)), expected)
+
+  # Unknown settings stay unknown after appending again
+  expect_null(modelSettings(selectBestModel(sce))$zInitialize)
+  for (unknown in list(old, gridList(sce))) {
+    expect_no_warning(nested <- appendCeldaList(unknown, lists$best))
+    expect_identical(
+      nested@celdaGridSearchParameters,
+      list(model = "celda_C")
+    )
+  }
+})
+
+test_that("appendCeldaList combines perplexity from the same resampling", {
+  list1 <- gridList(quickGrid(paramsTest = list(K = 3:4), perplexity = TRUE))
+  list2 <- gridList(quickGrid(paramsTest = list(K = 5:6), perplexity = TRUE))
+  both <- appendCeldaList(list1, list2)
+  expect_equal(
+    celdaPerplexity(both),
+    rbind(celdaPerplexity(list1), celdaPerplexity(list2))
+  )
+  expect_equal(
+    runParams(both)$mean_perplexity,
+    rowMeans(celdaPerplexity(both))
+  )
+  expect_no_error(plotGridSearchPerplexity(both))
+
+  # Only one list has perplexity
+  without <- gridList(quickGrid(paramsTest = list(K = 5:6)))
+  expect_message(
+    dropped <- appendCeldaList(list1, without),
+    "Perplexity was removed"
+  )
+  expect_false("mean_perplexity" %in% colnames(runParams(dropped)))
+  expect_equal(dim(celdaPerplexity(dropped)), c(0, 0))
+
+  # Different numbers of resamplings
+  resampled <- resamplePerplexity(counts(altExp(gsSim)), list2,
+    doResampling = TRUE, numResample = 2
+  )
+  expect_message(appendCeldaList(list1, resampled), "Perplexity was removed")
+
+  # Different counts
+  otherCounts <- list2
+  otherCounts@countChecksum <- "other"
+  expect_message(
+    expect_warning(appendCeldaList(list1, otherCounts), "countChecksums"),
+    "Perplexity was removed"
+  )
+})
+
+test_that("appendCeldaList checks that the lists can be combined", {
+  list1 <- gridList(quickGrid(perplexity = TRUE))
+  expect_no_message(expect_error(
+    appendCeldaList(
+      list1,
+      gridList(quickGrid(paramsTest = list(K = 3, stopIter = 1:2)))
+    ),
+    "must have the same columns.*stopIter"
+  ))
+
+  biclusters <- function(fixed) {
+    gridList(quickGrid(model = "celda_CG", paramsFixed = fixed))
+  }
+  fixedL4 <- biclusters(list(L = 4, alpha = 1))
+  expect_error(
+    appendCeldaList(list1, fixedL4),
+    "must contain the same type of model.*celda_C, celda_CG"
+  )
+  expect_warning(
+    different <- appendCeldaList(fixedL4, biclusters(list(L = 5, alpha = 1))),
+    "different 'paramsFixed': L\\."
+  )
+  expect_identical(
+    different@celdaGridSearchParameters$paramsFixed,
+    list(L = NA, alpha = 1)
+  )
+  # The order of the entries doesn't matter
+  expect_no_warning(
+    appendCeldaList(fixedL4, biclusters(list(alpha = 1, L = 4)))
+  )
+})
+
+test_that("appendCeldaList keeps the settings the lists share", {
+  settings <- appendCeldaList(
+    gridList(quickGrid(paramsTest = list(K = 3:4))),
+    gridList(quickGrid(paramsTest = list(K = 4:5), maxIter = 2, seed = 1))
+  )@celdaGridSearchParameters
+  expect_identical(settings$model, "celda_C")
+  expect_identical(settings$useAssay, "counts")
+  expect_equal(settings$paramsTest, list(K = 3:5))
+  expect_identical(settings$maxIter, NA)
+  expect_identical(settings$seed, NA)
+})
+
+test_that("appendCeldaList treats NULL and empty paramsFixed alike", {
+  noneFixed <- gridList(quickGrid(paramsFixed = NULL))
+  emptyFixed <- gridList(quickGrid(paramsFixed = list()))
+  expect_no_warning(both <- appendCeldaList(noneFixed, emptyFixed))
+  expect_null(both@celdaGridSearchParameters$paramsFixed)
+})
+
+# GitHub issue #547: the perplexity rows must match the selected models
+test_that("perplexity follows the selected models", {
+  sce <- quickGrid(
+    paramsTest = list(K = 3:5),
+    nchains = 3,
+    bestOnly = FALSE,
+    perplexity = TRUE
+  )
+  sce <- resamplePerplexity(sce, doResampling = TRUE, numResample = 3)
+  asCeldaList <- function(x) if (is(x, "celdaList")) x else gridList(x)
+
+  for (x in list(sce, gridList(sce))) {
+    best <- selectBestModel(x)
+    bestList <- asCeldaList(best)
+    expect_equal(
+      rowMeans(celdaPerplexity(bestList)),
+      runParams(bestList)$mean_perplexity
+    )
+    # One point for each of the three models and three resamplings
+    expect_identical(nrow(plotGridSearchPerplexity(best)$data), 9L)
+
+    subsetList <- asCeldaList(subsetCeldaList(x, list(K = 4)))
+    expect_equal(
+      rowMeans(celdaPerplexity(subsetList)),
+      runParams(subsetList)$mean_perplexity
+    )
+  }
+
+  # A single model keeps its row as a matrix
+  one <- selectBestModel(
+    subsetCeldaList(gridList(sce), list(K = 4)),
+    asList = TRUE
+  )
+  expect_identical(dim(celdaPerplexity(one)), c(1L, 3L))
+})
+
+# GitHub issue #495
+test_that("celdaGridSearch gives argument names in full", {
+  withr::local_options(warnPartialMatchArgs = TRUE)
+  expect_no_warning(quickGrid(), message = "partial argument match")
+})
+
+test_that("celdaGridSearch cleans up its cluster after an error", {
+  # The workers fail whether or not celda is installed for them
+  connections <- nrow(showConnections())
+  expect_error(
+    quickGrid(paramsFixed = list(algorithm = "none"), cores = 2)
+  )
+  expect_identical(nrow(showConnections()), connections)
+  # A closed cluster left registered makes the next %dopar% loop fail
+  expect_identical(foreach::getDoParName(), "doSEQ")
+})
+
+test_that("log file names contain the seed of the chain once", {
+  logDir <- withr::local_tempdir()
+  suppressMessages(quickGrid(
+    paramsTest = list(K = 3:4),
+    nchains = 2,
+    verbose = TRUE,
+    logfilePrefix = file.path(logDir, "Celda")
+  ))
+  expect_setequal(list.files(logDir), c(
+    "Celda_index-1_chain-1_K-3_seed-12345_log.txt",
+    "Celda_index-2_chain-2_K-3_seed-12346_log.txt",
+    "Celda_index-3_chain-1_K-4_seed-12345_log.txt",
+    "Celda_index-4_chain-2_K-4_seed-12346_log.txt"
+  ))
+})
+
+# GitHub issue #496: these settings were NULL for a model selected from a
+# grid search
+chainSettings <- c("algorithm", "stopIter", "splitOnIter", "splitOnLast",
+  "zInitialize", "yInitialize", "zInit", "yInit", "logfile")
+
+test_that("the selected model's own settings are recorded", {
+  zInit <- rep(1:3, length.out = ncol(gsSim))
+  sce <- quickGrid(
+    paramsTest = list(K = 3, stopIter = 1:2),
+    paramsFixed = list(
+      algorithm = "Gibbs",
+      zInitialize = "predefined",
+      zInit = zInit
+    )
+  )
+  settings <- modelSettings(subsetCeldaList(sce, list(stopIter = 2)))
+  # From paramsTest
+  expect_equal(settings$stopIter, 2)
+  # From paramsFixed
+  expect_identical(settings$algorithm, "Gibbs")
+  expect_identical(settings$zInitialize, "predefined")
+  expect_identical(settings$zInit, zInit)
+  # Defaults
+  expect_equal(settings$splitOnIter, 10)
+  expect_true(settings$splitOnLast)
+  # Was the prefix, matched partially
+  expect_null(settings$logfile)
+})
+
+test_that("settings match those of a direct call to the model", {
+  expectSameSettings <- function(gridSearch, direct) {
+    selected <- modelSettings(selectBestModel(gridSearch))
+    direct <- modelSettings(direct)
+    shared <- intersect(chainSettings, names(direct))
+    expect_gt(length(shared), 0)
+    expect_identical(selected[shared], direct[shared])
+  }
+  expectSameSettings(
+    quickGrid(),
+    celda_C(gsSim, K = 3, maxIter = 1, nchains = 1, verbose = FALSE)
+  )
+  expectSameSettings(
+    quickGrid(model = "celda_G", paramsTest = list(L = 4)),
+    celda_G(gsSim, L = 4, maxIter = 1, nchains = 1, verbose = FALSE)
+  )
+  # A shortened choice is recorded in full
+  expectSameSettings(
+    quickGrid(
+      model = "celda_CG",
+      paramsTest = list(K = 3, L = 4),
+      paramsFixed = list(algorithm = "G")
+    ),
+    celda_CG(gsSim, K = 3, L = 4, algorithm = "Gibbs", maxIter = 1,
+      nchains = 1, verbose = FALSE)
+  )
+})
+
+test_that("settings that differ between appended lists are recorded as NA", {
+  expect_warning(
+    appended <- appendCeldaList(
+      gridList(quickGrid(paramsFixed = list(algorithm = "EM"))),
+      gridList(quickGrid(paramsFixed = list(algorithm = "Gibbs")))
+    ),
+    "different 'paramsFixed': algorithm"
+  )
+  sce <- celdatosce(appended, as.matrix(counts(altExp(gsSim))))
+  settings <- modelSettings(selectBestModel(sce))
+  expect_identical(settings$algorithm, NA)
+  expect_identical(settings$zInitialize, "split")
+})
+
+test_that("settings that aren't known are left as NULL", {
+  # recursiveSplitModule() chooses these itself, so they aren't the defaults
+  sce <- recursiveSplitModule(gsSim, initialL = 2, maxL = 4, verbose = FALSE)
+  settings <- modelSettings(subsetCeldaList(sce, list(L = 3)))
+  expect_null(settings$stopIter)
+  expect_null(settings$yInitialize)
+})
+
+test_that("appendCeldaList works on lists without recorded settings (#514)", {
+  data(celdaCGGridSearchRes, envir = environment())
+  # Lists saved before May 2020 don't have this slot at all
+  old <- celdaCGGridSearchRes
+  attr(old, "celdaGridSearchParameters") <- NULL
+  expect_false(methods::.hasSlot(old, "celdaGridSearchParameters"))
+
+  n <- length(resList(old))
+  for (other in list(old, celdaCGGridSearchRes)) {
+    appended <- NULL
+    expect_no_error(appended <- appendCeldaList(old, other))
+    expect_identical(runParams(appended)$index, seq_len(2L * n))
+    expect_identical(
+      appended@celdaGridSearchParameters, list(model = "celda_CG")
+    )
+  }
+})

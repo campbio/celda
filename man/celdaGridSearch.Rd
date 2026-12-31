@@ -107,8 +107,10 @@ If FALSE, then perplexity can be calculated later with
 \item{verbose}{Logical. Whether to print log messages during celda chain
 execution. Default TRUE.}
 
-\item{logfilePrefix}{Character. Prefix for log files from worker threads
-and main process. Default "Celda".}
+\item{logfilePrefix}{Character. Prefix for the log files, one per chain,
+written when \code{verbose = TRUE}. The rest of each name is the chain's row
+in \link{runParams}, for example
+\code{Celda_index-1_chain-1_K-5_seed-12345_log.txt}. Default "Celda".}
 }
 \value{
 A \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object. Function
