@@ -21,9 +21,15 @@ test_that("clusterProbability works for celda_G on sparse counts", {
 
 # GitHub issue #542
 test_that("clusterProbability works after a sample is removed", {
-  counts <- matrix(rep(1:5, length.out = 20 * 12), 20, 12,
-    dimnames = list(paste0("g", 1:20), paste0("c", 1:12)))
-  sample <- rep(c("A", "B", "C"), 4)
+  # Two overlapping cell types, in different proportions in each sample, so
+  # that the probabilities depend on which sample a cell belongs to
+  type <- rep(c(1, 2, 1, 2, 1, 2), c(5, 5, 8, 2, 2, 8))
+  sample <- rep(c("A", "B", "C"), each = 10)
+  set.seed(1)
+  counts <- vapply(type, function(i) {
+    stats::rpois(20, rep(if (i == 1) c(2, 1) else c(1, 2), each = 10))
+  }, integer(20))
+  dimnames(counts) <- list(paste0("g", 1:20), paste0("c", 1:30))
   fits <- list(
     celda_C(counts, sampleLabel = sample, K = 2, maxIter = 2, nchains = 1,
       verbose = FALSE),
@@ -32,6 +38,7 @@ test_that("clusterProbability works after a sample is removed", {
   )
   for (fit in fits) {
     subset <- fit[, sample != "A"]
+    expect_length(unique(celdaClusters(subset)), 2)
     clean <- subset
     sampleLabel(clean) <- droplevels(sampleLabel(clean))
     expect_no_error(prob <- clusterProbability(subset))

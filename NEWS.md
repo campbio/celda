@@ -14,7 +14,8 @@
   one module or cell population has members. An empty module has a column of
   zeros. `perplexity()` and `reorderCelda()` had the same problem (#493).
 * `resamplePerplexity()` now checks `numResample` when `doResampling = TRUE`,
-  and ignores it otherwise. It did the opposite (#494).
+  and ignores it otherwise. It did the opposite. A value that isn't a whole
+  number, such as 2.5, now gives an error (#494).
 * `celda_C()` no longer stops with an error when it tries a split and every
   cell population has fewer than three cells. `celda_CG()` no longer fails,
   which could abort the R session, when every module has fewer than three
