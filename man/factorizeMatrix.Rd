@@ -79,6 +79,13 @@ For celda_G model, a list with elements for "counts", "proportions",
 Generates factorized matrices showing the contribution of each
  feature in each cell population or each cell population in each sample.
 }
+\details{
+For a SingleCellExperiment, the matrices cover every
+ module and cell population of the fit, including those without members. For
+ an empty module, the column of the \code{module} matrix is all zeros. The
+ columns of the \code{sample} matrix are the samples that have
+ cells, named from the current sample labels.
+}
 \examples{
 data(sceCeldaCG)
 factorizedMatrices <- factorizeMatrix(sceCeldaCG, type = "posterior")

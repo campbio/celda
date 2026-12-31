@@ -1,4 +1,21 @@
 # celda (development version)
+* `clusterProbability()` now works for `celda_G()` results with sparse
+  counts, which include every fit on a plain matrix. It stopped with "'x'
+  must be numeric or complex" (#492).
+* `factorizeMatrix()`, `perplexity()` and `clusterProbability()` now work
+  after all cells of a sample are removed from a fitted
+  SingleCellExperiment, and so do `celdaProbabilityMap()` and, for
+  `celda_CG()` results, `moduleHeatmap()`, `celdaUmap()` and `celdaTsne()`.
+  The sample names in `factorizeMatrix()` now follow the current sample
+  labels. After labels were changed with `sampleLabel()`, it could show the
+  wrong names (#542).
+* `factorizeMatrix()` no longer stops with "Division by 0" when a module is
+  empty, or with "'x' must be an array of at least two dimensions" when only
+  one module or cell population has members. An empty module has a column of
+  zeros. `perplexity()` and `reorderCelda()` had the same problem (#493).
+* `resamplePerplexity()` now checks `numResample` when `doResampling = TRUE`,
+  and ignores it otherwise. It did the opposite. A value that isn't a whole
+  number, such as 2.5, now gives an error (#494).
 * `celda_C()` no longer stops with an error when it tries a split and every
   cell population has fewer than three cells. `celda_CG()` no longer fails,
   which could abort the R session, when every module has fewer than three
