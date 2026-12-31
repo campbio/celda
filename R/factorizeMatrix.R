@@ -528,7 +528,9 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_G"),
 # those of an empty module or cell population, stay zero.
 .normalizeNonEmpty <- function(mat) {
   ix <- colSums(mat) > 0
-  mat[, ix] <- normalizeCounts(mat[, ix, drop = FALSE],
-    normalize = "proportion")
+  mat[, ix] <- normalizeCounts(
+    mat[, ix, drop = FALSE],
+    normalize = "proportion"
+  )
   return(mat)
 }
