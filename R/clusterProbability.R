@@ -221,10 +221,7 @@ setMethod("clusterProbability", signature(sce = "SingleCellExperiment"),
 
     ## Calculate counts one time up front
     p <- .cGDecomposeCounts(counts = counts, y = y, L = L)
-    lgbeta <- lgamma(seq(0, max(.colSums(
-        counts,
-        nrow(counts), ncol(counts)
-    ))) + beta)
+    lgbeta <- lgamma(seq(0, max(colSums(counts))) + beta)
     lggamma <- lgamma(seq(0, nrow(counts) + L) + gamma)
     lgdelta <- c(NA, lgamma(seq(nrow(counts) + L) * delta))
 
