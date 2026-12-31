@@ -152,35 +152,20 @@ findMarkersTree <- function(features,
                             seed = 12345,
                             altSplitThreshold = 0.6) {
   
-  if(methods::hasArg(celda)){
+  # Get the input from the celda or Seurat object if one is given
+  input <- NULL
+  if (methods::hasArg(celda)) {
     input <- .celdaTreeInput(celda, counts)
+  } else if (methods::hasArg(seurat)) {
+    input <- .seuratTreeInput(seurat)
+    counts <- input$counts
+  }
+  if (!is.null(input)) {
     features <- input$features
     class <- input$class
     featureLabels <- input$featureLabels
   }
-  else if(methods::hasArg(seurat)){
-    #get counts matrix from seurat object
-    counts <- as.matrix(seurat@assays$RNA@data)
-    
-    #get class labels
-    class <- as.character(Seurat::Idents(seurat))
-    
-    #get feature labels
-    featureLabels <- unlist(apply(seurat@reductions$pca@feature.loadings,1,
-                                  function(x)
-                                    return(names(x)[which(x==max(x))])))
-    
-    #sum counts for each PC in each cell
-    features <- matrix(unlist(lapply(unique(featureLabels), function(pc){
-      colSums(counts[featureLabels==pc,])
-    })),
-    ncol = length(class), byrow = TRUE,
-    dimnames = list(unique(featureLabels),colnames(counts)))
-    
-    #normalize column-wise (i.e. convert counts to proportions)
-    features <- apply(features, 2, function(x) x/sum(x))
-  }
-  
+
   if (ncol(features) != length(class)) {
     stop("Number of columns of features must equal length of class")
   }
@@ -746,6 +731,39 @@ findMarkersTree <- function(features,
     class = clusters$z,
     # factorizeMatrix() names modules by their integer codes
     featureLabels = paste0("L", as.integer(clusters$y))
+  )
+}
+
+# Get the features (the proportion of each PC's genes in each cell), the
+# cluster labels, the PC label of each gene and the normalized counts from a
+# Seurat object. Each gene in the PCA belongs to the PC with its highest
+# loading, the first one if tied. Genes of the assay that aren't in the PCA
+# have an NA label.
+.seuratTreeInput <- function(seurat) {
+  counts <- seurat@assays$RNA@data
+  loadings <- seurat@reductions$pca@feature.loadings
+
+  genePcs <- colnames(loadings)[max.col(loadings, ties.method = "first")]
+  featureLabels <- genePcs[match(rownames(counts), rownames(loadings))]
+  labelled <- which(!is.na(featureLabels))
+  if (length(labelled) == 0) {
+    stop("No gene in the PCA of 'seurat' is in its RNA assay.", call. = FALSE)
+  }
+
+  # Sum the genes of each PC, with the PCs in the order of the loadings
+  features <- rowsum(as.matrix(counts[labelled, , drop = FALSE]),
+                     featureLabels[labelled])
+  pcs <- intersect(colnames(loadings), rownames(features))
+  features <- features[pcs, , drop = FALSE]
+
+  # Convert to proportions. A cell without counts in these genes keeps zeros.
+  totals <- colSums(features)
+  totals[totals == 0] <- 1
+  list(
+    features = sweep(features, 2, totals, "/"),
+    class = Seurat::Idents(seurat),
+    featureLabels = featureLabels,
+    counts = counts
   )
 }
 

@@ -1048,3 +1048,104 @@ test_that("findMarkersTree needs counts with a celda_CG model", {
   expect_error(findMarkersTree(celda = celdaCGMod),
                "Please provide counts matrix")
 })
+
+# PCA loadings of 9 genes: g1-g4 load on PC_1, g5 on PC_2 and g6-g9 on PC_3
+.seuratLoadings <- function() {
+  loadings <- matrix(0, nrow = 9, ncol = 3)
+  loadings[cbind(1:9, rep(1:3, c(4, 1, 4)))] <- 1
+  dimnames(loadings) <- list(paste0("g", 1:9), paste0("PC_", 1:3))
+  loadings
+}
+
+# A Seurat object with 20 genes and three clusters ("0" to "2") of 20 cells.
+# g1-g3 mark cluster 0 and g4-g6 mark cluster 1. The PCA has only the genes
+# in `loadings`. With `emptyCell = TRUE`, the first cell has no counts in
+# g1-g9.
+.seuratFixture <- function(version, loadings = .seuratLoadings(),
+                           emptyCell = FALSE) {
+  skip_if_not_installed("Seurat", "5.0.0")
+  withr::local_options(Seurat.object.assay.version = version)
+  withr::with_seed(470, {
+    class <- rep(0:2, each = 20)
+    marked <- rep(0:2, c(3, 3, 14))
+    counts <- vapply(class, function(cluster) {
+      rpois(20, 1 + 20 * (marked == cluster))
+    }, FUN.VALUE = double(20))
+    embeddings <- matrix(rnorm(60 * 3, mean = 10 * outer(class, 0:2, "==")),
+                         nrow = 60)
+  })
+  if (emptyCell) {
+    counts[1:9, 1] <- 0
+  }
+  dimnames(counts) <- list(paste0("g", 1:20), paste0("c", 1:60))
+  dimnames(embeddings) <- list(colnames(counts), colnames(loadings))
+  seurat <- Seurat::CreateSeuratObject(methods::as(counts, "dgCMatrix"))
+  seurat <- Seurat::NormalizeData(seurat, verbose = FALSE)
+  seurat[["pca"]] <- Seurat::CreateDimReducObject(
+    embeddings = embeddings,
+    loadings = loadings,
+    key = "PC_",
+    assay = "RNA"
+  )
+  Seurat::Idents(seurat) <- factor(class)
+  seurat
+}
+
+test_that("findMarkersTree sums only the genes of each Seurat PC", {
+  # Issue 506: the genes of the PCA were matched to those of the assay by
+  # position
+  seurat <- .seuratFixture("v3")
+  counts <- as.matrix(Seurat::GetAssayData(seurat, assay = "RNA",
+                                           layer = "data"))
+  features <- rbind(PC_1 = colSums(counts[1:4, ]), PC_2 = counts[5, ],
+                    PC_3 = colSums(counts[6:9, ]))
+  features <- sweep(features, 2, colSums(features), "/")
+  expected <- .quietTree(features, rep(0:2, each = 20),
+                         autoMetaclusters = FALSE)
+  tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  expect_equal(tree$rules, expected$rules)
+  expect_equal(tree$prediction, expected$prediction)
+
+  # Neither the order of the genes nor ties change which PC a gene is in: a
+  # tie goes to the first PC
+  shuffled <- .seuratLoadings()[c(7, 2, 9, 5, 1, 3, 8, 6, 4), ]
+  tied <- .seuratLoadings()
+  tied["g1", "PC_2"] <- 1
+  for (loadings in list(shuffled, tied)) {
+    seurat <- .seuratFixture("v3", loadings)
+    expect_equal(.quietTree(seurat = seurat, autoMetaclusters = FALSE), tree)
+  }
+})
+
+test_that("gene-level rules for Seurat PCs list only the genes of the PC", {
+  loadings <- .seuratLoadings()[c(7, 2, 9, 5, 1, 3, 8, 6, 4), ]
+  seurat <- .seuratFixture("v3", loadings)
+  tree <- .quietTree(seurat = seurat,
+                     metaclusters = list(A = c("0", "1"), B = "2"))
+  rules <- do.call(rbind, tree$rules)
+  genePcs <- stats::setNames(rep(paste0("PC_", 1:3), c(4, 1, 4)),
+                             paste0("g", 1:9))
+  expect_identical(unname(genePcs[rules$gene]), rules$feature)
+
+  # featureLabels has one entry per gene, NA for genes without a loading
+  expect_identical(tree$featureLabels, c(unname(genePcs), rep(NA, 11)))
+  withr::local_pdf(NULL)
+  counts <- Seurat::GetAssayData(seurat, assay = "RNA", layer = "data")
+  expect_no_error(plotMarkerHeatmap(tree, counts, "top_level"))
+})
+
+test_that("a cell without counts in the PCA genes does not stop the tree", {
+  seurat <- .seuratFixture("v3", emptyCell = TRUE)
+  expect_no_error(
+    tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  )
+  expect_length(tree$prediction, 60)
+})
+
+test_that("findMarkersTree stops if no gene of the PCA is in the assay", {
+  loadings <- .seuratLoadings()
+  rownames(loadings) <- paste0("other", 1:9)
+  seurat <- .seuratFixture("v3", loadings)
+  expect_error(findMarkersTree(seurat = seurat),
+               "No gene in the PCA of 'seurat' is in its RNA assay")
+})
