@@ -105,7 +105,10 @@ heatmap.}
 }
 \value{
 A \link[ComplexHeatmap]{HeatmapList} object containing 2
- \link[ComplexHeatmap]{Heatmap-class} objects
+ \link[ComplexHeatmap]{Heatmap-class} objects. If
+ \code{level = "sample"} and there is only one sample, a single
+ \link[ComplexHeatmap]{Heatmap-class} object is returned, as relative
+ abundance can't be shown.
 }
 \description{
 Renders probability and relative expression heatmaps to
