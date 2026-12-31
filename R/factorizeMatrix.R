@@ -26,6 +26,11 @@
 #'  returns the posterior estimates which include the addition of the Dirichlet
 #'  concentration parameter (essentially as a pseudocount). Default
 #'  \code{"counts"}.
+#' @details For a SingleCellExperiment, the matrices cover every
+#'  module and cell population of the fit, including those without members. For
+#'  an empty module, the column of the \code{module} matrix is all zeros. The
+#'  columns of the \code{sample} matrix are the samples that have
+#'  cells, named from the current sample labels.
 #' @export
 setGeneric("factorizeMatrix",
     function(x,
@@ -247,17 +252,9 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
 
     if (any("proportion" %in% type)) {
         ## Need to avoid normalizing cell/gene states with zero cells/genes
-        uniqueZ <- sort(unique(z))
-        tempNTSByCP <- nTSByCP
-        tempNTSByCP[, uniqueZ] <- normalizeCounts(tempNTSByCP[, uniqueZ],
-            normalize = "proportion"
-        )
+        tempNTSByCP <- .normalizeNonEmpty(nTSByCP)
 
-        uniqueY <- sort(unique(y))
-        tempGByTS <- GByTS
-        tempGByTS[, uniqueY] <- normalizeCounts(tempGByTS[, uniqueY],
-            normalize = "proportion"
-        )
+        tempGByTS <- .normalizeNonEmpty(GByTS)
         tempNGByTS <- nGByTS / sum(nGByTS)
 
         propList <- list(
@@ -275,7 +272,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
     if (any("posterior" %in% type)) {
         gs <- GByTS
         gs[cbind(seq(nG), y)] <- gs[cbind(seq(nG), y)] + delta
-        gs <- normalizeCounts(gs, normalize = "proportion")
+        gs <- .normalizeNonEmpty(gs)
         tempNGByTS <- (nGByTS + gamma) / sum(nGByTS + gamma)
 
         postList <- list(
@@ -373,11 +370,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
 
     if (any("proportion" %in% type)) {
         ## Need to avoid normalizing cell/gene states with zero cells/genes
-        uniqueZ <- sort(unique(z))
-        tempNGByCP <- nGByCP
-        tempNGByCP[, uniqueZ] <- normalizeCounts(tempNGByCP[, uniqueZ],
-            normalize = "proportion"
-        )
+        tempNGByCP <- .normalizeNonEmpty(nGByCP)
 
         propList <- list(
             sample = normalizeCounts(mCPByS,
@@ -498,11 +491,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_G"),
 
     if (any("proportion" %in% type)) {
         ## Need to avoid normalizing cell/gene states with zero cells/genes
-        uniqueY <- sort(unique(y))
-        tempGByTS <- GByTS
-        tempGByTS[, uniqueY] <- normalizeCounts(tempGByTS[, uniqueY],
-            normalize = "proportion"
-        )
+        tempGByTS <- .normalizeNonEmpty(GByTS)
         tempNGByTS <- nGByTS / sum(nGByTS)
 
         propList <- list(
@@ -518,7 +507,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_G"),
     if (any("posterior" %in% type)) {
         gs <- GByTS
         gs[cbind(seq(nG), y)] <- gs[cbind(seq(nG), y)] + delta
-        gs <- normalizeCounts(gs, normalize = "proportion")
+        gs <- .normalizeNonEmpty(gs)
         tempNGByTS <- (nGByTS + gamma) / sum(nGByTS + gamma)
 
         postList <- list(
@@ -532,4 +521,14 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_G"),
     }
 
     return(res)
+}
+
+
+# Normalize each column to proportions. Columns that sum to zero, such as
+# those of an empty module or cell population, stay zero.
+.normalizeNonEmpty <- function(mat) {
+  ix <- colSums(mat) > 0
+  mat[, ix] <- normalizeCounts(mat[, ix, drop = FALSE],
+    normalize = "proportion")
+  return(mat)
 }
