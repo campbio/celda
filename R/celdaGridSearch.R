@@ -43,8 +43,10 @@
 #'  \link{resamplePerplexity}. Default TRUE.
 #' @param verbose Logical. Whether to print log messages during celda chain
 #'  execution. Default TRUE.
-#' @param logfilePrefix Character. Prefix for log files from worker threads
-#'  and main process. Default "Celda".
+#' @param logfilePrefix Character. Prefix for the log files, one per chain,
+#'  written when \code{verbose = TRUE}. The rest of each name is the chain's row
+#'  in \link{runParams}, for example
+#'  \code{Celda_index-1_chain-1_K-5_seed-12345_log.txt}. Default "Celda".
 #' @return A \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object. Function
 #'  parameter settings and celda model results are stored in the
 #'  \link[S4Vectors]{metadata} \code{"celda_grid_search"} slot.
@@ -349,7 +351,11 @@ setMethod("celdaGridSearch",
   ## one in this session, and fail if none is installed (#533).
   if (cores > 1) {
     cl <- parallel::makeCluster(cores)
-    on.exit(parallel::stopCluster(cl), add = TRUE)
+    # A stopped cluster that stays registered breaks the next %dopar% loop
+    on.exit({
+      foreach::registerDoSEQ()
+      parallel::stopCluster(cl)
+    }, add = TRUE)
     doParallel::registerDoParallel(cl)
     `%runChains%` <- foreach::`%dopar%`
   } else {
@@ -371,7 +377,7 @@ setMethod("celdaGridSearch",
     }
     chainParams$counts <- counts
     chainParams$maxIter <- maxIter
-    chainParams$nchain <- 1
+    chainParams$nchains <- 1
     chainParams$countChecksum <- countChecksum
     chainParams$verbose <- verbose
     chainParams$logfile <- paste0(
@@ -381,8 +387,6 @@ setMethod("celdaGridSearch",
         colnames(runParams), runParams[i, ],
         sep = "-"
       ), collapse = "_"),
-      "_Seed-",
-      ifelse(is.null(chainParams$seed), "NULL", chainParams$seed),
       "_log.txt"
     )
 

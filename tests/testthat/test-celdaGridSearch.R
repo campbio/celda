@@ -297,3 +297,36 @@ test_that("perplexity follows the selected models", {
   )
   expect_identical(dim(celdaPerplexity(one)), c(1L, 3L))
 })
+
+# GitHub issue #495
+test_that("celdaGridSearch gives argument names in full", {
+  withr::local_options(warnPartialMatchArgs = TRUE)
+  expect_no_warning(quickGrid(), message = "partial argument match")
+})
+
+test_that("celdaGridSearch cleans up its cluster after an error", {
+  # The workers fail whether or not celda is installed for them
+  connections <- nrow(showConnections())
+  expect_error(
+    quickGrid(paramsFixed = list(algorithm = "none"), cores = 2)
+  )
+  expect_identical(nrow(showConnections()), connections)
+  # A closed cluster left registered makes the next %dopar% loop fail
+  expect_identical(foreach::getDoParName(), "doSEQ")
+})
+
+test_that("log file names contain the seed of the chain once", {
+  logDir <- withr::local_tempdir()
+  suppressMessages(quickGrid(
+    paramsTest = list(K = 3:4),
+    nchains = 2,
+    verbose = TRUE,
+    logfilePrefix = file.path(logDir, "Celda")
+  ))
+  expect_setequal(list.files(logDir), c(
+    "Celda_index-1_chain-1_K-3_seed-12345_log.txt",
+    "Celda_index-2_chain-2_K-3_seed-12346_log.txt",
+    "Celda_index-3_chain-1_K-4_seed-12345_log.txt",
+    "Celda_index-4_chain-2_K-4_seed-12346_log.txt"
+  ))
+})
