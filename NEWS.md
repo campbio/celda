@@ -11,8 +11,9 @@
   models, which never worked, now give a clear error (#507).
 * `findMarkersTree()` now accepts character and factor `class` labels with
   metaclusters, and ignores unused factor levels. Labels that are all numbers
-  are listed in numeric order. A metacluster with the same name as a cluster
-  no longer takes the wrong cells (#508).
+  are listed in numeric order. When `metaclusters` uses names that are also
+  cluster labels, each cluster now goes to the metacluster that lists it
+  (#508).
 * `findMarkersTree()` no longer stops when there is only one metacluster,
   found automatically or given. It builds the tree without metaclusters. A
   `class` with a single cluster now gives a clear error (#548).

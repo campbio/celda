@@ -928,7 +928,10 @@ test_that("findMarkersTree gives the same tree for every type of label", {
   clusterNames <- c("B cell", "Mono", "NK", "T")
   namedMetaclusters <- lapply(metaclusters, function(i) clusterNames[i])
   for (labels in list(clusterNames[class], factor(clusterNames[class]))) {
-    expect_no_error(tree <- .quietTree(features, labels))
+    # Names are not numbers, but that is not worth a warning
+    expect_no_warning(
+      expect_no_error(tree <- .quietTree(features, labels))
+    )
     expect_identical(tree$classLabels, clusterNames[class])
     expect_identical(tree$metaclusterLabels, auto$metaclusterLabels)
     expect_no_error(
@@ -957,6 +960,15 @@ test_that("findMarkersTree keeps numeric labels in numeric order", {
     tree,
     .quietTree(fixture$features, class, metaclusters = metaclusters)
   )
+})
+
+test_that("findMarkersTree keeps the order of a factor's names", {
+  fixture <- .fourClassFixture()
+  clusterNames <- c("T", "NK", "Mono", "B cell")
+  labels <- factor(clusterNames[fixture$class], levels = clusterNames)
+  tree <- .quietTree(fixture$features, labels, autoMetaclusters = FALSE)
+  expect_named(tree$rules, clusterNames)
+  expect_identical(tree$classLabels, labels)
 })
 
 test_that("findMarkersTree ignores unused factor levels", {
@@ -1150,8 +1162,16 @@ test_that("findMarkersTree stops if no gene of the PCA is in the assay", {
   loadings <- .seuratLoadings()
   rownames(loadings) <- paste0("other", 1:9)
   seurat <- .seuratFixture("v3", loadings)
-  expect_error(findMarkersTree(seurat = seurat),
-               "No gene in the PCA of 'seurat' is in its RNA assay")
+  message <- "No gene in the PCA of 'seurat' is in its RNA assay"
+  expect_error(findMarkersTree(seurat = seurat), message)
+
+  # A PCA from another tool can have no loadings at all
+  seurat[["pca"]] <- Seurat::CreateDimReducObject(
+    embeddings = Seurat::Embeddings(seurat, reduction = "pca"),
+    key = "PC_",
+    assay = "RNA"
+  )
+  expect_no_warning(expect_error(findMarkersTree(seurat = seurat), message))
 })
 
 test_that("findMarkersTree accepts Seurat v5 objects", {

@@ -194,8 +194,7 @@ numeric order; the same labels as a factor with unordered and unused levels matc
 the integer tree with explicit metaclusters; a metacluster named like a cluster
 keeps its own cells, also for clusters "M1" to "M4" with automatic metaclusters.
 The factor, named and collision cases fail now; digits as character pass, except
-for the order. No `suppressWarnings()`, so an "NAs introduced" warning fails the
-test.
+for the order. `expect_no_warning()` catches an "NAs introduced" warning.
 
 **Results change:**
 - Integer labels: none, except for the wrong relabelling above.
@@ -336,6 +335,23 @@ call `findMarkersTree()`, `plotMarkerHeatmap()`, `plotDendro()` or
   `top_level`. `plotMarkerHeatmap()` stops with "only one row/column for the
   matrix" for a branch point with a single gene. That was already so for any
   tree and isn't changed here.
+
+- **Unlisted cluster with a metacluster's name.** `metaclusters` can leave
+  clusters out; each keeps its own label. If a metacluster has the same name,
+  for example `list("3" = 1:2)` with an unlisted cluster 3, that cluster joins
+  it. This is as before and isn't changed here, as those calls give a tree
+  today, with integer labels too, and the choice between an error and
+  another name is the maintainer's.
+
+## Antigravity review of the code
+
+| # | Point | Outcome |
+|---|---|---|
+| 1 | An unlisted cluster joins a metacluster with its name | Confirmed, and the same on the base commit. Not changed, see above. The NEWS entry now claims only what changed. |
+| 2 | A PCA without loadings gives an `is.na(NULL)` warning before the error | Not reproduced: R 4.6.1 gives only the clear error. Added a test. |
+| 3 | An NA in the data layer stops with a subscript error | Not reproduced: assigning one value allows NA in the index, so the call stops with "NA feature values". |
+| 4 | The order of a factor's names isn't tested; an unexpected warning doesn't fail `expect_no_error()` | Accepted, both tested. |
+| 5 | The version skips 1.31.12 to 1.31.14 | Intended: other PRs use them. |
 
 ## Why these decisions
 
