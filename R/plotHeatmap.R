@@ -70,8 +70,8 @@
 #' @param treeheightCell Numeric. Height of the cell dendrogram. Set to 0 to
 #'  disable plotting of this dendrogram. Default: if clusterCell == TRUE, then
 #'  treeheightCell = 50, else treeheightCell = 0.
-#' @param silent Deprecated. This argument has no effect. Use \code{plot()} to draw
-#'  the returned heatmap.
+#' @param silent Deprecated. This argument has no effect. Use \code{plot()}
+#'  to draw the returned heatmap.
 #' @param ... Other arguments to be passed to underlying pheatmap function.
 #' @examples
 #' data(celdaCGSim, celdaCGMod)

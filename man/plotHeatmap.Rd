@@ -135,8 +135,8 @@ then treeheightFeature = 50, else treeheightFeature = 0.}
 disable plotting of this dendrogram. Default: if clusterCell == TRUE, then
 treeheightCell = 50, else treeheightCell = 0.}
 
-\item{silent}{Deprecated. This argument has no effect. Use \code{plot()} to draw
-the returned heatmap.}
+\item{silent}{Deprecated. This argument has no effect. Use \code{plot()}
+to draw the returned heatmap.}
 
 \item{...}{Other arguments to be passed to underlying pheatmap function.}
 }

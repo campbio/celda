@@ -31,12 +31,12 @@ needed when the tree's features are rows of the counts matrix, e.g. genes.}
 Genes are sorted based on their AUC for their respective cluster. 
 Default is 10.}
 
-\item{silent}{Deprecated. This argument has no effect. Use \code{plot()} to draw
-the returned heatmap.}
+\item{silent}{Deprecated. This argument has no effect. Use \code{plot()}
+to draw the returned heatmap.}
 }
 \value{
-A \code{gtable} object with a heatmap of the counts matrix for the cells
-and genes at the specified branch point. Use \code{plot()} to draw it.
+A \code{gtable} object with a heatmap of the counts matrix for the
+cells and genes at the specified branch point. Use \code{plot()} to draw it.
 }
 \description{
 Creates heatmap for a specified branch point in a marker tree.

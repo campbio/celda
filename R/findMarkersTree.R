@@ -2862,10 +2862,10 @@ plotDendro <- function(tree,
 #' @param topFeatures Integer. Number of genes to plot per marker module.
 #' Genes are sorted based on their AUC for their respective cluster. 
 #' Default is 10.
-#' @param silent Deprecated. This argument has no effect. Use \code{plot()} to draw
-#' the returned heatmap.
-#' @return A \code{gtable} object with a heatmap of the counts matrix for the cells
-#' and genes at the specified branch point. Use \code{plot()} to draw it.
+#' @param silent Deprecated. This argument has no effect. Use \code{plot()}
+#' to draw the returned heatmap.
+#' @return A \code{gtable} object with a heatmap of the counts matrix for the
+#' cells and genes at the specified branch point. Use \code{plot()} to draw it.
 #' @examples
 #' sce <- celda::simulateCells("celda_CG", K = 4, L = 10, G = 100)
 #' 
