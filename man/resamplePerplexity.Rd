@@ -57,7 +57,7 @@ noise before calculating perplexity. Default \code{FALSE}.}
 
 \item{numResample}{Integer. The number of times to resample the counts matrix
 for evaluating perplexity if \code{doResampling} is set to \code{TRUE}.
-Default \code{5}.}
+Ignored when \code{doResampling} is \code{FALSE}. Default \code{5}.}
 
 \item{seed}{Integer. Passed to \link[withr]{with_seed}. For reproducibility,
 a default value of \code{12345} is used. If \code{NULL}, no calls to

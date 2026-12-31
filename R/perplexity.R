@@ -352,7 +352,7 @@ setMethod(
 #' noise before calculating perplexity. Default \code{FALSE}.
 #' @param numResample Integer. The number of times to resample the counts matrix
 #' for evaluating perplexity if \code{doResampling} is set to \code{TRUE}.
-#' Default \code{5}.
+#' Ignored when \code{doResampling} is \code{FALSE}. Default \code{5}.
 #' @param seed Integer. Passed to \link[withr]{with_seed}. For reproducibility,
 #'  a default value of \code{12345} is used. If \code{NULL}, no calls to
 #'  \link[withr]{with_seed} are made.
@@ -461,7 +461,7 @@ setMethod("resamplePerplexity",
     if (!isTRUE(is.logical(doResampling))) {
         stop("The 'doResampling' parameter needs to be logical (TRUE/FALSE).")
     } 
-    if (!isTRUE(doResampling) & (!is.numeric(numResample) || numResample < 1)) {
+    if (isTRUE(doResampling) && !.isPositiveInteger(numResample)) {
         stop("The 'numResample' parameter needs to be an integer greater ",
         "than 0.")
     }
@@ -470,7 +470,7 @@ setMethod("resamplePerplexity",
         perpRes <- matrix(NA,
                           nrow = length(resList(celdaList)),
                           ncol = numResample)
-        for (j in seq(numResample)) {
+        for (j in seq_len(numResample)) {
             newCounts <- .resampleCountMatrix(counts)
             for (i in seq(length(resList(celdaList)))) {
                 perpRes[i, j] <- perplexity(x = counts,

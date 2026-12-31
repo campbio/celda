@@ -48,3 +48,25 @@ test_that("perplexity ignores unused sample levels in a celda model", {
     expect_equal(res, perplexity(x[[1]]$counts, x[[2]]))
   }
 })
+
+# GitHub issue #494
+test_that("resamplePerplexity checks numResample only when resampling", {
+  data(celdaCGSim, celdaCGGridSearchRes)
+  resample <- function(...) {
+    resamplePerplexity(celdaCGSim$counts, celdaCGGridSearchRes, ...)
+  }
+  for (n in list(0, -1, 2.5, c(2, 3), NA_real_, "2")) {
+    expect_error(resample(doResampling = TRUE, numResample = n),
+      regexp = "'numResample' parameter needs to be an integer greater than 0")
+  }
+  expect_no_error(resample(doResampling = FALSE, numResample = 0))
+  expect_no_error(resample(doResampling = FALSE, numResample = "2"))
+  res <- resample(doResampling = TRUE, numResample = 1)
+  expect_identical(ncol(celdaPerplexity(res)), 1L)
+
+  data(sceCeldaCGGridSearch)
+  expect_error(
+    resamplePerplexity(sceCeldaCGGridSearch, doResampling = TRUE,
+      numResample = 0),
+    regexp = "'numResample' parameter needs to be an integer greater than 0")
+})
