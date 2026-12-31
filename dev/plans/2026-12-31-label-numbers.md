@@ -80,13 +80,18 @@ read:
   `R/plot_dr.R` (`plotCeldaViolin()`), `R/celdaProbabilityMap.R`,
   `R/findMarkersTree.R` (`celda` input)
 - `R/moduleHeatmap.R`: default modules are a factor, which would index by
-  position. Colors are chosen by the highest label number.
+  position. Each cluster in use gets a color, in order, as in
+  `celdaHeatmap()` and `plotCeldaViolin()`.
 - `R/celda_C.R`, `R/celda_CG.R`, `R/celda_G.R`: only the code that prepares
   counts for UMAP and t-SNE.
-- `R/plot_dr.R`: `plotDimReduceCluster()` names its colors by cluster. Needed
+- `R/plot_dr.R`: `plotDimReduceCluster()` uses the same color rule. Needed
   here because recoding now keeps unused levels.
 - `R/reorderCelda.R`: `factor()` instead of `as.factor()`, so that numbering
-  is always without gaps.
+  is always without gaps. For celda_CG, clusters and modules are both numbered
+  again before the first `factorizeMatrix()` call, which checks both.
+- `inst/rmarkdown/CeldaCG_PlotResults.Rmd`: goes through the module labels in
+  use. Otherwise its probability plots, now chosen by label, would be paired
+  with the heatmaps of other modules.
 
 These have to change together: `moduleHeatmap()`, for example, takes module 4
 from `factorizeMatrix()` by position today.
@@ -135,15 +140,16 @@ Yes, but only for objects with a missing lower level (wrong names, splits or
 plots before), cluster colors in `moduleHeatmap()` when a cluster is unused, and
 the level set after `recodeClusterZ()`/`recodeClusterY()`, which keeps unused
 levels. The highlighted cluster in `plotDimReduceCluster()` changes when a level
-is unused. A model object with a label above its K or L now stops in
-`factorizeMatrix()` and `perplexity()`, which used to add clusters (decision 1).
+is unused. An object with a label above its K or L now stops in
+`factorizeMatrix()`, `perplexity()` and other functions that use the model
+parameters (decision 1). `reorderCelda()` still numbers such labels again.
 Labels that are complete but whose levels are in text order ("1", "10", "2") now
 get their own number too. Fits don't change, nor do results for objects with
 complete labels in number order.
 
 ## Size and version
 
-About 110 changed code lines in 15 files, one PR, version 1.31.17, a NEWS entry
+About 150 changed code lines in 16 files, one PR, version 1.31.17, a NEWS entry
 for #549. No new exports, no vignette changes.
 
 ## Approved decisions (2026-12-31)
@@ -155,10 +161,6 @@ for #549. No new exports, no vignette changes.
 
 ## Left for another PR
 
-`inst/rmarkdown/CeldaCG_PlotResults.Rmd:79-80` takes the number of modules and
-clusters as `max(as.integer(labels))`, so with a dropped level the report leaves
-out the last ones. The reports PR (#469) changes the same lines.
-
 `.initializeCluster()` numbers `zInit` and `yInit` by level position, so labels
 whose levels are in text order get other numbers as starting values. The groups
 stay the same. To be filed as its own issue, since it is in the fitting code.
@@ -169,4 +171,15 @@ Antigravity reviewed this spec and the prototype. Each point was checked by
 running it. Added from the review: the color fix in `plotDimReduceCluster()`,
 the K and L check for model objects, the level order after recoding with text,
 infinite and very large labels, more tests, and four corrected statements. The
-report template and `.initializeCluster()` are left for other PRs, as above.
+`.initializeCluster()` point is left for another PR, as above.
+
+## Changes after the code reviews
+
+`/code-review` and a check against this spec led to three changes: the report
+template is fixed here (it was planned for #469), all plots use one color rule,
+and `reorderCelda()` numbers both label sets again first. The `recodeClusterZ()`
+and `recodeClusterY()` help now describes `from` and `to` by label.
+
+Antigravity's code review added the K and L check in `logLikelihood()`, level
+positions for labels too large for an integer when K or L isn't given, and tests
+for `reorderCelda()` on an SCE and `logLikelihood()`.

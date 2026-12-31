@@ -189,9 +189,21 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
 
 
 .reorderCeldaCG <- function(counts, res, method = "complete") {
-    # Reorder K
-    if (params(res)$K > 2 & isTRUE(length(unique(celdaClusters(res)$z)) > 1)) {
+    reorderK <- params(res)$K > 2 &&
+        length(unique(celdaClusters(res)$z)) > 1
+    reorderL <- params(res)$L > 2 &&
+        length(unique(celdaClusters(res)$y)) > 1
+
+    # Number both without gaps first, as factorizeMatrix() uses both
+    if (reorderK) {
         res@clusters$z <- as.integer(factor(celdaClusters(res)$z))
+    }
+    if (reorderL) {
+        res@clusters$y <- as.integer(factor(celdaClusters(res)$y))
+    }
+
+    # Reorder K
+    if (reorderK) {
         fm <- factorizeMatrix(counts, res, type = "posterior")
         uniqueZ <- sort(unique(celdaClusters(res)$z))
         d <- .cosineDist(fm$posterior$cellPopulation[, uniqueZ])
@@ -201,8 +213,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
     }
 
     # Reorder L
-    if (params(res)$L > 2 & isTRUE(length(unique(celdaClusters(res)$y)) > 1)) {
-        res@clusters$y <- as.integer(factor(celdaClusters(res)$y))
+    if (reorderL) {
         fm <- factorizeMatrix(counts, res, type = "posterior")
         uniqueY <- sort(unique(celdaClusters(res)$y))
         cs <- prop.table(t(fm$posterior$cellPopulation[uniqueY, ]), 2)
@@ -216,12 +227,25 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
 
 
 .reorderCeldaCGsce <- function(sce, useAssay, altExpName, method = "complete") {
-    # Reorder K
-    if (S4Vectors::metadata(SingleCellExperiment::altExp(sce,
-        altExpName))$celda_parameters$K > 2 &
-            isTRUE(length(unique(celdaClusters(sce, altExpName))) > 1)) {
+    params <- S4Vectors::metadata(SingleCellExperiment::altExp(sce,
+        altExpName))$celda_parameters
+    reorderK <- params$K > 2 &&
+        length(unique(celdaClusters(sce, altExpName))) > 1
+    reorderL <- params$L > 2 &&
+        length(unique(celdaModules(sce, altExpName))) > 1
+
+    # Number both without gaps first, as factorizeMatrix() uses both
+    if (reorderK) {
         celdaClusters(sce, altExpName) <-
             as.integer(factor(celdaClusters(sce, altExpName)))
+    }
+    if (reorderL) {
+        celdaModules(sce, altExpName) <-
+            as.integer(factor(celdaModules(sce, altExpName)))
+    }
+
+    # Reorder K
+    if (reorderK) {
         fm <- factorizeMatrix(sce,
             useAssay = useAssay,
             altExpName = altExpName,
@@ -236,11 +260,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
     }
 
     # Reorder L
-    if (S4Vectors::metadata(SingleCellExperiment::altExp(sce,
-        altExpName))$celda_parameters$L > 2 &
-            isTRUE(length(unique(celdaModules(sce, altExpName))) > 1)) {
-        celdaModules(sce, altExpName) <-
-            as.integer(factor(celdaModules(sce, altExpName)))
+    if (reorderL) {
         fm <- factorizeMatrix(sce,
             useAssay = useAssay,
             altExpName = altExpName,

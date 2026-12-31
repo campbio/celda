@@ -133,7 +133,8 @@ normalizeCounts <- function(counts,
 
 # Cell cluster or feature module labels as integers from 1 to 'n'. Labels that
 # are numbers keep their value, so that label 4 stays 4 when label 3 has no
-# factor level. Other labels, such as names, are numbered by factor level.
+# factor level. Other labels, such as names or numbers too large for an integer,
+# are numbered by factor level.
 .labelsToIntegers <- function(labels, n = NULL) {
   if (is.null(labels)) {
     return(NULL)
@@ -141,7 +142,8 @@ normalizeCounts <- function(counts,
   labels <- as.factor(labels)
   values <- suppressWarnings(as.numeric(levels(labels)))
   if (!all(is.finite(values)) || any(values < 1 | values != round(values)) ||
-      anyDuplicated(values)) {
+      anyDuplicated(values) ||
+      (is.null(n) && any(values > .Machine$integer.max))) {
     values <- seq_along(values)
   }
   res <- values[as.integer(labels)]
@@ -171,13 +173,10 @@ normalizeCounts <- function(counts,
 #'  \link{celda_C} or \link{celda_CG}. Must contain column
 #'  \code{celda_cell_cluster} in
 #'  \code{\link[SummarizedExperiment]{colData}(altExp(sce, altExpName))}.
-#' @param from Numeric vector. Unique values in the range of
-#'  \code{seq(max(as.integer(celdaClusters(sce, altExpName = altExpName))))}
-#'  that correspond to the original cluster
-#'  labels in \code{sce}.
-#' @param to Numeric vector. Unique values in the range of
-#'  \code{seq(max(as.integer(celdaClusters(sce, altExpName = altExpName))))}
-#'  that correspond to the new cluster labels.
+#' @param from Numeric vector. Unique cluster labels in
+#'  \code{celdaClusters(sce, altExpName = altExpName)} to change.
+#' @param to Numeric vector. The new label for each label in \code{from}. Must
+#'  have the same labels as \code{from}, in another order.
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
 #' @return \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object with recoded cell
@@ -226,11 +225,10 @@ recodeClusterZ <- function(sce, from, to, altExpName = "featureSubset") {
 #'  \link{celda_G} or \link{celda_CG}. Must contain column
 #'  \code{celda_feature_module} in
 #'  \code{\link[SummarizedExperiment]{rowData}(altExp(sce, altExpName))}.
-#' @param from Numeric vector. Unique values in the range of
-#'  \code{seq(celdaModules(sce))} that correspond to the original module labels
-#'  in \code{sce}.
-#' @param to Numeric vector. Unique values in the range of
-#'  \code{seq(celdaModules(sce))} that correspond to the new module labels.
+#' @param from Numeric vector. Unique module labels in
+#'  \code{celdaModules(sce, altExpName = altExpName)} to change.
+#' @param to Numeric vector. The new label for each label in \code{from}. Must
+#'  have the same labels as \code{from}, in another order.
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
 #' @return @return \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object with recoded

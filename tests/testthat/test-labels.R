@@ -49,6 +49,9 @@ heatmapMatrix <- function(plots) {
   # The names of the plots are numbered by ComplexHeatmap
   lapply(unname(plots@ht_list), function(plot) plot@matrix)
 }
+.dims <- function(sce) {
+  cbind(a = seq_len(ncol(sce)), b = seq_len(ncol(sce)))
+}
 cellColors <- function(plot) {
   plot@top_annotation@anno_list$cell@color_mapping@colors
 }
@@ -74,7 +77,8 @@ test_that(".labelsToIntegers keeps the numbers of numeric labels", {
 
 test_that(".labelsToIntegers numbers other labels by level", {
   expect_identical(.labelsToIntegers(factor(c("T cell", "B cell"))), 2:1)
-  for (other in list("0", "-1", "1.5", "01", "Inf", "NaN", "B cell")) {
+  for (other in list("0", "-1", "1.5", "01", "Inf", "NaN", "B cell",
+    "3000000000")) {
     labels <- factor(c("4", other, "1"), levels = c("1", other, "4"))
     expect_no_warning(res <- .labelsToIntegers(labels))
     expect_identical(res, c(3L, 2L, 1L))
@@ -202,19 +206,36 @@ test_that("moduleHeatmap shows the module that was asked for", {
   }
 })
 
+test_that("plotDimReduceModule shows the module that was asked for", {
+  expect_same(function(sce) {
+    reducedDim(altExp(sce), "dims") <- .dims(sce)
+    plotDimReduceModule(sce, "dims", modules = "4", rescale = FALSE)$data
+  }, hasModules)
+})
+
 test_that("moduleHeatmap gives every cluster its own color", {
-  expected <- distinctColors(5)[c(1, 3, 4, 5)]
+  expected <- stats::setNames(distinctColors(4), c("1", "3", "4", "5"))
   for (sce in list(kept$celda_CG, dropped$celda_CG)) {
     colors <- cellColors(moduleHeatmap(sce, featureModule = 4))
-    expect_identical(names(colors), c("1", "3", "4", "5"))
-    expect_identical(substr(unname(colors), 1, 7), expected)
+    expect_identical(names(colors), names(expected))
+    expect_identical(substr(colors, 1, 7), expected)
+
+    # The same colors as in the other plots
+    reducedDim(altExp(sce), "dims") <- .dims(sce)
+    plot <- plotDimReduceCluster(sce, "dims")
+    clusters <- as.character(celdaClusters(sce))
+    expect_identical(ggplot2::layer_data(plot)$colour,
+      unname(expected[clusters]))
+    violin <- plotCeldaViolin(sce, features = rownames(altExp(sce))[1],
+      plotDots = FALSE)
+    expect_identical(unique(ggplot2::layer_data(violin)$fill),
+      unname(expected))
   }
 })
 
 test_that("plotDimReduceCluster highlights the cluster asked for", {
   for (sce in list(kept$celda_CG, dropped$celda_CG)) {
-    dims <- cbind(a = seq_len(ncol(sce)), b = seq_len(ncol(sce)))
-    reducedDim(altExp(sce), "dims") <- dims
+    reducedDim(altExp(sce), "dims") <- .dims(sce)
     plot <- plotDimReduceCluster(sce, "dims", specificClusters = 3)
     colors <- ggplot2::layer_data(plot)$colour
     expect_setequal(as.character(celdaClusters(sce))[colors != "gray92"], "3")
@@ -273,7 +294,7 @@ test_that("a label above K or L stops with a clear error", {
     celdaModules(sceY) <- setLast(celdaModules(sceY))
   })
   functions <- list(factorizeMatrix, clusterProbability, perplexity,
-    celdaProbabilityMap, celdaUmap, celdaTsne)
+    logLikelihood, celdaProbabilityMap, celdaUmap, celdaTsne)
   for (fun in functions) {
     expect_error(fun(sceZ), "label above 5")
     expect_error(fun(sceY), "label above 10")
@@ -290,6 +311,8 @@ test_that("a label above K or L stops with a clear error", {
         paste("label above", n))
       expect_error(perplexity(counts[[type]], broken),
         paste("label above", n))
+      expect_error(logLikelihood(counts[[type]], broken),
+        paste("label above", n))
     }
   }
 })
@@ -305,6 +328,35 @@ test_that("reorderCelda numbers the groups of a model without gaps", {
       }
     }
   }
+})
+
+test_that("reorderCelda numbers the groups of an SCE without gaps", {
+  for (sce in c(kept, dropped)) {
+    res <- suppressMessages(reorderCelda(sce))
+    for (labels in list(celdaClusters(res), celdaModules(res))) {
+      used <- sort(unique(as.integer(as.character(labels))))
+      expect_identical(used, seq_along(used))
+    }
+  }
+})
+
+test_that("reorderCelda numbers labels above K and L again", {
+  sce <- sceCeldaCG
+  z <- as.integer(celdaClusters(sce))
+  y <- as.integer(celdaModules(sce))
+  model <- celdaCGMod
+  z[z == 5] <- 7L
+  y[y == 10] <- 12L
+  suppressMessages({
+    celdaClusters(sce) <- z
+    celdaModules(sce) <- y
+  })
+  model@clusters$y[model@clusters$y == 10] <- 12L
+  expect_no_error(res <- reorderCelda(sce))
+  expect_identical(levels(celdaClusters(res)), as.character(1:5))
+  expect_identical(levels(celdaModules(res)), as.character(1:10))
+  expect_no_error(res <- reorderCelda(celdaCGSim$counts, model))
+  expect_setequal(as.character(celdaClusters(res)$y), as.character(1:10))
 })
 
 test_that("findMarkersTree takes the modules of a model by label", {

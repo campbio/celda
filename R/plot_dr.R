@@ -1090,8 +1090,8 @@ setMethod("plotDimReduceCluster",
   naIx <- is.na(dim1) | is.na(dim2)
   df <- df[!naIx, ]
   df[3] <- as.factor(df[[3]])
-  # Named, as ggplot2 would otherwise skip the colors of unused levels
-  clusterLevels <- levels(as.factor(cluster))
+  # One color for each cluster in use, as in the other plots
+  clusterLevels <- levels(droplevels(as.factor(cluster)))
   clusterColors <- distinctColors(length(clusterLevels))
   names(clusterColors) <- clusterLevels
 

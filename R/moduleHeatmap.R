@@ -429,9 +429,9 @@ setMethod("moduleHeatmap",
     zToPlot <- z[cellIx]
 
     uniquezToPlot <- sort(unique(zToPlot))
-    zIntegers <- .labelsToIntegers(z)
-    ccols <- distinctColors(max(zIntegers, 0))[
-        zIntegers[match(uniquezToPlot, z)]]
+    # One color for each cluster in use, as in the other plots
+    clusters <- sort(unique(z))
+    ccols <- distinctColors(length(clusters))[match(uniquezToPlot, clusters)]
     names(ccols) <- uniquezToPlot
 
     yToPlot <- y[geneIx]
