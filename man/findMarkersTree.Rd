@@ -50,8 +50,12 @@ modules). Row names should be individual feature names.}
 its cell clusters as classes. Counts matrix has to be provided as well.
 For other clusterings, use \code{features} and \code{class}.}
 
-\item{seurat}{A seurat object. Note that the seurat functions
-\emph{RunPCA} and \emph{FindClusters} must have been run on the object.}
+\item{seurat}{A Seurat object, v3 or v5, with a normalized "RNA" assay and
+a "pca" reduction. The Seurat functions \emph{NormalizeData},
+\emph{RunPCA} and \emph{FindClusters} must have been run on the object. If
+the assay has split layers, join them first with \emph{JoinLayers}. Each
+gene belongs to the PC with its highest loading, and the features are the
+proportion of each PC's genes in each cell.}
 
 \item{threshold}{Numeric between 0 and 1. The threshold for the oneoff
 metric. Smaller values will result in more one-off splits. Default is 0.90.

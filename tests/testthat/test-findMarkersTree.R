@@ -1060,9 +1060,10 @@ test_that("findMarkersTree needs counts with a celda_CG model", {
 # A Seurat object with 20 genes and three clusters ("0" to "2") of 20 cells.
 # g1-g3 mark cluster 0 and g4-g6 mark cluster 1. The PCA has only the genes
 # in `loadings`. With `emptyCell = TRUE`, the first cell has no counts in
-# g1-g9.
+# g1-g9. With `normalize = FALSE`, a v5 object has no data layer.
 .seuratFixture <- function(version, loadings = .seuratLoadings(),
-                           emptyCell = FALSE) {
+                           emptyCell = FALSE, normalize = TRUE,
+                           assay = "RNA") {
   skip_if_not_installed("Seurat", "5.0.0")
   withr::local_options(Seurat.object.assay.version = version)
   withr::with_seed(470, {
@@ -1079,13 +1080,16 @@ test_that("findMarkersTree needs counts with a celda_CG model", {
   }
   dimnames(counts) <- list(paste0("g", 1:20), paste0("c", 1:60))
   dimnames(embeddings) <- list(colnames(counts), colnames(loadings))
-  seurat <- Seurat::CreateSeuratObject(methods::as(counts, "dgCMatrix"))
-  seurat <- Seurat::NormalizeData(seurat, verbose = FALSE)
+  seurat <- Seurat::CreateSeuratObject(methods::as(counts, "dgCMatrix"),
+                                       assay = assay)
+  if (normalize) {
+    seurat <- Seurat::NormalizeData(seurat, verbose = FALSE)
+  }
   seurat[["pca"]] <- Seurat::CreateDimReducObject(
     embeddings = embeddings,
     loadings = loadings,
     key = "PC_",
-    assay = "RNA"
+    assay = assay
   )
   Seurat::Idents(seurat) <- factor(class)
   seurat
@@ -1148,4 +1152,42 @@ test_that("findMarkersTree stops if no gene of the PCA is in the assay", {
   seurat <- .seuratFixture("v3", loadings)
   expect_error(findMarkersTree(seurat = seurat),
                "No gene in the PCA of 'seurat' is in its RNA assay")
+})
+
+test_that("findMarkersTree accepts Seurat v5 objects", {
+  # Issue 470: the slots of v3 objects were read directly
+  seurat <- .seuratFixture("v5")
+  expect_no_error(
+    tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  )
+  expect_equal(
+    tree,
+    .quietTree(seurat = .seuratFixture("v3"), autoMetaclusters = FALSE)
+  )
+  # Seurat warns about its default UMAP method once per session
+  expect_no_error(
+    tree <- suppressWarnings(.quietTree(seurat = seurat))
+  )
+  expect_identical(tree$classLabels, as.character(rep(0:2, each = 20)))
+})
+
+test_that("findMarkersTree explains what a Seurat object is missing", {
+  splitLayers <- .seuratFixture("v5")
+  splitLayers[["RNA"]] <- split(splitLayers[["RNA"]],
+                                f = rep(c("a", "b"), 30))
+  expect_error(findMarkersTree(seurat = splitLayers), "Run JoinLayers()",
+               fixed = TRUE)
+
+  notNormalized <- .seuratFixture("v5", normalize = FALSE)
+  expect_no_warning(
+    expect_error(findMarkersTree(seurat = notNormalized),
+                 "Run NormalizeData()", fixed = TRUE)
+  )
+
+  noPca <- .seuratFixture("v5")
+  noPca[["pca"]] <- NULL
+  expect_error(findMarkersTree(seurat = noPca), "Run RunPCA()", fixed = TRUE)
+
+  noRna <- .seuratFixture("v5", assay = "Spatial")
+  expect_error(findMarkersTree(seurat = noRna), "must have an \"RNA\" assay")
 })

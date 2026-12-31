@@ -28,8 +28,12 @@ utils::globalVariables(c("xend", "y", "label"))
 #' @param celda A \emph{celda_CG} model. Its modules are used as features and
 #'  its cell clusters as classes. Counts matrix has to be provided as well.
 #'  For other clusterings, use \code{features} and \code{class}.
-#' @param seurat A seurat object. Note that the seurat functions
-#' \emph{RunPCA} and \emph{FindClusters} must have been run on the object.
+#' @param seurat A Seurat object, v3 or v5, with a normalized "RNA" assay and
+#'  a "pca" reduction. The Seurat functions \emph{NormalizeData},
+#'  \emph{RunPCA} and \emph{FindClusters} must have been run on the object. If
+#'  the assay has split layers, join them first with \emph{JoinLayers}. Each
+#'  gene belongs to the PC with its highest loading, and the features are the
+#'  proportion of each PC's genes in each cell.
 #' @param threshold Numeric between 0 and 1. The threshold for the oneoff
 #'  metric. Smaller values will result in more one-off splits. Default is 0.90.
 #'  When metaclusters are used, the top-level tree gives a positive marker
@@ -213,8 +217,10 @@ findMarkersTree <- function(features,
       
       #if seurat object then use seurat's UMAP parameters
       if(methods::hasArg(seurat)){
-        suppressMessages(seurat <- Seurat::RunUMAP(seurat, dims = seq_len(ncol(seurat@reductions$pca@feature.loadings))))
-        umap <- seurat@reductions$umap@cell.embeddings
+        nPcs <- ncol(Seurat::Loadings(seurat, reduction = "pca"))
+        seurat <- Seurat::RunUMAP(seurat, dims = seq_len(nPcs),
+                                  verbose = FALSE)
+        umap <- Seurat::Embeddings(seurat, reduction = "umap")
       }
       else{
         if(is.null(seed)){
@@ -734,14 +740,44 @@ findMarkersTree <- function(features,
   )
 }
 
+# Get the normalized counts of a Seurat object's RNA assay, v3 or v5
+.seuratNormalizedCounts <- function(seurat) {
+  if (!"RNA" %in% Seurat::Assays(seurat)) {
+    stop("'seurat' must have an \"RNA\" assay.", call. = FALSE)
+  }
+  # GetAssayData() stops for several data layers. Without a data layer it
+  # warns and returns an empty matrix.
+  counts <- tryCatch(
+    suppressWarnings(
+      Seurat::GetAssayData(seurat, assay = "RNA", layer = "data")
+    ),
+    error = function(e) {
+      if (!grepl("multiple layers", conditionMessage(e))) {
+        stop(e)
+      }
+      stop("The RNA assay of 'seurat' has several data layers. Run ",
+           "JoinLayers() on the assay first.", call. = FALSE)
+    }
+  )
+  if (length(counts) == 0) {
+    stop("The RNA assay of 'seurat' has no normalized data. Run ",
+         "NormalizeData() first.", call. = FALSE)
+  }
+  counts
+}
+
 # Get the features (the proportion of each PC's genes in each cell), the
 # cluster labels, the PC label of each gene and the normalized counts from a
 # Seurat object. Each gene in the PCA belongs to the PC with its highest
 # loading, the first one if tied. Genes of the assay that aren't in the PCA
 # have an NA label.
 .seuratTreeInput <- function(seurat) {
-  counts <- seurat@assays$RNA@data
-  loadings <- seurat@reductions$pca@feature.loadings
+  if (!"pca" %in% Seurat::Reductions(seurat)) {
+    stop("'seurat' must have a \"pca\" reduction. Run RunPCA() first.",
+         call. = FALSE)
+  }
+  counts <- .seuratNormalizedCounts(seurat)
+  loadings <- Seurat::Loadings(seurat, reduction = "pca")
 
   genePcs <- colnames(loadings)[max.col(loadings, ties.method = "first")]
   featureLabels <- genePcs[match(rownames(counts), rownames(loadings))]
