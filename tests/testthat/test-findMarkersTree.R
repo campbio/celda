@@ -906,13 +906,23 @@ test_that("forced markers need a statistic of altSplitThreshold", {
 
 .quietTree <- function(...) suppressMessages(findMarkersTree(...))
 
+# Stands in for uwot::umap(), with the cells of each group close together and
+# the groups far apart. The real layout of these small fixtures, and whether
+# irlba warns while making it, depend on the platform and the irlba version.
+.fixedUmap <- function(group) {
+  function(...) cbind(100 * group, seq_along(group) / 1000)
+}
+
 test_that("findMarkersTree gives the same tree for every type of label", {
   # Issue 508: factors and names stopped with an error with metaclusters
   fixture <- .fourClassFixture()
   features <- fixture$features
   class <- fixture$class
   metaclusters <- list(A = 1:2, B = 3:4)
+  local_mocked_bindings(umap = .fixedUmap(rep(1:2, each = 40)),
+                        .package = "uwot")
   auto <- .quietTree(features, class)
+  expect_identical(auto$metaclusterLabels, rep(c("M1", "M2"), each = 40))
   explicit <- .quietTree(features, class, metaclusters = metaclusters)
 
   for (labels in list(as.character(class), factor(class),
@@ -1000,6 +1010,7 @@ test_that("a metacluster can have the same name as a cluster", {
   expect_identical(tree$metaclusterLabels, rep(c("T", "Other"), each = 40))
 
   # Automatic metaclusters are named M1, M2 and so on
+  local_mocked_bindings(umap = .fixedUmap(fixture$class), .package = "uwot")
   class <- paste0("M", 4:1)[fixture$class]
   expect_no_error(tree <- .quietTree(fixture$features, class))
   auto <- .quietTree(fixture$features, fixture$class)
@@ -1007,6 +1018,8 @@ test_that("a metacluster can have the same name as a cluster", {
   firstCell <- function(labels) match(labels, labels)
   expect_identical(firstCell(tree$metaclusterLabels),
                    firstCell(auto$metaclusterLabels))
+  expect_identical(firstCell(tree$metaclusterLabels),
+                   firstCell(fixture$class))
 })
 
 test_that("metaclusters can list large cluster numbers", {
@@ -1056,7 +1069,8 @@ test_that("findMarkersTree accepts celda_CG models with factor labels", {
   }
 
   # Trees with metaclusters give rules for the genes of each module
-  tree <- .quietTree(counts = counts, celda = celdaCGMod)
+  tree <- .quietTree(counts = counts, celda = celdaCGMod,
+                     metaclusters = metaclusters)
   modules <- paste0("L", celdaClusters(celdaCGMod)$y)
   for (rules in tree$rules) {
     expect_true(all(c("gene", "geneAUC") %in% names(rules)))
@@ -1285,7 +1299,7 @@ test_that("plotMarkerHeatmap does not need featureLabels for genes", {
 
 test_that("findMarkersTree works with only one metacluster", {
   # Issue 548: a top-level tree needs at least two metaclusters
-  # Overlapping classes, so that all cells are in one group of the UMAP
+  # Overlapping classes, with all cells in one group of the UMAP
   withr::with_seed(548, {
     class <- rep(seq_len(3), each = 20)
     features <- t(vapply(seq_len(3), function(k) {
@@ -1295,6 +1309,7 @@ test_that("findMarkersTree works with only one metacluster", {
   dimnames(features) <- list(paste0("f", 1:3), paste0("Cell_", 1:60))
   flat <- .quietTree(features, class, autoMetaclusters = FALSE)
 
+  local_mocked_bindings(umap = .fixedUmap(rep(1, 60)), .package = "uwot")
   messages <- character()
   collectMessages <- function(expr) {
     messages <<- capture_messages(tree <- expr)
