@@ -92,7 +92,8 @@ test_that(desc = "Testing celdaGridSearch with celda_C", {
         celdaCResList)@metadata$celda_grid_search@perplexity),
         FALSE)
     expect_true(is(celdaCResList, "SingleCellExperiment"))
-    expect_error(resamplePerplexity(celdaCResList, numResample = "2"),
+    expect_error(resamplePerplexity(celdaCResList, doResampling = TRUE,
+        numResample = "2"),
         "The 'numResample' parameter needs to be an integer greater than 0.")
 
     plotObj <- plotGridSearchPerplexity(celdaCResList)

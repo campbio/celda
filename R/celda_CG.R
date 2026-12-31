@@ -972,7 +972,6 @@ setMethod("celda_CG",
         SummarizedExperiment::colData(sce)$celda_sample_label
     cNames <- colnames(sce)
     rNames <- rownames(sce)
-    sNames <- S4Vectors::metadata(sce)$celda_parameters$sampleLevels
 
     ## Checking if maxCells and minClusterSize will work
     if (!is.null(maxCells)) {
@@ -1004,7 +1003,6 @@ setMethod("celda_CG",
         sampleLabel = sampleLabel,
         cNames = cNames,
         rNames = rNames,
-        sNames = sNames,
         type = "counts")
     modulesToUse <- seq(nrow(fm$counts$cell))
     if (!is.null(modules)) {
