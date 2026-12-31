@@ -26,6 +26,11 @@
 #'  returns the posterior estimates which include the addition of the Dirichlet
 #'  concentration parameter (essentially as a pseudocount). Default
 #'  \code{"counts"}.
+#' @details For a SingleCellExperiment, the matrices cover every
+#'  module and cell population of the fit, including those without members. For
+#'  an empty module, the column of the \code{module} matrix is all zeros. The
+#'  columns of the \code{sample} matrix are the samples that have
+#'  cells, named from the current sample labels.
 #' @export
 setGeneric("factorizeMatrix",
     function(x,
@@ -62,7 +67,6 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
             alpha <- S4Vectors::metadata(altExp)$celda_parameters$alpha
             sampleLabel <-
                 SummarizedExperiment::colData(altExp)$celda_sample_label
-            sNames <- S4Vectors::metadata(altExp)$celda_parameters$sampleLevels
 
             res <- .factorizeMatrixC(
                 counts = counts,
@@ -72,7 +76,6 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
                 beta = beta,
                 sampleLabel = sampleLabel,
                 rNames = rNames,
-                sNames = sNames,
                 type = type)
         } else if (celdaModel(x, altExpName = altExpName) == "celda_CG") {
             K <- S4Vectors::metadata(altExp)$celda_parameters$K
@@ -87,7 +90,6 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
             sampleLabel <-
                 SummarizedExperiment::colData(altExp)$celda_sample_label
             cNames <- colnames(altExp)
-            sNames <- S4Vectors::metadata(altExp)$celda_parameters$sampleLevels
 
             res <- .factorizeMatrixCG(
                 counts = counts,
@@ -102,7 +104,6 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
                 sampleLabel = sampleLabel,
                 cNames = cNames,
                 rNames = rNames,
-                sNames = sNames,
                 type = type)
         } else if (celdaModel(x, altExpName = altExpName) == "celda_G") {
             y <- as.integer(
@@ -168,7 +169,6 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
 
         cNames <- matrixNames(celdaMod)$column
         rNames <- matrixNames(celdaMod)$row
-        sNames <- matrixNames(celdaMod)$sample
 
         res <- .factorizeMatrixCG(
             counts = counts,
@@ -183,7 +183,6 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
             sampleLabel = sampleLabel,
             cNames = cNames,
             rNames = rNames,
-            sNames = sNames,
             type = type)
         return(res)
     }
@@ -202,9 +201,10 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
     sampleLabel,
     cNames,
     rNames,
-    sNames,
     type) {
 
+    # The stored labels can have unused levels after subsetting (#542)
+    sampleLabel <- .processSampleLabels(sampleLabel, ncol(counts))
     s <- as.integer(sampleLabel)
 
     ## Calculate counts one time up front
@@ -230,7 +230,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
     colnames(GByTS) <- LNames
     rownames(GByTS) <- rNames
     rownames(mCPByS) <- KNames
-    colnames(mCPByS) <- sNames
+    colnames(mCPByS) <- levels(sampleLabel)
     colnames(nTSByCP) <- KNames
     rownames(nTSByCP) <- LNames
 
@@ -252,17 +252,9 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
 
     if (any("proportion" %in% type)) {
         ## Need to avoid normalizing cell/gene states with zero cells/genes
-        uniqueZ <- sort(unique(z))
-        tempNTSByCP <- nTSByCP
-        tempNTSByCP[, uniqueZ] <- normalizeCounts(tempNTSByCP[, uniqueZ],
-            normalize = "proportion"
-        )
+        tempNTSByCP <- .normalizeNonEmpty(nTSByCP)
 
-        uniqueY <- sort(unique(y))
-        tempGByTS <- GByTS
-        tempGByTS[, uniqueY] <- normalizeCounts(tempGByTS[, uniqueY],
-            normalize = "proportion"
-        )
+        tempGByTS <- .normalizeNonEmpty(GByTS)
         tempNGByTS <- nGByTS / sum(nGByTS)
 
         propList <- list(
@@ -280,7 +272,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
     if (any("posterior" %in% type)) {
         gs <- GByTS
         gs[cbind(seq(nG), y)] <- gs[cbind(seq(nG), y)] + delta
-        gs <- normalizeCounts(gs, normalize = "proportion")
+        gs <- .normalizeNonEmpty(gs)
         tempNGByTS <- (nGByTS + gamma) / sum(nGByTS + gamma)
 
         postList <- list(
@@ -328,7 +320,6 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
         beta <- params(celdaMod)$beta
         sampleLabel <- sampleLabel(celdaMod)
         rNames <- matrixNames(celdaMod)$row
-        sNames <- matrixNames(celdaMod)$sample
 
         res <- .factorizeMatrixC(
             counts = counts,
@@ -338,7 +329,6 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
             beta = beta,
             sampleLabel = sampleLabel,
             rNames = rNames,
-            sNames = sNames,
             type = type)
         return(res)
     }
@@ -353,9 +343,10 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
     beta,
     sampleLabel,
     rNames,
-    sNames,
     type) {
 
+    # The stored labels can have unused levels after subsetting (#542)
+    sampleLabel <- .processSampleLabels(sampleLabel, ncol(counts))
     s <- as.integer(sampleLabel)
 
     p <- .cCDecomposeCounts(counts, s, z, K)
@@ -365,7 +356,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
     rownames(nGByCP) <- rNames
     colnames(nGByCP) <- KNames
     rownames(mCPByS) <- KNames
-    colnames(mCPByS) <- sNames
+    colnames(mCPByS) <- levels(sampleLabel)
 
     countsList <- c()
     propList <- c()
@@ -379,11 +370,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
 
     if (any("proportion" %in% type)) {
         ## Need to avoid normalizing cell/gene states with zero cells/genes
-        uniqueZ <- sort(unique(z))
-        tempNGByCP <- nGByCP
-        tempNGByCP[, uniqueZ] <- normalizeCounts(tempNGByCP[, uniqueZ],
-            normalize = "proportion"
-        )
+        tempNGByCP <- .normalizeNonEmpty(nGByCP)
 
         propList <- list(
             sample = normalizeCounts(mCPByS,
@@ -504,11 +491,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_G"),
 
     if (any("proportion" %in% type)) {
         ## Need to avoid normalizing cell/gene states with zero cells/genes
-        uniqueY <- sort(unique(y))
-        tempGByTS <- GByTS
-        tempGByTS[, uniqueY] <- normalizeCounts(tempGByTS[, uniqueY],
-            normalize = "proportion"
-        )
+        tempGByTS <- .normalizeNonEmpty(GByTS)
         tempNGByTS <- nGByTS / sum(nGByTS)
 
         propList <- list(
@@ -524,7 +507,7 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_G"),
     if (any("posterior" %in% type)) {
         gs <- GByTS
         gs[cbind(seq(nG), y)] <- gs[cbind(seq(nG), y)] + delta
-        gs <- normalizeCounts(gs, normalize = "proportion")
+        gs <- .normalizeNonEmpty(gs)
         tempNGByTS <- (nGByTS + gamma) / sum(nGByTS + gamma)
 
         postList <- list(
@@ -538,4 +521,16 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_G"),
     }
 
     return(res)
+}
+
+
+# Normalize each column to proportions. Columns that sum to zero, such as
+# those of an empty module or cell population, stay zero.
+.normalizeNonEmpty <- function(mat) {
+  ix <- colSums(mat) > 0
+  mat[, ix] <- normalizeCounts(
+    mat[, ix, drop = FALSE],
+    normalize = "proportion"
+  )
+  return(mat)
 }
