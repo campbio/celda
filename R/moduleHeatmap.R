@@ -220,7 +220,7 @@ setMethod("moduleHeatmap",
             returnHeatmap <- FALSE
         }
 
-        if (moduleLabel == "auto") {
+        if (identical(moduleLabel, "auto")) {
             moduleLabel <- paste0("Module ", as.character(featureModule))
         } else if (length(moduleLabel) == 1 & length(featureModule) > 1) {
             moduleLabel <- rep(moduleLabel, length(featureModule))
