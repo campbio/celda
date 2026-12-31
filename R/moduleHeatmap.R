@@ -210,7 +210,8 @@ setMethod("moduleHeatmap",
         }
 
         if (is.null(featureModule)) {
-            featureModule <- sort(unique(celdaModules(x)))
+            featureModule <- sort(unique(celdaModules(x,
+                altExpName = altExpName)))
         }
 
         if (length(featureModule) == 1) {
