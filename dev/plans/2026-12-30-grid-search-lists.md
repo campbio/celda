@@ -96,6 +96,10 @@ get a `celdaList` from old results or from
 | Bundled `celdaCGGridSearchRes`, `sceCeldaCGGridSearch` | None, already 1 to 9 |
 | Log file names | A renumbered `index` no longer matches the one in the file name. Chain, K/L and seed still do |
 
+Lists saved before May 2020 don't have the `celdaGridSearchParameters` slot.
+Their settings count as unknown, so they can still be appended. Found in code
+review, after the first version of this fix stopped on them.
+
 Rejected: offsetting list2's index by `max(list1$index)`. It keeps list1's
 numbers, but stays wrong if list1 already has repeats.
 
