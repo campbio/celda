@@ -64,8 +64,8 @@ only to metaclusters with a one-off marker at this threshold. A
 metacluster without one is identified by the absence of the other
 metaclusters' markers. Two or more without one are merged into one
 metacluster (names joined with "+") whose clusters are separated in its
-own subtree. If no metacluster has a marker, the tree is built without
-metaclusters.}
+own subtree. If no metacluster has a marker, or there is only one
+metacluster, the tree is built without metaclusters.}
 
 \item{reuseFeatures}{Logical. Whether or not a feature can be used more than
 once on the same cluster. Default is FALSE.}

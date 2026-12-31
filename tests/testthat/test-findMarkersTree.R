@@ -1219,3 +1219,51 @@ test_that("plotMarkerHeatmap does not need featureLabels for genes", {
                       featureLabels = rownames(features))
   )
 })
+
+test_that("findMarkersTree works with only one metacluster", {
+  # Issue 548: a top-level tree needs at least two metaclusters
+  # Overlapping classes, so that all cells are in one group of the UMAP
+  withr::with_seed(548, {
+    class <- rep(seq_len(3), each = 20)
+    features <- t(vapply(seq_len(3), function(k) {
+      ifelse(class == k, runif(60, 0.5, 1.5), runif(60, 0, 1))
+    }, FUN.VALUE = double(60)))
+  })
+  dimnames(features) <- list(paste0("f", 1:3), paste0("Cell_", 1:60))
+  flat <- .quietTree(features, class, autoMetaclusters = FALSE)
+
+  messages <- character()
+  collectMessages <- function(expr) {
+    messages <<- capture_messages(tree <- expr)
+    tree
+  }
+  expect_no_error(auto <- collectMessages(findMarkersTree(features, class)))
+  expect_match(messages, "Identified 1 metaclusters", all = FALSE)
+  expect_match(messages, "All clusters are in one metacluster", all = FALSE)
+  expect_identical(auto, flat)
+
+  expect_no_error(explicit <- collectMessages(
+    findMarkersTree(features, class, metaclusters = list(A = 1:3),
+                    counts = features, featureLabels = rownames(features))
+  ))
+  expect_match(messages, "All clusters are in one metacluster", all = FALSE)
+  expect_identical(explicit, flat)
+
+  # One listed metacluster can be enough, as unlisted clusters keep their
+  # own labels
+  fixture <- .fourClassFixture()
+  tree <- .quietTree(fixture$features, fixture$class,
+                     metaclusters = list(A = 1:2))
+  expect_identical(tree$metaclusterLabels, rep(c("A", "3", "4"),
+                                               c(40, 20, 20)))
+})
+
+test_that("findMarkersTree needs at least two clusters", {
+  features <- .fourClassFixture()$features
+  class <- factor(rep("T", ncol(features)), levels = c("T", "B"))
+  message <- "'class' must have at least two clusters"
+  expect_error(.quietTree(features, class), message)
+  expect_error(.quietTree(features, class, autoMetaclusters = FALSE), message)
+  expect_error(.quietTree(features, class, metaclusters = list(A = "T")),
+               message)
+})

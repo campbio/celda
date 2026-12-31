@@ -41,8 +41,8 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  metacluster without one is identified by the absence of the other
 #'  metaclusters' markers. Two or more without one are merged into one
 #'  metacluster (names joined with "+") whose clusters are separated in its
-#'  own subtree. If no metacluster has a marker, the tree is built without
-#'  metaclusters.
+#'  own subtree. If no metacluster has a marker, or there is only one
+#'  metacluster, the tree is built without metaclusters.
 #' @param reuseFeatures Logical. Whether or not a feature can be used more than
 #'  once on the same cluster. Default is FALSE.
 #' @param altSplit Logical. Whether or not to force a marker for clusters that
@@ -190,6 +190,10 @@ findMarkersTree <- function(features,
   if (any(is.na(features))){
     stop("NA feature values")
   }
+
+  if (nlevels(class) < 2) {
+    stop("'class' must have at least two clusters.")
+  }
   
   # Match the oneoffMetric argument
   oneoffMetric <- match.arg(oneoffMetric)
@@ -306,8 +310,6 @@ findMarkersTree <- function(features,
                               class, oneoffMetric, threshold, reuseFeatures,
                               consecutiveOneoff)
     if (is.null(top)) {
-      message("No metacluster has a positive marker at the top level, so ",
-              "the tree is built without metaclusters.")
       return(.findMarkersTreeFlat(features, class, oneoffMetric, threshold,
                                   reuseFeatures, altSplit,
                                   consecutiveOneoff, altSplitThreshold))
@@ -1886,10 +1888,17 @@ findMarkersTree <- function(features,
 # the others' markers. Two or more without one are merged with
 # .mergeMetaclusters() and the tree is built again, until at most one is
 # left without a marker. Returns the tree and the metacluster labels and
-# list, or NULL when no metacluster has a marker.
+# list, or NULL, with a message, when there is only one metacluster or none
+# has a marker.
 .buildTopLevelTree <- function(features, metaclusterLabels, metaclusters,
                                class, oneoffMetric, threshold,
                                reuseFeatures, consecutiveOneoff) {
+  if (length(unique(metaclusterLabels)) == 1) {
+    message("All clusters are in one metacluster, so the tree is built ",
+            "without metaclusters.")
+    return(NULL)
+  }
+
   mergedNames <- character(0)
   repeat {
     message("Building top-level tree across all metaclusters...")
@@ -1898,6 +1907,8 @@ findMarkersTree <- function(features,
                               consecutiveOneoff)
     topLevel <- tree[[1]][[1]]
     if (topLevel$statUsed != "One-off") {
+      message("No metacluster has a positive marker at the top level, so ",
+              "the tree is built without metaclusters.")
       return(NULL)
     }
     noMarker <- .unmarkedMetaclusters(topLevel, metaclusterLabels)
