@@ -4,10 +4,12 @@
   order when "featureSubset" holds another model (#497). Which cells and
   features are grouped together was not affected.
 * `moduleHeatmap()` now plots the modules of the model in `altExpName`. It
-  took the list of modules from "featureSubset" (#498).
+  took the list of modules from "featureSubset", and stopped with an error
+  when that altExp didn't exist (#498).
 * `celdaProbabilityMap()` for `celda_C()` results now uses the model in
   `altExpName`. It could show the probabilities of the model in
-  "featureSubset" (#499).
+  "featureSubset", and stopped with an error when that altExp didn't exist
+  (#499).
 * `celda_C()` no longer stops with an error when it tries a split and every
   cell population has fewer than three cells. `celda_CG()` no longer fails,
   which could abort the R session, when every module has fewer than three
