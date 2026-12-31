@@ -261,3 +261,39 @@ test_that("appendCeldaList keeps the settings the lists share", {
   expect_identical(settings$maxIter, NA)
   expect_identical(settings$seed, NA)
 })
+
+# GitHub issue #547: the perplexity rows must match the selected models
+test_that("perplexity follows the selected models", {
+  sce <- quickGrid(
+    paramsTest = list(K = 3:5),
+    nchains = 3,
+    bestOnly = FALSE,
+    perplexity = TRUE
+  )
+  sce <- resamplePerplexity(sce, doResampling = TRUE, numResample = 3)
+  asCeldaList <- function(x) if (is(x, "celdaList")) x else gridList(x)
+
+  for (x in list(sce, gridList(sce))) {
+    best <- selectBestModel(x)
+    bestList <- asCeldaList(best)
+    expect_equal(
+      rowMeans(celdaPerplexity(bestList)),
+      runParams(bestList)$mean_perplexity
+    )
+    # One point for each of the three models and three resamplings
+    expect_identical(nrow(plotGridSearchPerplexity(best)$data), 9L)
+
+    subsetList <- asCeldaList(subsetCeldaList(x, list(K = 4)))
+    expect_equal(
+      rowMeans(celdaPerplexity(subsetList)),
+      runParams(subsetList)$mean_perplexity
+    )
+  }
+
+  # A single model keeps its row as a matrix
+  one <- selectBestModel(
+    subsetCeldaList(gridList(sce), list(K = 4)),
+    asList = TRUE
+  )
+  expect_identical(dim(celdaPerplexity(one)), c(1L, 3L))
+})

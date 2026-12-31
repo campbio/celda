@@ -685,6 +685,10 @@ setMethod("selectBestModel", signature(x = "celdaList"),
 # Keep the models in rows 'ix' of a celdaList. Works by position, because
 # 'index' can repeat in lists combined by older versions (#514).
 .subsetCeldaListRows <- function(celdaList, ix) {
+  perplexity <- celdaPerplexity(celdaList)
+  if (nrow(perplexity) == length(resList(celdaList))) {
+    celdaList@perplexity <- perplexity[ix, , drop = FALSE]
+  }
   celdaList@runParams <- runParams(celdaList)[ix, , drop = FALSE]
   celdaList@resList <- resList(celdaList)[ix]
   celdaList
