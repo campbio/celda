@@ -1,4 +1,23 @@
 # celda (development version)
+* `findMarkersTree()` with `seurat` now sums only the genes assigned to each
+  PC. When the PCA used only some of the genes in the assay, which is the
+  default, it summed mostly unrelated genes, and gene-level rules listed
+  genes of other PCs. A gene tied between PCs now belongs to the first one.
+  Results change for Seurat input (#506).
+* `findMarkersTree()` now accepts Seurat v5 objects. Objects with split layers
+  need `JoinLayers()` first (#470).
+* `findMarkersTree()` with `celda` now works with metaclusters for celda_CG
+  models whose labels are factors, as in all newly fitted models. celda_C
+  models, which never worked, now give a clear error (#507).
+* `findMarkersTree()` now accepts character and factor `class` labels with
+  metaclusters, and ignores unused factor levels. Labels that are all numbers
+  are listed in numeric order. A metacluster with the same name as a cluster
+  no longer takes the wrong cells (#508).
+* `findMarkersTree()` no longer stops when there is only one metacluster,
+  found automatically or given. It builds the tree without metaclusters. A
+  `class` with a single cluster now gives a clear error (#548).
+* `plotMarkerHeatmap()` no longer needs `featureLabels` when the tree's
+  features are rows of the counts matrix, such as genes (#509).
 * `celda_C()` no longer stops with an error when it tries a split and every
   cell population has fewer than three cells. `celda_CG()` no longer fails,
   which could abort the R session, when every module has fewer than three

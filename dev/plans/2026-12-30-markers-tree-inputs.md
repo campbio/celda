@@ -320,6 +320,23 @@ call `findMarkersTree()`, `plotMarkerHeatmap()`, `plotDendro()` or
   and DESCRIPTION sets no minimum version.
 - `RunUMAP()` sets the global random seed and ignores `seed`, as today.
 
+## Implementation notes
+
+- **Integer labels.** The comparison was repeated on the final code: 81 of
+  81 trees are `identical()` to those from the base commit. They are the 70
+  from the prototype, 8 from the new four-class fixture, and 3 from the
+  bundled `celdaCGMod` (flat, automatic and explicit).
+- **NA factor level.** Labels are converted before the check for NA, so NA
+  as a factor level (`addNA()`) also gives "NA class values".
+- **Factor labels in celda_CG models** (#507) are fixed by the #508 commit
+  alone. Their test is in the #507 commit and fails on the base commit.
+- **A cell without counts in the PCA genes** didn't fail before, because the
+  wrong rows were summed. That test guards the new code.
+- **One-gene branch points.** The heatmap test for a Seurat tree covers only
+  `top_level`. `plotMarkerHeatmap()` stops with "only one row/column for the
+  matrix" for a branch point with a single gene. That was already so for any
+  tree and isn't changed here.
+
 ## Why these decisions
 
 - **celda_C.** It has no modules, so support would mean scoring every gene as
