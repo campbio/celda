@@ -745,8 +745,8 @@ findMarkersTree <- function(features,
   list(
     features = factorized$proportions$cell,
     class = clusters$z,
-    # factorizeMatrix() names modules by their integer codes
-    featureLabels = paste0("L", as.integer(clusters$y))
+    # factorizeMatrix() names modules by label number
+    featureLabels = paste0("L", .labelsToIntegers(clusters$y))
   )
 }
 

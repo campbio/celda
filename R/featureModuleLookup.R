@@ -43,7 +43,8 @@ setMethod("featureModuleLookup", signature(sce = "SingleCellExperiment"),
         exactMatch = TRUE,
         by = "rownames") {
 
-        modules <- as.numeric(celdaModules(sce, altExpName = altExpName))
+        modules <- as.numeric(.labelsToIntegers(celdaModules(sce,
+            altExpName = altExpName)))
 
         if (celdaModel(sce, altExpName = altExpName) %in%
                 c("celda_CG", "celda_G")) {

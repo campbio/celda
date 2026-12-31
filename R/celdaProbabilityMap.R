@@ -173,8 +173,9 @@ setMethod("celdaProbabilityMap", signature(sce = "SingleCellExperiment"),
 
     altExp <- SingleCellExperiment::altExp(sce, altExpName)
 
-    zInclude <- which(tabulate(SummarizedExperiment::colData(
-        altExp)$celda_cell_cluster,
+    zInclude <- which(tabulate(.labelsToIntegers(
+        SummarizedExperiment::colData(altExp)$celda_cell_cluster,
+        S4Vectors::metadata(altExp)$celda_parameters$K),
         S4Vectors::metadata(altExp)$celda_parameters$K) > 0)
 
     factorized <- factorizeMatrix(x = sce, useAssay = useAssay,
@@ -252,11 +253,13 @@ setMethod("celdaProbabilityMap", signature(sce = "SingleCellExperiment"),
     factorized <- factorizeMatrix(x = sce, useAssay = useAssay,
         altExpName = altExpName,
         type = c("counts", "proportion"))
-    zInclude <- which(tabulate(SummarizedExperiment::colData(
-        altExp)$celda_cell_cluster,
+    zInclude <- which(tabulate(.labelsToIntegers(
+        SummarizedExperiment::colData(altExp)$celda_cell_cluster,
+        S4Vectors::metadata(altExp)$celda_parameters$K),
         S4Vectors::metadata(altExp)$celda_parameters$K) > 0)
-    yInclude <- which(tabulate(SummarizedExperiment::rowData(
-        altExp)$celda_feature_module,
+    yInclude <- which(tabulate(.labelsToIntegers(
+        SummarizedExperiment::rowData(altExp)$celda_feature_module,
+        S4Vectors::metadata(altExp)$celda_parameters$L),
         S4Vectors::metadata(altExp)$celda_parameters$L) > 0)
 
     if (level == "cellPopulation") {

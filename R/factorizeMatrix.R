@@ -61,8 +61,9 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
         rNames <- rownames(altExp)
 
         if (celdaModel(x, altExpName = altExpName) == "celda_C") {
-            z <- as.integer(
-                SummarizedExperiment::colData(altExp)$celda_cell_cluster)
+            z <- .labelsToIntegers(
+                SummarizedExperiment::colData(altExp)$celda_cell_cluster,
+                S4Vectors::metadata(altExp)$celda_parameters$K)
             K <- S4Vectors::metadata(altExp)$celda_parameters$K
             alpha <- S4Vectors::metadata(altExp)$celda_parameters$alpha
             sampleLabel <-
@@ -79,10 +80,12 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
                 type = type)
         } else if (celdaModel(x, altExpName = altExpName) == "celda_CG") {
             K <- S4Vectors::metadata(altExp)$celda_parameters$K
-            z <- as.integer(
-                SummarizedExperiment::colData(altExp)$celda_cell_cluster)
-            y <- as.integer(
-                SummarizedExperiment::rowData(altExp)$celda_feature_module)
+            z <- .labelsToIntegers(
+                SummarizedExperiment::colData(altExp)$celda_cell_cluster,
+                S4Vectors::metadata(altExp)$celda_parameters$K)
+            y <- .labelsToIntegers(
+                SummarizedExperiment::rowData(altExp)$celda_feature_module,
+                S4Vectors::metadata(altExp)$celda_parameters$L)
             L <- S4Vectors::metadata(altExp)$celda_parameters$L
             alpha <- S4Vectors::metadata(altExp)$celda_parameters$alpha
             delta <- S4Vectors::metadata(altExp)$celda_parameters$delta
@@ -106,8 +109,9 @@ setMethod("factorizeMatrix", signature(x = "SingleCellExperiment"),
                 rNames = rNames,
                 type = type)
         } else if (celdaModel(x, altExpName = altExpName) == "celda_G") {
-            y <- as.integer(
-                SummarizedExperiment::rowData(altExp)$celda_feature_module)
+            y <- .labelsToIntegers(
+                SummarizedExperiment::rowData(altExp)$celda_feature_module,
+                S4Vectors::metadata(altExp)$celda_parameters$L)
             L <- S4Vectors::metadata(altExp)$celda_parameters$L
             delta <- S4Vectors::metadata(altExp)$celda_parameters$delta
             gamma <- S4Vectors::metadata(altExp)$celda_parameters$gamma
@@ -153,8 +157,10 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_CG"),
         counts <- .processCounts(x)
         compareCountMatrix(counts, celdaMod)
 
-        z <- as.integer(celdaClusters(celdaMod)$z)
-        y <- as.integer(celdaClusters(celdaMod)$y)
+        z <- .labelsToIntegers(celdaClusters(celdaMod)$z,
+            params(celdaMod)$K)
+        y <- .labelsToIntegers(celdaClusters(celdaMod)$y,
+            params(celdaMod)$L)
         # Sometimes, fewer clusters get returned by celda_C/G
         # Taking the max(z)/max(y) rather than
         # the original K/L will prevent errors
@@ -310,7 +316,8 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_C"),
         counts <- .processCounts(x)
         compareCountMatrix(counts, celdaMod)
 
-        z <- as.integer(celdaClusters(celdaMod)$z)
+        z <- .labelsToIntegers(celdaClusters(celdaMod)$z,
+            params(celdaMod)$K)
         # Sometimes, fewer clusters get returned by celda_C
         # Taking the max(z) rather than the
         # original K will prevent errors
@@ -417,7 +424,8 @@ setMethod("factorizeMatrix", signature(x = "ANY", celdaMod = "celda_G"),
         counts <- .processCounts(x)
         compareCountMatrix(counts, celdaMod)
 
-        y <- as.integer(celdaClusters(celdaMod)$y)
+        y <- .labelsToIntegers(celdaClusters(celdaMod)$y,
+            params(celdaMod)$L)
         # Sometimes, fewer clusters get returned by celda_G
         # Taking the max(y) rather than the original
         # L will prevent errors

@@ -76,8 +76,10 @@ if (!is.null(cellAnnotFinal)) {
   }
 }
 
-L <- max(as.integer(celdaModules(sce)))
-K <- max(as.integer(celdaClusters(sce)))
+# Labels in use, in the order in which moduleHeatmap() plots the modules
+moduleLabels <- as.character(sort(unique(celdaModules(sce))))
+L <- length(moduleLabels)
+K <- length(unique(celdaClusters(sce)))
 
 # Define tab levels
 tab3 <- "### %s {-}
@@ -170,7 +172,7 @@ Celda performs bi-clustering of features into modules and cells into subpopulati
 
 ### Module Overview {.tabset .tabset-fade}
 
-Use the tabs to select modules ranging from 1 to `r L`. Module probabilities on the 2-D embedding are scaled to range between 0 and 1. Each column on the heatmap represents a cell and each row represents a feature. Expression values for each feature are z-scored normalized across all cells after normalization. Red represents higher relative expression and blue represents lower relative expression. All cells are shown in the heatmap on the left. Only the top 100 cells with the lowest module probability and the 100 cells with the highest module probability are shown in the heatmap on the right. The column color bar displays the population assignment for each cell. 
+Use the tabs to select one of the `r L` modules. Module probabilities on the 2-D embedding are scaled to range between 0 and 1. Each column on the heatmap represents a cell and each row represents a feature. Expression values for each feature are z-scored normalized across all cells after normalization. Red represents higher relative expression and blue represents lower relative expression. All cells are shown in the heatmap on the left. Only the top 100 cells with the lowest module probability and the 100 cells with the highest module probability are shown in the heatmap on the right. The column color bar displays the population assignment for each cell. 
 
 ```{r celda_module_heatmaps, results = "asis", fig.height = 15, fig.width = 10}
 p2 <- moduleHeatmap(
@@ -197,7 +199,7 @@ for (i in seq_len(L)) {
     reducedDimName = reducedDimName,
     useAssay = useAssay,
     altExpName = altExpName,
-    modules = i
+    modules = moduleLabels[i]
   )
   
   plts <- list(p1,p2[[i]],p3[[i]])
@@ -212,7 +214,7 @@ for (i in seq_len(L)) {
   fig.list[[i]] <- fig
 }
 for (i in seq_len(L)) {
-  cat(sprintf(tab4, paste0("L", i)))
+  cat(sprintf(tab4, paste0("L", moduleLabels[i])))
   print(fig.list[[i]])
   cat(space)
 }
@@ -229,7 +231,7 @@ if (tail(grids, 1) != L) {
 }
 
 for (i in seq.int(1, length(grids) - 1)) {
-  modules <- seq(grids[i] + 1, grids[i + 1])
+  modules <- moduleLabels[seq(grids[i] + 1, grids[i + 1])]
   if (length(modules) > 1) {
     label <- paste0("L", modules[1], "-", "L", modules[length(modules)])
   } else {

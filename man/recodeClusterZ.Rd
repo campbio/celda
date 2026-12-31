@@ -12,14 +12,11 @@ recodeClusterZ(sce, from, to, altExpName = "featureSubset")
 \code{celda_cell_cluster} in
 \code{\link[SummarizedExperiment]{colData}(altExp(sce, altExpName))}.}
 
-\item{from}{Numeric vector. Unique values in the range of
-\code{seq(max(as.integer(celdaClusters(sce, altExpName = altExpName))))}
-that correspond to the original cluster
-labels in \code{sce}.}
+\item{from}{Numeric vector. Unique cluster labels in
+\code{celdaClusters(sce, altExpName = altExpName)} to change.}
 
-\item{to}{Numeric vector. Unique values in the range of
-\code{seq(max(as.integer(celdaClusters(sce, altExpName = altExpName))))}
-that correspond to the new cluster labels.}
+\item{to}{Numeric vector. The new label for each label in \code{from}. Must
+have the same labels as \code{from}, in another order.}
 
 \item{altExpName}{The name for the \link[SingleCellExperiment]{altExp} slot
 to use. Default "featureSubset".}

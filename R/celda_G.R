@@ -759,8 +759,9 @@ setMethod("celda_G",
 
     counts <- SummarizedExperiment::assay(sce, i = useAssay)
     counts <- .processCounts(counts)
-    y <- as.integer(SummarizedExperiment::rowData(sce)$celda_feature_module)
     L <- S4Vectors::metadata(sce)$celda_parameters$L
+    y <- .labelsToIntegers(
+        SummarizedExperiment::rowData(sce)$celda_feature_module, L)
     beta <- S4Vectors::metadata(sce)$celda_parameters$beta
     delta <- S4Vectors::metadata(sce)$celda_parameters$delta
     gamma <- S4Vectors::metadata(sce)$celda_parameters$gamma
