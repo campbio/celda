@@ -107,7 +107,7 @@ fitOf <- function(x) {
       as.integer(altExp(x)$celda_cell_cluster)
     ))
   }
-  list(x@finalLogLik, as.integer(celdaClusters(x)$z))
+  list(bestLogLikelihood(x), as.integer(celdaClusters(x)$z))
 }
 
 # The worst and the best of four one-model lists that differ only in the seed
@@ -262,6 +262,13 @@ test_that("appendCeldaList keeps the settings the lists share", {
   expect_identical(settings$seed, NA)
 })
 
+test_that("appendCeldaList treats NULL and empty paramsFixed alike", {
+  noneFixed <- gridList(quickGrid(paramsFixed = NULL))
+  emptyFixed <- gridList(quickGrid(paramsFixed = list()))
+  expect_no_warning(both <- appendCeldaList(noneFixed, emptyFixed))
+  expect_null(both@celdaGridSearchParameters$paramsFixed)
+})
+
 # GitHub issue #547: the perplexity rows must match the selected models
 test_that("perplexity follows the selected models", {
   sce <- quickGrid(
@@ -386,6 +393,20 @@ test_that("settings match those of a direct call to the model", {
     celda_CG(gsSim, K = 3, L = 4, algorithm = "Gibbs", maxIter = 1,
       nchains = 1, verbose = FALSE)
   )
+})
+
+test_that("settings that differ between appended lists are recorded as NA", {
+  expect_warning(
+    appended <- appendCeldaList(
+      gridList(quickGrid(paramsFixed = list(algorithm = "EM"))),
+      gridList(quickGrid(paramsFixed = list(algorithm = "Gibbs")))
+    ),
+    "different 'paramsFixed': algorithm"
+  )
+  sce <- celdatosce(appended, as.matrix(counts(altExp(gsSim))))
+  settings <- modelSettings(selectBestModel(sce))
+  expect_identical(settings$algorithm, NA)
+  expect_identical(settings$zInitialize, "split")
 })
 
 test_that("settings that aren't known are left as NULL", {

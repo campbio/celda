@@ -163,7 +163,7 @@ appendCeldaList <- function(list1, list2) {
   merged <- settings1
   merged[.differentSettings(settings1, settings2)] <- NA
   merged$model <- model
-  # Only grid searches have these two
+  # Only grid searches have 'paramsTest' and 'paramsFixed'
   if (!is.null(settings1$paramsTest) && !is.null(settings2$paramsTest)) {
     tested <- names(settings1$paramsTest)
     names(tested) <- tested
@@ -171,9 +171,9 @@ appendCeldaList <- function(list1, list2) {
       union(settings1$paramsTest[[i]], settings2$paramsTest[[i]])
     })
   }
-  if (length(fixed1) > 0 || length(fixed2) > 0) {
-    merged$paramsFixed <- fixed1
-    merged$paramsFixed[differentFixed] <- NA
+  if ("paramsFixed" %in% names(merged)) {
+    fixed1[differentFixed] <- NA
+    merged["paramsFixed"] <- list(if (length(fixed1) > 0) fixed1)
   }
   merged
 }
