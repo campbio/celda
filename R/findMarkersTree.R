@@ -25,8 +25,9 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  of features (e.g. gene modules) and user wishes to expand tree results to
 #'  individual features (e.g. score individual genes within marker gene
 #'  modules). Row names should be individual feature names.
-#' @param celda A \emph{celda_CG} or \emph{celda_C} object.
-#'  Counts matrix has to be provided as well.
+#' @param celda A \emph{celda_CG} model. Its modules are used as features and
+#'  its cell clusters as classes. Counts matrix has to be provided as well.
+#'  For other clusterings, use \code{features} and \code{class}.
 #' @param seurat A seurat object. Note that the seurat functions
 #' \emph{RunPCA} and \emph{FindClusters} must have been run on the object.
 #' @param threshold Numeric between 0 and 1. The threshold for the oneoff
@@ -152,19 +153,10 @@ findMarkersTree <- function(features,
                             altSplitThreshold = 0.6) {
   
   if(methods::hasArg(celda)){
-    #check that counts matrix is provided 
-    if(!methods::hasArg(counts)){
-      stop("Please provide counts matrix in addition to celda object.")
-    }
-    
-    #factorize matrix (proportion of each module in each cell)
-    features <- celda::factorizeMatrix(counts, celda)$proportions$cell
-    
-    #get class labels
-    class <- celda@clusters$z
-    
-    #get feature labels
-    featureLabels <- paste0('L',celda@clusters$y)
+    input <- .celdaTreeInput(celda, counts)
+    features <- input$features
+    class <- input$class
+    featureLabels <- input$featureLabels
   }
   else if(methods::hasArg(seurat)){
     #get counts matrix from seurat object
@@ -733,6 +725,28 @@ findMarkersTree <- function(features,
     # Final return
     return(tree)
   }
+}
+
+# Get the features (the proportion of each module in each cell), the cell
+# cluster labels and the module label of each gene from a celda_CG model
+.celdaTreeInput <- function(celda, counts) {
+  if (!methods::is(celda, "celda_CG")) {
+    stop("'celda' must be a celda_CG model. For other clusterings, use ",
+         "'features' and 'class', with the labels from celdaClusters().",
+         call. = FALSE)
+  }
+  if (missing(counts)) {
+    stop("Please provide counts matrix in addition to celda object.",
+         call. = FALSE)
+  }
+  clusters <- celdaClusters(celda)
+  factorized <- factorizeMatrix(counts, celda, type = "proportion")
+  list(
+    features = factorized$proportions$cell,
+    class = clusters$z,
+    # factorizeMatrix() names modules by their integer codes
+    featureLabels = paste0("L", as.integer(clusters$y))
+  )
 }
 
 # Convert cluster labels to a factor without unused levels. Levels are in

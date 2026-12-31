@@ -996,3 +996,55 @@ test_that("a metacluster can have the same name as a cluster", {
   expect_identical(firstCell(tree$metaclusterLabels),
                    firstCell(auto$metaclusterLabels))
 })
+
+test_that("findMarkersTree accepts celda_CG models with factor labels", {
+  # Issue 507: fitted models have factor labels, which stopped with an error
+  # with metaclusters. The bundled model has integer labels.
+  data(celdaCGSim, celdaCGMod, package = "celda", envir = environment())
+  counts <- celdaCGSim$counts
+  factorModel <- celdaCGMod
+  factorModel@clusters <- lapply(celdaCGMod@clusters, factor)
+
+  clusters <- seq_len(params(celdaCGMod)$K)
+  metaclusters <- list(A = clusters[1:2], B = clusters[-(1:2)])
+  metaclusterArguments <- list(
+    automatic = list(),
+    explicit = list(metaclusters = metaclusters),
+    none = list(autoMetaclusters = FALSE)
+  )
+  for (arguments in metaclusterArguments) {
+    arguments$counts <- counts
+    expected <- do.call(.quietTree, c(arguments, celda = celdaCGMod))
+    expect_no_error(
+      tree <- do.call(.quietTree, c(arguments, celda = factorModel))
+    )
+    expect_identical(tree, expected)
+  }
+
+  # Trees with metaclusters give rules for the genes of each module
+  tree <- .quietTree(counts = counts, celda = celdaCGMod)
+  modules <- paste0("L", celdaClusters(celdaCGMod)$y)
+  for (rules in tree$rules) {
+    expect_true(all(c("gene", "geneAUC") %in% names(rules)))
+    expect_identical(modules[match(rules$gene, rownames(counts))],
+                     rules$feature)
+  }
+})
+
+test_that("findMarkersTree rejects input that is not a celda_CG model", {
+  data(celdaCSim, celdaCMod, celdaGSim, celdaGMod, sceCeldaCG,
+       package = "celda", envir = environment())
+  message <- "'celda' must be a celda_CG model"
+  expect_error(findMarkersTree(counts = celdaCSim$counts, celda = celdaCMod),
+               message)
+  expect_error(findMarkersTree(counts = celdaGSim$counts, celda = celdaGMod),
+               message)
+  # The message comes before the one about missing counts
+  expect_error(findMarkersTree(celda = sceCeldaCG), message)
+})
+
+test_that("findMarkersTree needs counts with a celda_CG model", {
+  data(celdaCGMod, package = "celda", envir = environment())
+  expect_error(findMarkersTree(celda = celdaCGMod),
+               "Please provide counts matrix")
+})

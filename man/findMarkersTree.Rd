@@ -46,8 +46,9 @@ of features (e.g. gene modules) and user wishes to expand tree results to
 individual features (e.g. score individual genes within marker gene
 modules). Row names should be individual feature names.}
 
-\item{celda}{A \emph{celda_CG} or \emph{celda_C} object.
-Counts matrix has to be provided as well.}
+\item{celda}{A \emph{celda_CG} model. Its modules are used as features and
+its cell clusters as classes. Counts matrix has to be provided as well.
+For other clusterings, use \code{features} and \code{class}.}
 
 \item{seurat}{A seurat object. Note that the seurat functions
 \emph{RunPCA} and \emph{FindClusters} must have been run on the object.}
