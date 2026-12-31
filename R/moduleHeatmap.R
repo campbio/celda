@@ -55,7 +55,8 @@
 #'  cells. Default "proportion".
 #' @param transformationFun Function. Passed to \link{normalizeCounts} if
 #'  \code{normalizedCounts} is \code{NA} or \code{NULL}. Applies a
-#'  transformation such as \link{sqrt}, \link{log}, \link{log2}, \link{log10}, or \link{log1p}.
+#'  transformation such as \link{sqrt}, \link{log}, \link{log2}, \link{log10},
+#'  or \link{log1p}.
 #'  If \code{NULL}, no transformation will be applied. Occurs after
 #'  normalization. Default \link{sqrt}.
 #' @param scaleRow Function. Which function to use to scale each individual

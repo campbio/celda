@@ -23,9 +23,10 @@ Default 0.}
 Default TRUE.}
 }
 \value{
-List. The `index` variable provides the top `n` row (feature) indices
- contributing the most to each column (cell). The `names` variable provides
- the rownames corresponding to these indexes.
+List. The `index` variable is a list with the top `n` row (feature)
+ indices contributing the most to each column (cell). The `names` variable
+ is a list with the rownames corresponding to these indexes. Both are `NA`
+ for a column without values above `threshold`.
 }
 \description{
 topRank() can quickly identify the top `n` rows for each column

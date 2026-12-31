@@ -12,9 +12,10 @@
 #'  Default 0.
 #' @param decreasing Logical. Specifies if the rank should be decreasing.
 #'  Default TRUE.
-#' @return List. The `index` variable provides the top `n` row (feature) indices
-#'  contributing the most to each column (cell). The `names` variable provides
-#'  the rownames corresponding to these indexes.
+#' @return List. The `index` variable is a list with the top `n` row (feature)
+#'  indices contributing the most to each column (cell). The `names` variable
+#'  is a list with the rownames corresponding to these indexes. Both are `NA`
+#'  for a column without values above `threshold`.
 #' @examples
 #' data(sampleCells)
 #' topRanksPerCell <- topRank(sampleCells, n = 5)
@@ -36,39 +37,25 @@ topRank <- function(matrix,
     vAboveThresh <- sum(v > thresh)
     nToSelect <- min(vAboveThresh, n)
 
-    h <- NA
+    h <- NA_integer_
     if (nToSelect > 0) {
       h <- utils::head(order(v, decreasing = decreasing), nToSelect)
     }
     return(h)
   }
 
-  # Parse top ranked indices from matrix
-  topIx <-
-    base::apply(matrix, margin, .topFunction, thresh = threshold, n = n)
-
-  # Convert to list if apply converted to a matrix because all
-  # elements had the same length
-  if (is.matrix(topIx)) {
-    topIx <- lapply(seq(ncol(topIx)), function(i) {
-      topIx[, i]
-    })
-    names(topIx) <- dimnames(matrix)[[margin]]
-  }
+  # Parse top ranked indices from matrix. Always a list, with one element for
+  # each ranked column (or row).
+  topIx <- base::apply(matrix, margin, .topFunction, thresh = threshold,
+    n = n, simplify = FALSE)
 
   # Parse names from returned margin
   oppositeMargin <-
     ifelse(margin - 1 > 0, margin - 1, length(dim(matrix)))
   topNames <- NULL
   namesToParse <- dimnames(matrix)[[oppositeMargin]]
-  if (!is.null(namesToParse) & all(!is.na(topIx))) {
-    topNames <- lapply(
-      seq(length(topIx)),
-      function(i) {
-        ifelse(is.na(topIx[[i]]), NA, namesToParse[topIx[[i]]])
-      }
-    )
-    names(topNames) <- names(topIx)
+  if (!is.null(namesToParse)) {
+    topNames <- lapply(topIx, function(ix) namesToParse[ix])
   }
 
   return(list(index = topIx, names = topNames))
