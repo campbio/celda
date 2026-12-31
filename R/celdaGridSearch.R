@@ -735,8 +735,43 @@ setMethod("selectBestModel", signature(x = "celdaList"),
 }
 
 
+# Settings of the model in row 'ix'. celdaGridSearch() stores only the
+# arguments it was called with, so take the model's other settings from
+# 'runParams', then 'paramsFixed', then the model's defaults (#496).
+.modelSettings <- function(celdaList, ix) {
+  settings <- celdaList@celdaGridSearchParameters
+  settings$model <- class(resList(celdaList)[[ix]])[1]
+  runs <- runParams(celdaList)
+  # recursiveSplitCell() and recursiveSplitModule() choose these themselves
+  # and have no 'chain' column. Without 'maxIter' the search arguments were
+  # never recorded, so the defaults may not be what was used.
+  if (!"chain" %in% colnames(runs) || is.null(settings$maxIter)) {
+    return(settings)
+  }
+  defaults <- formals(paste0(".", settings$model))
+  fixed <- settings$paramsFixed
+  choices <- c("algorithm", "zInitialize", "yInitialize")
+  others <- c("stopIter", "splitOnIter", "splitOnLast", "zInit", "yInit")
+  for (i in intersect(c(choices, others), names(defaults))) {
+    value <- if (i %in% colnames(runs)) {
+      runs[ix, i]
+    } else if (i %in% names(fixed)) {
+      fixed[[i]]
+    } else {
+      eval(defaults[[i]])
+    }
+    # NA marks a setting that differed between appended lists
+    if (i %in% choices && !anyNA(value)) {
+      value <- match.arg(value, eval(defaults[[i]]))
+    }
+    settings[i] <- list(value)
+  }
+  settings
+}
+
+
 .subsetCeldaListSCE <- function(x, ix) {
-    cgsparam <- x@metadata$celda_grid_search@celdaGridSearchParameters
+    cgsparam <- .modelSettings(x@metadata$celda_grid_search, ix)
     if (cgsparam$model == "celda_C") {
         x <- .createSCEceldaC(celdaCMod =
                 x@metadata$celda_grid_search@resList[[ix]],
@@ -751,7 +786,7 @@ setMethod("selectBestModel", signature(x = "celdaList"),
             nchains = cgsparam$nchains,
             zInitialize = cgsparam[["zInitialize"]],
             zInit = cgsparam[["zInit"]],
-            logfile = cgsparam$logfile,
+            logfile = cgsparam[["logfile"]],
             verbose = cgsparam$verbose)
     } else if (cgsparam$model == "celda_G") {
         x <- .createSCEceldaG(celdaGMod =
@@ -766,7 +801,7 @@ setMethod("selectBestModel", signature(x = "celdaList"),
             nchains = cgsparam$nchains,
             yInitialize = cgsparam[["yInitialize"]],
             yInit = cgsparam[["yInit"]],
-            logfile = cgsparam$logfile,
+            logfile = cgsparam[["logfile"]],
             verbose = cgsparam$verbose)
     } else if (cgsparam$model == "celda_CG") {
         x <- .createSCEceldaCG(celdaCGMod =
@@ -784,7 +819,7 @@ setMethod("selectBestModel", signature(x = "celdaList"),
             yInitialize = cgsparam[["yInitialize"]],
             zInit = cgsparam[["zInit"]],
             yInit = cgsparam[["yInit"]],
-            logfile = cgsparam$logfile,
+            logfile = cgsparam[["logfile"]],
             verbose = cgsparam$verbose)
     } else {
         stop("S4Vectors::metadata(altExp(x, altExpName))$celda_grid_search@",

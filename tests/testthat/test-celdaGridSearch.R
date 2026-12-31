@@ -330,3 +330,68 @@ test_that("log file names contain the seed of the chain once", {
     "Celda_index-4_chain-2_K-4_seed-12346_log.txt"
   ))
 })
+
+# GitHub issue #496: these settings were NULL for a model selected from a
+# grid search
+chainSettings <- c("algorithm", "stopIter", "splitOnIter", "splitOnLast",
+  "zInitialize", "yInitialize", "zInit", "yInit", "logfile")
+
+test_that("the selected model's own settings are recorded", {
+  zInit <- rep(1:3, length.out = ncol(gsSim))
+  sce <- quickGrid(
+    paramsTest = list(K = 3, stopIter = 1:2),
+    paramsFixed = list(
+      algorithm = "Gibbs",
+      zInitialize = "predefined",
+      zInit = zInit
+    )
+  )
+  settings <- modelSettings(subsetCeldaList(sce, list(stopIter = 2)))
+  # From paramsTest
+  expect_equal(settings$stopIter, 2)
+  # From paramsFixed
+  expect_identical(settings$algorithm, "Gibbs")
+  expect_identical(settings$zInitialize, "predefined")
+  expect_identical(settings$zInit, zInit)
+  # Defaults
+  expect_equal(settings$splitOnIter, 10)
+  expect_true(settings$splitOnLast)
+  # Was the prefix, matched partially
+  expect_null(settings$logfile)
+})
+
+test_that("settings match those of a direct call to the model", {
+  expectSameSettings <- function(gridSearch, direct) {
+    selected <- modelSettings(selectBestModel(gridSearch))
+    direct <- modelSettings(direct)
+    shared <- intersect(chainSettings, names(direct))
+    expect_gt(length(shared), 0)
+    expect_identical(selected[shared], direct[shared])
+  }
+  expectSameSettings(
+    quickGrid(),
+    celda_C(gsSim, K = 3, maxIter = 1, nchains = 1, verbose = FALSE)
+  )
+  expectSameSettings(
+    quickGrid(model = "celda_G", paramsTest = list(L = 4)),
+    celda_G(gsSim, L = 4, maxIter = 1, nchains = 1, verbose = FALSE)
+  )
+  # A shortened choice is recorded in full
+  expectSameSettings(
+    quickGrid(
+      model = "celda_CG",
+      paramsTest = list(K = 3, L = 4),
+      paramsFixed = list(algorithm = "G")
+    ),
+    celda_CG(gsSim, K = 3, L = 4, algorithm = "Gibbs", maxIter = 1,
+      nchains = 1, verbose = FALSE)
+  )
+})
+
+test_that("settings that aren't known are left as NULL", {
+  # recursiveSplitModule() chooses these itself, so they aren't the defaults
+  sce <- recursiveSplitModule(gsSim, initialL = 2, maxL = 4, verbose = FALSE)
+  settings <- modelSettings(subsetCeldaList(sce, list(L = 3)))
+  expect_null(settings$stopIter)
+  expect_null(settings$yInitialize)
+})
