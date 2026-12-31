@@ -45,3 +45,37 @@ test_that("moduleHeatmap accepts one moduleLabel per module (#503)", {
   expect_error(.heatmaps(featureModule = 1:3, moduleLabel = c("A", "B")),
                "Invalid 'moduleLabel' length")
 })
+
+test_that("moduleHeatmap uses normalizedCounts (#504)", {
+  .shown <- function(normalizedCounts) {
+    moduleHeatmap(sceCeldaCG, featureModule = 1,
+                  normalizedCounts = normalizedCounts)@matrix
+  }
+  counts <- counts(altExp(sceCeldaCG))
+  norm <- normalizeCounts(counts, normalize = "proportion",
+                          transformationFun = sqrt)
+  expected <- moduleHeatmap(sceCeldaCG, featureModule = 1)@matrix
+  for (input in list(norm, methods::as(norm, "dgCMatrix"), NULL, NA)) {
+    shown <- NULL
+    expect_no_error(shown <- .shown(input))
+    expect_equal(shown, expected)
+  }
+
+  # The matrix that is given is the one that is plotted
+  other <- normalizeCounts(counts, normalize = "proportion",
+                           transformationFun = log1p)
+  shown <- NULL
+  expect_no_error(shown <- .shown(other))
+  expect_equal(
+    shown,
+    moduleHeatmap(sceCeldaCG, featureModule = 1,
+                  transformationFun = log1p)@matrix
+  )
+  expect_false(isTRUE(all.equal(shown, expected)))
+
+  # Rows and columns are used by position, so they have to match
+  message <- "'normalizedCounts' must have the same row and column names"
+  expect_error(.shown(norm[rev(seq_len(nrow(norm))), ]), message)
+  expect_error(.shown(norm[, rev(seq_len(ncol(norm)))]), message)
+  expect_error(.shown(unname(norm)), message)
+})
