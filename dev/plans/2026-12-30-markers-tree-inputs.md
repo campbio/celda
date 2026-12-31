@@ -394,7 +394,8 @@ points, checked against the code (it reviewed the first draft and prototype):
 test:
 - A v5 object without a data layer but with `scale.data` was analysed on its
   scaled values, because Seurat searches for layer names by pattern. v5 assays
-  are now asked for `"^data"` (#470).
+  are now asked for `"^data($|\\.)"`, which finds only `data` and its split
+  layers (#470).
 - A cluster listed in two metaclusters stopped the run. It stays in the first
   one again, as before this PR (#508).
 - Large round cluster numbers such as 100000 didn't match the labels, because

@@ -1244,6 +1244,17 @@ test_that("findMarkersTree does not use scaled data as normalized data", {
                "no normalized data")
 })
 
+test_that("findMarkersTree ignores other Seurat layers named like data", {
+  seurat <- .seuratFixture("v5")
+  expected <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  seurat[["RNA"]]$data_raw <- seurat[["RNA"]]$counts
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
+  )
+  expect_identical(tree, expected)
+})
+
 test_that("plotMarkerHeatmap does not need featureLabels for genes", {
   # Issue 509: `==` was used instead of an assignment
   fixture <- .fourClassFixture()

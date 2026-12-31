@@ -757,12 +757,13 @@ findMarkersTree <- function(features,
   }
   # GetAssayData() stops for several data layers. Without a data layer it
   # warns and returns an empty matrix. In v5 assays it searches for the layer
-  # by pattern, and "data" alone would also find "scale.data".
+  # by pattern, and "data" alone would also find "scale.data". Split layers
+  # are named "data.<name>".
   isV3 <- methods::is(seurat[["RNA"]], "Assay")
   counts <- tryCatch(
     suppressWarnings(
       Seurat::GetAssayData(seurat, assay = "RNA",
-                           layer = if (isV3) "data" else "^data")
+                           layer = if (isV3) "data" else "^data($|\\.)")
     ),
     error = function(e) {
       if (!grepl("multiple layers", conditionMessage(e))) {
