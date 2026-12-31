@@ -430,7 +430,7 @@ setMethod("moduleHeatmap",
 
     uniquezToPlot <- sort(unique(zToPlot))
     # One color for each cluster in use, as in the other plots
-    clusters <- sort(unique(z))
+    clusters <- .usedLabels(z)
     ccols <- distinctColors(length(clusters))[match(uniquezToPlot, clusters)]
     names(ccols) <- uniquezToPlot
 

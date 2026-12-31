@@ -156,6 +156,14 @@ normalizeCounts <- function(counts,
 }
 
 
+# The labels in use, in the order of .labelsToIntegers(). Plots give each of
+# them a color in this order.
+.usedLabels <- function(labels) {
+  used <- levels(droplevels(as.factor(labels)))
+  used[order(.labelsToIntegers(factor(used, levels = used)))]
+}
+
+
 # Change labels with the mapping from 'from' to 'to'. The result has all levels
 # in number order, also those without a cell or feature.
 .recodeLabels <- function(labels, from, to) {

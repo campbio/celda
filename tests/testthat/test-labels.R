@@ -233,6 +233,23 @@ test_that("moduleHeatmap gives every cluster its own color", {
   }
 })
 
+test_that("all plots use the same colors when levels are in text order", {
+  sce <- sceCeldaC
+  z <- as.character(celdaClusters(sce))
+  suppressMessages(celdaClusters(sce) <- z)
+  reducedDim(altExp(sce), "dims") <- .dims(sce)
+  expected <- stats::setNames(distinctColors(10), 1:10)
+  plot <- plotDimReduceCluster(sce, "dims")
+  expect_identical(ggplot2::layer_data(plot)$colour, unname(expected[z]))
+  violin <- plotCeldaViolin(sce, features = rownames(altExp(sce))[1],
+    plotDots = FALSE)
+  expect_identical(unique(ggplot2::layer_data(violin)$fill),
+    unname(expected))
+  expect_identical(.usedLabels(celdaClusters(sce)), as.character(1:10))
+  expect_identical(.usedLabels(factor(c("b", "a"), levels = c("b", "a", "c"))),
+    c("b", "a"))
+})
+
 test_that("plotDimReduceCluster highlights the cluster asked for", {
   for (sce in list(kept$celda_CG, dropped$celda_CG)) {
     reducedDim(altExp(sce), "dims") <- .dims(sce)
