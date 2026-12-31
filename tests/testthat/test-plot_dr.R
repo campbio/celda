@@ -142,3 +142,14 @@ test_that("plotDimReduceModule allows unknown and repeated modules (#501)", {
   expect_equal(levels(data$facet), c("L1", "L2"))
   expect_error(.modulePlotData(moduleProbability, "99"), "do not exist")
 })
+
+test_that("plotDimReduceModule rescales a constant module to 0 (#502)", {
+  for (value in c(0, 0.5)) {
+    moduleProbability["L2", ] <- value
+    data <- .modulePlotData(moduleProbability)
+    expect_equal(data$Expression[data$facet == "L2"], rep(0, 4))
+    # The other modules still span 0 to 1
+    expect_equal(range(data$Expression[data$facet == "L1"]), c(0, 1))
+    expect_equal(range(data$Expression[data$facet == "L3"]), c(0, 1))
+  }
+})

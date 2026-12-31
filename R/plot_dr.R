@@ -840,7 +840,11 @@ setMethod("plotDimReduceModule",
   if (rescale == TRUE) {
     for (x in seq(nrow(matrix))) {
       matrix[x, ] <- matrix[x, ] - min(matrix[x, ])
-      matrix[x, ] <- matrix[x, ] / max(matrix[x, ])
+      # A module with the same probability in every cell stays at 0
+      rowMax <- max(matrix[x, ])
+      if (isTRUE(rowMax > 0)) {
+        matrix[x, ] <- matrix[x, ] / rowMax
+      }
       varLabel <- "Scaled Probability"
     }
   } else {
