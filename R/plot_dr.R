@@ -849,13 +849,13 @@ setMethod("plotDimReduceModule",
 
   rownames(matrix) <- gsub("L", "", rownames(matrix))
   if (!is.null(modules)) {
-    if (length(rownames(matrix)[rownames(matrix) %in% modules]) < 1) {
+    # Match by name, as numbers would select rows by position
+    modules <- unique(as.character(modules))
+    modules <- modules[modules %in% rownames(matrix)]
+    if (length(modules) < 1) {
       stop("All modules selected do not exist in the model.")
     }
-    matrix <-
-      matrix[which(rownames(matrix) %in% modules), , drop = FALSE]
-    matrix <-
-      matrix[match(rownames(matrix), modules), , drop = FALSE]
+    matrix <- matrix[modules, , drop = FALSE]
   }
 
   rownames(matrix) <- paste0("L", rownames(matrix))
