@@ -19,6 +19,54 @@
   `class` with a single cluster now gives a clear error (#548).
 * `plotMarkerHeatmap()` no longer needs `featureLabels` when the tree's
   features are rows of the counts matrix, such as genes (#509).
+* `selectBestModel()` and `subsetCeldaList()` could return the wrong model
+  from a list made with `appendCeldaList()`, because the `index` values in
+  `runParams()` repeated. They now return the right one, also for lists saved
+  by older versions. `appendCeldaList()` now numbers the models from 1, keeps
+  the search settings so that `celdatosce()` works on the result, and keeps
+  perplexity when both lists have it from the same counts and number of
+  resamplings. It stops with a clear error when the lists hold different
+  model types or `runParams()` columns, and warns when their `paramsFixed`
+  differ (#514).
+* `plotGridSearchPerplexity()` and `plotRPC()` now show the right perplexity
+  after `selectBestModel()` or `subsetCeldaList()`, which kept the values of
+  all the models. For results saved after selecting models with an older
+  version, run `resamplePerplexity()` again (#547).
+* `celdaGridSearch()` with more than one core no longer leaves a closed
+  cluster registered with foreach, which made a later `%dopar%` loop fail.
+  Log file names no longer end in `_Seed-NULL`; the chain's seed was already
+  in the name (#495).
+* `subsetCeldaList()` and `selectBestModel()` on `celdaGridSearch()` results
+  now record the algorithm, stopping, splitting and initialization settings
+  of the selected model in `celda_parameters`. They were `NULL` (#496).
+* `reorderCelda()` with an `altExpName` other than "featureSubset" no longer
+  stops with an error, or numbers the clusters and modules in the wrong
+  order when "featureSubset" holds another model (#497). Which cells and
+  features are grouped together was not affected.
+* `moduleHeatmap()` now plots the modules of the model in `altExpName`. It
+  took the list of modules from "featureSubset", and stopped with an error
+  when that altExp didn't exist (#498).
+* `celdaProbabilityMap()` for `celda_C()` results now uses the model in
+  `altExpName`. It could show the probabilities of the model in
+  "featureSubset", and stopped with an error when that altExp didn't exist
+  (#499).
+* `clusterProbability()` now works for `celda_G()` results with sparse
+  counts, which include every fit on a plain matrix. It stopped with "'x'
+  must be numeric or complex" (#492).
+* `factorizeMatrix()`, `perplexity()` and `clusterProbability()` now work
+  after all cells of a sample are removed from a fitted
+  SingleCellExperiment, and so do `celdaProbabilityMap()` and, for
+  `celda_CG()` results, `moduleHeatmap()`, `celdaUmap()` and `celdaTsne()`.
+  The sample names in `factorizeMatrix()` now follow the current sample
+  labels. After labels were changed with `sampleLabel()`, it could show the
+  wrong names (#542).
+* `factorizeMatrix()` no longer stops with "Division by 0" when a module is
+  empty, or with "'x' must be an array of at least two dimensions" when only
+  one module or cell population has members. An empty module has a column of
+  zeros. `perplexity()` and `reorderCelda()` had the same problem (#493).
+* `resamplePerplexity()` now checks `numResample` when `doResampling = TRUE`,
+  and ignores it otherwise. It did the opposite. A value that isn't a whole
+  number, such as 2.5, now gives an error (#494).
 * `celda_C()` no longer stops with an error when it tries a split and every
   cell population has fewer than three cells. `celda_CG()` no longer fails,
   which could abort the R session, when every module has fewer than three

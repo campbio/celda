@@ -250,7 +250,7 @@ cgs <- celdaGridSearch(simsce,
     verbose = FALSE,
     bestOnly = FALSE)
 
-cgs <- resamplePerplexity(cgs, celdaList = cgs, resample = 2)
+cgs <- resamplePerplexity(cgs, doResampling = TRUE, numResample = 2)
 
 cgsK5L10 <- subsetCeldaList(cgs, params = list(K = 5, L = 10))
 

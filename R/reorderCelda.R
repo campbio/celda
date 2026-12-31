@@ -139,7 +139,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
             useAssay = useAssay,
             altExpName = altExpName,
             type = "posterior")
-        uniqueZ <- sort(unique(celdaClusters(sce)))
+        uniqueZ <- sort(unique(celdaClusters(sce, altExpName)))
         d <- .cosineDist(fm$posterior$module[, uniqueZ])
         h <- stats::hclust(d, method = method)
         sce <- recodeClusterZ(sce,
@@ -175,7 +175,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
             useAssay = useAssay,
             altExpName = altExpName,
             type = "posterior")
-        uniqueY <- sort(unique(celdaModules(sce)))
+        uniqueY <- sort(unique(celdaModules(sce, altExpName)))
         cs <- prop.table(t(fm$posterior$cell[uniqueY, ]), 2)
         d <- .cosineDist(cs)
         h <- stats::hclust(d, method = method)
@@ -226,7 +226,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
             useAssay = useAssay,
             altExpName = altExpName,
             type = "posterior")
-        uniqueZ <- sort(unique(celdaClusters(sce)))
+        uniqueZ <- sort(unique(celdaClusters(sce, altExpName)))
         d <- .cosineDist(fm$posterior$cellPopulation[, uniqueZ])
         h <- stats::hclust(d, method = method)
         sce <- recodeClusterZ(sce,
@@ -245,7 +245,7 @@ setMethod("reorderCelda", signature(x = "matrix", celdaMod = "celda_G"),
             useAssay = useAssay,
             altExpName = altExpName,
             type = "posterior")
-        uniqueY <- sort(unique(celdaModules(sce)))
+        uniqueY <- sort(unique(celdaModules(sce, altExpName)))
         cs <- prop.table(t(fm$posterior$cellPopulation[uniqueY, ]), 2)
         d <- .cosineDist(cs)
         h <- stats::hclust(d, method = method)

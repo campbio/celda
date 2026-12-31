@@ -175,7 +175,7 @@ setMethod("celdaProbabilityMap", signature(sce = "SingleCellExperiment"),
         S4Vectors::metadata(altExp)$celda_parameters$K) > 0)
 
     factorized <- factorizeMatrix(x = sce, useAssay = useAssay,
-        type = "proportion")
+        altExpName = altExpName, type = "proportion")
 
     samp <- factorized$proportions$sample[zInclude, , drop = FALSE]
     col1 <- grDevices::colorRampPalette(c("white",

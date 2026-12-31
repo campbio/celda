@@ -7,17 +7,24 @@
 appendCeldaList(list1, list2)
 }
 \arguments{
-\item{list1}{A celda_list object}
+\item{list1}{A celdaList object}
 
-\item{list2}{A celda_list object to be joined with list_1}
+\item{list2}{A celdaList object to be joined with \code{list1}. A warning is
+given if the lists were run with different \code{paramsFixed} in
+\link{celdaGridSearch}.}
 }
 \value{
 A celdaList object. This object contains all resList entries and
- runParam records from both lists.
+ runParam records from both lists. The models are numbered again from 1 in
+ the \code{index} column of \link{runParams}. Perplexity is kept if both
+ lists have it, were run on the same counts, and used the same number of
+ resamplings. Otherwise it is removed, and can be calculated again with
+ \link{resamplePerplexity}.
 }
 \description{
 Returns a single celdaList representing the combination of two
- provided celdaList objects.
+ provided celdaList objects. Both lists must contain the same type of celda
+ model and have the same columns in \link{runParams}.
 }
 \examples{
 data(celdaCGGridSearchRes)
