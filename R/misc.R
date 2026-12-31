@@ -109,9 +109,19 @@ appendCeldaList <- function(list1, list2) {
     countChecksum = countChecksum(list1),
     perplexity = newPerplexity,
     celdaGridSearchParameters = .mergeSettings(
-      list1@celdaGridSearchParameters, list2@celdaGridSearchParameters, models
+      .searchSettings(list1), .searchSettings(list2), models
     )
   )
+}
+
+
+# Settings recorded by celdaGridSearch(). Lists saved before May 2020 don't
+# have the slot.
+.searchSettings <- function(celdaList) {
+  if (!methods::.hasSlot(celdaList, "celdaGridSearchParameters")) {
+    return(list())
+  }
+  celdaList@celdaGridSearchParameters
 }
 
 

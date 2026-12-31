@@ -416,3 +416,21 @@ test_that("settings that aren't known are left as NULL", {
   expect_null(settings$stopIter)
   expect_null(settings$yInitialize)
 })
+
+test_that("appendCeldaList works on lists without recorded settings (#514)", {
+  data(celdaCGGridSearchRes, envir = environment())
+  # Lists saved before May 2020 don't have this slot at all
+  old <- celdaCGGridSearchRes
+  attr(old, "celdaGridSearchParameters") <- NULL
+  expect_false(methods::.hasSlot(old, "celdaGridSearchParameters"))
+
+  n <- length(resList(old))
+  for (other in list(old, celdaCGGridSearchRes)) {
+    appended <- NULL
+    expect_no_error(appended <- appendCeldaList(old, other))
+    expect_identical(runParams(appended)$index, seq_len(2L * n))
+    expect_identical(
+      appended@celdaGridSearchParameters, list(model = "celda_CG")
+    )
+  }
+})
