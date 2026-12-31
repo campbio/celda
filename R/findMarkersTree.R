@@ -2862,10 +2862,10 @@ plotDendro <- function(tree,
 #' @param topFeatures Integer. Number of genes to plot per marker module.
 #' Genes are sorted based on their AUC for their respective cluster. 
 #' Default is 10.
-#' @param silent Logical. Whether to avoid plotting heatmap to screen.
-#' Default is FALSE.
-#' @return A heatmap visualizing the counts matrix for the cells and genes at
-#' the specified branch point.
+#' @param silent Deprecated. This argument has no effect. Use \code{plot()} to draw
+#' the returned heatmap.
+#' @return A \code{gtable} object with a heatmap of the counts matrix for the cells
+#' and genes at the specified branch point. Use \code{plot()} to draw it.
 #' @examples
 #' sce <- celda::simulateCells("celda_CG", K = 4, L = 10, G = 100)
 #' 
@@ -2884,12 +2884,12 @@ plotDendro <- function(tree,
 #' DecTree <- findMarkersTree(featureMatrix, classes)
 #' 
 #' # Plot example heatmap
-#' plotMarkerHeatmap(DecTree, featureMatrix, branchPoint = "top_level", 
-#'   featureLabels = rownames(featureMatrix))
+#' plot(plotMarkerHeatmap(DecTree, featureMatrix, branchPoint = "top_level",
+#'   featureLabels = rownames(featureMatrix)))
 #' 
 #' @export
 plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
-                              topFeatures = 10, silent = FALSE){
+                              topFeatures = 10, silent = NULL){
   
   #get branch point to plot
   branch <- tree$branchPoints[[branchPoint]]

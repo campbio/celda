@@ -33,7 +33,7 @@ plotHeatmap(
   hclustMethod = "ward.D2",
   treeheightFeature = ifelse(clusterFeature, 50, 0),
   treeheightCell = ifelse(clusterCell, 50, 0),
-  silent = FALSE,
+  silent = NULL,
   ...
 )
 }
@@ -135,12 +135,13 @@ then treeheightFeature = 50, else treeheightFeature = 0.}
 disable plotting of this dendrogram. Default: if clusterCell == TRUE, then
 treeheightCell = 50, else treeheightCell = 0.}
 
-\item{silent}{Logical. Whether to plot the heatmap.}
+\item{silent}{Deprecated. This argument has no effect. Use \code{plot()} to draw
+the returned heatmap.}
 
 \item{...}{Other arguments to be passed to underlying pheatmap function.}
 }
 \value{
-list A list containing dendrogram information and the heatmap grob
+A \code{gtable} object. Use \code{plot()} to draw it.
 }
 \description{
 Renders a heatmap based on a matrix of counts where rows are
@@ -148,7 +149,8 @@ Renders a heatmap based on a matrix of counts where rows are
 }
 \examples{
 data(celdaCGSim, celdaCGMod)
-plotHeatmap(celdaCGSim$counts,
+heatmap <- plotHeatmap(celdaCGSim$counts,
   z = celdaClusters(celdaCGMod)$z, y = celdaClusters(celdaCGMod)$y
 )
+plot(heatmap)
 }

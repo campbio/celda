@@ -10,7 +10,7 @@ plotMarkerHeatmap(
   branchPoint,
   featureLabels,
   topFeatures = 10,
-  silent = FALSE
+  silent = NULL
 )
 }
 \arguments{
@@ -31,12 +31,12 @@ needed when the tree's features are rows of the counts matrix, e.g. genes.}
 Genes are sorted based on their AUC for their respective cluster. 
 Default is 10.}
 
-\item{silent}{Logical. Whether to avoid plotting heatmap to screen.
-Default is FALSE.}
+\item{silent}{Deprecated. This argument has no effect. Use \code{plot()} to draw
+the returned heatmap.}
 }
 \value{
-A heatmap visualizing the counts matrix for the cells and genes at
-the specified branch point.
+A \code{gtable} object with a heatmap of the counts matrix for the cells
+and genes at the specified branch point. Use \code{plot()} to draw it.
 }
 \description{
 Creates heatmap for a specified branch point in a marker tree.
@@ -59,7 +59,7 @@ classes <- as.integer(celdaClusters(sce))
 DecTree <- findMarkersTree(featureMatrix, classes)
 
 # Plot example heatmap
-plotMarkerHeatmap(DecTree, featureMatrix, branchPoint = "top_level", 
-  featureLabels = rownames(featureMatrix))
+plot(plotMarkerHeatmap(DecTree, featureMatrix, branchPoint = "top_level",
+  featureLabels = rownames(featureMatrix)))
 
 }
