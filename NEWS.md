@@ -1,4 +1,23 @@
 # celda (development version)
+* `selectBestModel()` and `subsetCeldaList()` could return the wrong model
+  from a list made with `appendCeldaList()`, because the `index` values in
+  `runParams()` repeated. They now return the right one, also for lists saved
+  by older versions. `appendCeldaList()` now numbers the models from 1, keeps
+  the search settings so that `celdatosce()` works on the result, and keeps
+  perplexity when both lists have it from the same number of resamplings. It
+  stops with a clear error when the lists hold different model types or
+  `runParams()` columns, and warns when their `paramsFixed` differ (#514).
+* `plotGridSearchPerplexity()` and `plotRPC()` now show the right perplexity
+  after `selectBestModel()` or `subsetCeldaList()`, which kept the values of
+  all the models. For results saved after selecting models with an older
+  version, run `resamplePerplexity()` again (#547).
+* `celdaGridSearch()` with more than one core no longer leaves a closed
+  cluster registered with foreach, which made a later `%dopar%` loop fail.
+  Log file names no longer end in `_Seed-NULL`; the chain's seed was already
+  in the name (#495).
+* `subsetCeldaList()` and `selectBestModel()` on `celdaGridSearch()` results
+  now record the algorithm, stopping, splitting and initialization settings
+  of the selected model in `celda_parameters`. They were `NULL` (#496).
 * `celda_C()` no longer stops with an error when it tries a split and every
   cell population has fewer than three cells. `celda_CG()` no longer fails,
   which could abort the R session, when every module has fewer than three
