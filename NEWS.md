@@ -1,4 +1,15 @@
 # celda (development version)
+* `reorderCelda()` with an `altExpName` other than "featureSubset" no longer
+  stops with an error, or numbers the clusters and modules in the wrong
+  order when "featureSubset" holds another model (#497). Which cells and
+  features are grouped together was not affected.
+* `moduleHeatmap()` now plots the modules of the model in `altExpName`. It
+  took the list of modules from "featureSubset", and stopped with an error
+  when that altExp didn't exist (#498).
+* `celdaProbabilityMap()` for `celda_C()` results now uses the model in
+  `altExpName`. It could show the probabilities of the model in
+  "featureSubset", and stopped with an error when that altExp didn't exist
+  (#499).
 * `clusterProbability()` now works for `celda_G()` results with sparse
   counts, which include every fit on a plain matrix. It stopped with "'x'
   must be numeric or complex" (#492).
