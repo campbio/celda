@@ -3,8 +3,9 @@
   tree was built, as not above the cut-off. A few predictions can change
   (#467).
 * `findMarkersTree()` now gives each cluster that dbscan labels as noise its
-  own metacluster. They were put together in one named "M0", so trees can
-  change for such data (#558).
+  own metacluster, numbered after the others. They were put together in one
+  named "M0", so trees can change for such data. The name "M0" is no longer
+  used, also for a single noise cluster (#558).
 * `findMarkersTree()` now stops when a cluster is in two `metaclusters`, or when
   a metacluster has the name of a cluster that isn't listed. Some of these
   calls gave a tree before, with the cluster in the first metacluster or in the

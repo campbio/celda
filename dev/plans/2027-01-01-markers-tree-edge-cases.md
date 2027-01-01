@@ -338,3 +338,16 @@ point against the code, and ran 1, 2, 3 and 5.
 | 6 | Check both groups in #586; wording for three arguments | Accepted |
 | 7 | More tests | Accepted, added to each issue |
 | 8 | Lines missing in #590's root cause; #557 is already merged | Accepted, clarified |
+
+## Code reviews
+
+| Review | Finding | Outcome |
+|---|---|---|
+| Antigravity, and a fresh agent with the spec | An empty metacluster named like an unlisted cluster stopped | Confirmed, fixed with a test |
+| Fresh agent | NEWS didn't say that a single noise cluster is renamed too | Added |
+| Antigravity | A test comment named the wrong feature | Fixed |
+| Antigravity | `getDecisions()` isn't in NEWS | Not added: it isn't exported |
+| `/code-review` | With pairwise AUC, a real split after an empty one is lost | Not changed: accepted in decision 6 |
+
+Added to the plan while coding: a small helper, `.checkNoneGiven()`, for #583's message,
+and #584 is committed before #586, as the test of #586 needs it.
