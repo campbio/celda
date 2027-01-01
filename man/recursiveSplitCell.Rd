@@ -109,11 +109,12 @@ than the number of true modules expected in the dataset. Default
 \code{NULL.}}
 
 \item{yInit}{Integer vector or factor. Module labels, one for each feature,
-using every number from 1 to the number of modules. Cells will be
-clustered using the \link{celda_CG} model based on the modules specified in
-\code{yInit} rather than the counts of individual features. While the
-features will be initialized to the module labels in \code{yInit}, the
-labels will be allowed to move within each new model with a different K.}
+using every number from 1 to the number of modules. Can't contain NA. Cells
+will be clustered using the \link{celda_CG} model based on the modules
+specified in \code{yInit} rather than the counts of individual features.
+While the features will be initialized to the module labels in
+\code{yInit}, the labels will be allowed to move within each new model with
+a different K.}
 
 \item{alpha}{Numeric. Concentration parameter for Theta. Adds a pseudocount
 to each cell population in each sample. Default \code{1}.}

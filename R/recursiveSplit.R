@@ -213,11 +213,12 @@
 #'  than the number of true modules expected in the dataset. Default
 #'  \code{NULL.}
 #' @param yInit Integer vector or factor. Module labels, one for each feature,
-#'  using every number from 1 to the number of modules. Cells will be
-#'  clustered using the \link{celda_CG} model based on the modules specified in
-#'  \code{yInit} rather than the counts of individual features. While the
-#'  features will be initialized to the module labels in \code{yInit}, the
-#'  labels will be allowed to move within each new model with a different K.
+#'  using every number from 1 to the number of modules. Can't contain NA. Cells
+#'  will be clustered using the \link{celda_CG} model based on the modules
+#'  specified in \code{yInit} rather than the counts of individual features.
+#'  While the features will be initialized to the module labels in
+#'  \code{yInit}, the labels will be allowed to move within each new model with
+#'  a different K.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Default \code{1}.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
@@ -1074,18 +1075,18 @@ setMethod("recursiveSplitCell",
 #'  dataset. Default \code{100}.
 #' @param zInit Vector or factor. Collapse cells to cell populations based on
 #'  labels in \code{zInit}, one per cell, and then perform module splitting.
-#'  Labels can be integers, characters, or factor levels. If NULL, no
-#'  collapsing will be performed unless \code{tempK} is specified.
+#'  Labels can be integers, characters, or factor levels. Can't contain NA. If
+#'  NULL, no collapsing will be performed unless \code{tempK} is specified.
 #'  Default \code{NULL}.
 #' @param useMetaCells Logical. If \code{TRUE}, the cell labels in
 #'  \code{zInit} (for example meta-cells from \link{findMetaCells}) are kept
 #'  fixed while the modules are split: each model is fit by \link{celda_CG}
 #'  with \code{zInitialize = "fixed"}. If \code{FALSE}, \code{zInit} only
 #'  initializes the cell clusters, which can still change
-#'  (\code{zInitialize = "predefined"}). Requires \code{zInit} with no
-#'  \code{NA} values. Models number the clusters 1 to K, and may renumber
-#'  them when \code{reorder = TRUE}, so use the partition rather than the
-#'  numbers to match them to \code{zInit}. Default \code{FALSE}.
+#'  (\code{zInitialize = "predefined"}). Requires \code{zInit}. Models
+#'  number the clusters 1 to K, and may renumber them when
+#'  \code{reorder = TRUE}, so use the partition rather than the numbers to match
+#'  them to \code{zInit}. Default \code{FALSE}.
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
@@ -1498,13 +1499,8 @@ setMethod("recursiveSplitModule",
   s <- as.integer(sampleLabel)
 
   if (!is.null(zInit)) {
-    # A fixed z can't place unlabelled cells
-    if (isTRUE(useMetaCells) && anyNA(zInit)) {
-      stop(
-        "'zInit' contains NA values; every cell needs a label when ",
-        "useMetaCells is TRUE."
-      )
-    }
+    # Before the labels are numbered, which would count NA as a label
+    .checkNoNALabels(zInit, "zInit")
     # Labels can be any type, e.g. meta-cell names from findMetaCells()
     # Number them by label, without gaps
     zInit <- .labelsToIntegers(droplevels(as.factor(zInit)))

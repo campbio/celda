@@ -210,6 +210,16 @@ normalizeCounts <- function(counts,
 }
 
 
+# Stop if a starting label is NA. 'name' is the argument to name in the message.
+# anyNA() also finds NaN, and as.character() an NA that is a factor level, as by
+# addNA().
+.checkNoNALabels <- function(labels, name) {
+  if (anyNA(labels) || anyNA(as.character(labels))) {
+    stop("'", name, "' contains NA values.")
+  }
+}
+
+
 # The settings that control how long a model runs
 .checkRunSettings <- function(maxIter, stopIter, nchains) {
   .checkPositiveInteger(maxIter, "maxIter", allowInf = TRUE)

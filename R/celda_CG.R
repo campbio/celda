@@ -71,11 +71,13 @@
 #'  subsequently split into another sqrt(L) modules. With 'predefined', values
 #'  in \code{yInit} will be used to initialize \code{y}. Default 'split'.
 #' @param zInit Integer vector or factor. Sets initial starting values of z,
-#'  with one label for each cell. Must use every number from 1 to K. 'zInit'
-#'  is only used when `zInitialize = 'predfined'`. Default NULL.
+#'  with one label for each cell. Must use every number from 1 to K. Can't
+#'  contain NA. 'zInit' is only used when `zInitialize = 'predfined'`.
+#'  Default NULL.
 #' @param yInit Integer vector or factor. Sets initial starting values of y,
-#'  with one label for each feature. Must use every number from 1 to L.
-#'  'yInit' is only be used when `yInitialize = "predefined"`. Default NULL.
+#'  with one label for each feature. Must use every number from 1 to L. Can't
+#'  contain NA. 'yInit' is only be used when `yInitialize = "predefined"`.
+#'  Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the counts matrix.
 #'  Default NULL.
 #' @param logfile Character. Messages will be redirected to a file named

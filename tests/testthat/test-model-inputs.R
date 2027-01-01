@@ -69,3 +69,52 @@ test_that("recursiveSplitModule doesn't reorder with reorder = FALSE (#528)", {
     expect_identical(reordered, 0)
   }
 })
+
+test_that("starting labels can't contain NA (#587)", {
+  # NA in place of one label, and NA in addition to all labels
+  zReplaced <- replace(miZ, miZ == 4, NA)
+  zAdded <- replace(miZ, 1:3, NA)
+  yReplaced <- replace(miY, miY == 5, NA)
+  yAdded <- replace(miY, 1:2, NA)
+  zMessage <- "'zInit' contains NA values."
+  yMessage <- "'yInit' contains NA values."
+  zNaN <- replace(miZ, miZ == 4, NaN)
+  for (z in list(zReplaced, zNaN, factor(zReplaced))) {
+    expect_error(
+      celda_C(miCounts, K = 4, zInitialize = "predefined", zInit = z,
+        nchains = 1, maxIter = 1, verbose = FALSE),
+      zMessage, fixed = TRUE
+    )
+  }
+  for (zInitialize in c("predefined", "fixed")) {
+    expect_error(
+      celda_CG(miCounts, K = 4, L = 5, zInitialize = zInitialize,
+        zInit = zReplaced, nchains = 1, maxIter = 1, verbose = FALSE),
+      zMessage, fixed = TRUE
+    )
+  }
+  expect_error(
+    celda_CG(miCounts, K = 4, L = 5, yInitialize = "predefined",
+      yInit = yReplaced, nchains = 1, maxIter = 1, verbose = FALSE),
+    yMessage, fixed = TRUE
+  )
+  expect_error(
+    celda_G(miCounts, L = 5, yInitialize = "predefined", yInit = yReplaced,
+      nchains = 1, maxIter = 1, verbose = FALSE),
+    yMessage, fixed = TRUE
+  )
+  for (useMetaCells in c(TRUE, FALSE)) {
+    for (z in list(zAdded, replace(zAdded, 1:3, NaN), addNA(factor(zAdded)))) {
+      expect_error(
+        recursiveSplitModule(miCounts, initialL = 3, maxL = 4, zInit = z,
+          useMetaCells = useMetaCells, verbose = FALSE),
+        zMessage, fixed = TRUE
+      )
+    }
+  }
+  expect_error(
+    recursiveSplitCell(miCounts, initialK = 3, maxK = 4, yInit = yAdded,
+      verbose = FALSE),
+    yMessage, fixed = TRUE
+  )
+})

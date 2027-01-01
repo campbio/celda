@@ -108,8 +108,8 @@ dataset. Default \code{100}.}
 
 \item{zInit}{Vector or factor. Collapse cells to cell populations based on
 labels in \code{zInit}, one per cell, and then perform module splitting.
-Labels can be integers, characters, or factor levels. If NULL, no
-collapsing will be performed unless \code{tempK} is specified.
+Labels can be integers, characters, or factor levels. Can't contain NA. If
+NULL, no collapsing will be performed unless \code{tempK} is specified.
 Default \code{NULL}.}
 
 \item{useMetaCells}{Logical. If \code{TRUE}, the cell labels in
@@ -117,10 +117,10 @@ Default \code{NULL}.}
 fixed while the modules are split: each model is fit by \link{celda_CG}
 with \code{zInitialize = "fixed"}. If \code{FALSE}, \code{zInit} only
 initializes the cell clusters, which can still change
-(\code{zInitialize = "predefined"}). Requires \code{zInit} with no
-\code{NA} values. Models number the clusters 1 to K, and may renumber
-them when \code{reorder = TRUE}, so use the partition rather than the
-numbers to match them to \code{zInit}. Default \code{FALSE}.}
+(\code{zInitialize = "predefined"}). Requires \code{zInit}. Models
+number the clusters 1 to K, and may renumber them when
+\code{reorder = TRUE}, so use the partition rather than the numbers to match
+them to \code{zInit}. Default \code{FALSE}.}
 
 \item{sampleLabel}{Vector or factor. Denotes the sample label for each cell
 (column) in the count matrix. Can't contain NA. Unused factor
