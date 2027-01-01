@@ -389,22 +389,19 @@ setMethod("celdaModel",
 
         altExp <- SingleCellExperiment::altExp(sce, altExpName)
 
-        tryCatch(
-            if (S4Vectors::metadata(altExp)$celda_parameters$model %in%
-                    c("celda_C", "celda_G", "celda_CG")) {
-                return(S4Vectors::metadata(altExp)$celda_parameters$model)
-            } else {
-                stop("S4Vectors::metadata(altExp(sce,",
-                    " altExpName))$celda_parameters$model must be",
-                    " one of 'celda_C', 'celda_G', or 'celda_CG'")
-            },
-            error = function(e) {
-                message("S4Vectors::metadata(altExp(sce,",
-                    " altExpName))$celda_parameters$model must",
-                    " exist. Run a celda model (celda_C, celda_CG, or",
-                    " celda_G) first.")
-                stop(e)
-            })
+        model <- S4Vectors::metadata(altExp)$celda_parameters$model
+        if (is.null(model)) {
+            stop("S4Vectors::metadata(altExp(sce,",
+                " altExpName))$celda_parameters$model must",
+                " exist. Run a celda model (celda_C, celda_CG, or",
+                " celda_G) first.")
+        }
+        if (!isTRUE(model %in% c("celda_C", "celda_G", "celda_CG"))) {
+            stop("S4Vectors::metadata(altExp(sce,",
+                " altExpName))$celda_parameters$model must be",
+                " one of 'celda_C', 'celda_G', or 'celda_CG'")
+        }
+        return(model)
     })
 
 

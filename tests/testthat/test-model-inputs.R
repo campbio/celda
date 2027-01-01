@@ -138,3 +138,13 @@ test_that("every function that takes an altExp names a missing one (#471)", {
     fixed = TRUE
   )
 })
+
+test_that("celdaModel gives one message for an unknown model (#474)", {
+  unknown <- miSim
+  S4Vectors::metadata(altExp(unknown))$celda_parameters$model <- "celda_X"
+  expect_no_message(
+    expect_error(celdaModel(unknown),
+      "must be one of 'celda_C', 'celda_G', or 'celda_CG'", fixed = TRUE
+    )
+  )
+})
