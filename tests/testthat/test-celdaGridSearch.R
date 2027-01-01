@@ -576,3 +576,38 @@ test_that("celdaGridSearch stops on settings it can't use", {
   expect_error(quickGrid(paramsFixed = list(K = 4)), "Repeated: K\\.")
   expect_error(quickGrid(paramsTest = list(K = 3, K = 4)), "Repeated: K\\.")
 })
+
+# GitHub issue #561: text settings became factors
+test_that("celdaGridSearch accepts text settings in paramsTest", {
+  tests <- list(
+    celda_C = list(
+      K = 3,
+      algorithm = c("EM", "Gibbs"),
+      zInitialize = c("split", "random")
+    ),
+    celda_G = list(L = 3, yInitialize = c("split", "random"))
+  )
+  for (model in names(tests)) {
+    sce <- NULL
+    expect_no_error(
+      sce <- quickGrid(model = model, paramsTest = tests[[model]])
+    )
+    runs <- if (is.null(sce)) NULL else runParams(sce)
+    expect_identical(nrow(runs), as.integer(prod(lengths(tests[[model]]))))
+    for (i in seq_len(NROW(runs))) {
+      args <- c(
+        list(gsSim, maxIter = 1, nchains = 1, verbose = FALSE),
+        as.list(runs[i, names(tests[[model]])])
+      )
+      direct <- do.call(model, args)
+      selected <- subsetCeldaList(sce, list(index = runs$index[i]))
+      expect_equal(
+        modelSettings(selected)$finalLogLik, modelSettings(direct)$finalLogLik
+      )
+      text <- setdiff(names(tests[[model]]), c("K", "L"))
+      expect_identical(
+        modelSettings(selected)[text], modelSettings(direct)[text]
+      )
+    }
+  }
+})

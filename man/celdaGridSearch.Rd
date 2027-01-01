@@ -77,8 +77,9 @@ run in a celda model. For example,
 \code{list(K = seq(5, 10), L = seq(15, 20))}
 will run all combinations of K from 5 to 10 and L from 15 to 20 in model
 \link{celda_CG}. Other settings of the model that are a single value, such
-as \code{stopIter}, can be tested too. \code{zInit}, \code{yInit} and
-\code{sampleLabel} can only be given in \code{paramsFixed}.}
+as \code{stopIter} or \code{algorithm}, can be tested too. \code{zInit},
+\code{yInit} and \code{sampleLabel} can only be given in
+\code{paramsFixed}.}
 
 \item{paramsFixed}{List. A list denoting additional parameters to use in
 each celda model. Can't contain \code{maxIter}, \code{nchains} or
