@@ -1,4 +1,7 @@
 # celda (development version)
+* The `class` column of gene-level rules from `findMarkersTree()` is now always
+  the cluster. For the top-level rules of a metacluster with several clusters,
+  it was the metacluster (#466).
 * `findMarkersTree()` no longer returns a `level_1` branch point that repeats
   `top_level` when every metacluster has one cluster (#468).
 * `findMarkersTree()` now gives one branch point for each node of the tree.

@@ -10,7 +10,8 @@ getDecisions(rules, features)
 \arguments{
 \item{rules}{List object. The `rules` element from  `findMarkersTree`
 output. Returns NA if cluster estimation was ambiguous. Rules with
-`alternative` set to TRUE (markers forced by `altSplit`) are skipped.}
+`alternative` set to TRUE (markers forced by `altSplit`) are skipped.
+Rules with a row for every gene give the same estimates.}
 
 \item{features}{A L(features) by N(samples) numeric matrix.}
 }

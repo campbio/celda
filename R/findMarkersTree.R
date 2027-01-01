@@ -95,7 +95,9 @@ utils::globalVariables(c("xend", "y", "label"))
 #'     this rule is applied to.
 #'    \item gene, geneAUC - Optional. If metaclusters were used and there are
 #'     feature labels and counts, each rule has one row for every gene with
-#'     that feature label, with the gene's name and its AUC.
+#'     that feature label, with the gene's name and its AUC. The level 1 rules
+#'     with direction -1 are then left out for a metacluster that has one with
+#'     direction 1. This doesn't change predictions.
 #'   }
 #'  \item dendro - A dendrogram object of the decision tree output. Plot with 
 #'  plotDendro()
@@ -621,29 +623,8 @@ findMarkersTree <- function(features,
     #add to branch point list
     branchPoints[["top_level"]] <- topLevelRules
     
-    #check if need to expand features to gene-level
+    # Expand the rules to the genes of each feature
     if (!is.null(featureLabels) && !is.null(counts)) {
-      
-      message("Computing scores for individual genes...")
-      
-      #make sure feature labels match those in the tree
-      if(!all(unique(collapsed$feature) %in% unique(featureLabels))){
-        m<-"Provided feature labels don't match those in count matrix."
-        stop(m)
-      }
-      
-      #iterate over branch points
-      branchPoints <- lapply(branchPoints, function(branch){
-        
-        #iterate over unique features
-        featAUC <- lapply(unique(branch$feature), .getGeneAUC, branch,
-                          subtypeLabels, metaclusterLabels,
-                          featureLabels, counts)
-        
-        #update branch table after merging genes data
-        return(do.call("rbind", featAUC))
-      })
-      
       # Keep only up-regulated markers at the top level, except for a
       # metacluster without one, which is identified by the absence of the
       # other metaclusters' markers
@@ -654,48 +635,9 @@ findMarkersTree <- function(features,
         }
         rule
       })
-      
-      ##add gene-level info to rules tables
-      #collapse branch points tables into one
-      collapsedBranches <- do.call("rbind", branchPoints)
-      collapsedBranches$class <- as.character(collapsedBranches$class)
-      
-      #loop over rules tables and get relevant info
-      tree$rules <- lapply(tree$rules, function(class){
-        #initialize table to return
-        toReturn <- data.frame(NULL)
-        
-        #loop over rows of this class
-        for (i in seq_len(nrow(class))) {
-          # The class of top-level branch point rows is the metacluster
-          if (class$level[i] == 1) {
-            topBranch <- branchPoints$top_level
-            topRows <- topBranch$feature == class$feature[i] &
-              topBranch$class == class$metacluster[i]
-            genesAUC <- topBranch[topRows, ]
-          } else {
-            #extract relevant genes from branch points tables
-            branchRows <- collapsedBranches$feature == class$feature[i] &
-              collapsedBranches$level == class$level[i] &
-              collapsedBranches$class == class$class[i]
-            genesAUC <- collapsedBranches[branchRows, ]
-          }
-          
-          #merge table
-          toReturn <- rbind(toReturn, genesAUC)
-        }
-        return(toReturn)
-      })
-      
-      #remove table row names
-      tree$rules <- lapply(tree$rules, function(t){
-        rownames(t) <- NULL
-        return(t)
-      })
-      
-      #add feature labels to output
-      tree$featureLabels <- featureLabels
-      
+      tree <- .addGeneRows(tree, branchPoints, subtypeLabels,
+                           metaclusterLabels, featureLabels, counts)
+      branchPoints <- tree$branchPoints
     }
     
     #simplify top-level branch point to save memory
@@ -942,6 +884,52 @@ findMarkersTree <- function(features,
     suffixes <- c(LETTERS, paste0(rep(suffixes, each = 26), LETTERS))
   }
   rev(suffixes[seq_len(n)])
+}
+
+# Expand each row of the rules in `tree` and of `branchPoints` to one row for
+# every gene of its feature, with the gene's name and AUC. Returns the tree
+# with the branch points and the feature labels added.
+.addGeneRows <- function(tree, branchPoints, subtypeLabels,
+                         metaclusterLabels, featureLabels, counts) {
+  message("Computing scores for individual genes...")
+
+  # Make sure feature labels match those in the tree
+  treeFeatures <- unlist(lapply(tree$rules, function(rules) rules$feature))
+  if (!all(treeFeatures %in% featureLabels)) {
+    stop("Provided feature labels don't match those in count matrix.")
+  }
+
+  branchPoints <- lapply(branchPoints, function(branch) {
+    genes <- do.call("rbind", lapply(
+      unique(branch$feature), .getGeneAUC, branch, subtypeLabels,
+      metaclusterLabels, featureLabels, counts
+    ))
+    rownames(genes) <- NULL
+    genes
+  })
+
+  # Look up the rows of each rule. A class is in one branch point per level.
+  allBranches <- do.call("rbind", branchPoints)
+  tree$rules <- lapply(tree$rules, function(rules) {
+    # Top-level branch point rows have the metacluster as their class
+    branchClass <- as.character(rules$class)
+    if (!is.null(rules$metacluster)) {
+      branchClass <- ifelse(rules$level == 1, rules$metacluster, branchClass)
+    }
+    expanded <- do.call("rbind", lapply(seq_len(nrow(rules)), function(i) {
+      genes <- allBranches[allBranches$feature == rules$feature[i] &
+                             allBranches$level == rules$level[i] &
+                             allBranches$class == branchClass[i], ]
+      genes$class <- rep(rules$class[i], nrow(genes))
+      genes
+    }))
+    rownames(expanded) <- NULL
+    expanded
+  })
+
+  tree$featureLabels <- featureLabels
+  tree$branchPoints <- branchPoints
+  tree
 }
 
 #helper function to get AUC for individual genes within feature
@@ -2105,6 +2093,7 @@ findMarkersTree <- function(features,
 #' @param rules List object. The `rules` element from  `findMarkersTree`
 #'  output. Returns NA if cluster estimation was ambiguous. Rules with
 #'  `alternative` set to TRUE (markers forced by `altSplit`) are skipped.
+#'  Rules with a row for every gene give the same estimates.
 #' @param features A L(features) by N(samples) numeric matrix.
 #' @return A character vector of label predicitions.
 

@@ -126,7 +126,9 @@ A named list with these elements:
     this rule is applied to.
    \item gene, geneAUC - Optional. If metaclusters were used and there are
     feature labels and counts, each rule has one row for every gene with
-    that feature label, with the gene's name and its AUC.
+    that feature label, with the gene's name and its AUC. The level 1 rules
+    with direction -1 are then left out for a metacluster that has one with
+    direction 1. This doesn't change predictions.
   }
  \item dendro - A dendrogram object of the decision tree output. Plot with 
  plotDendro()

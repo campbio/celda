@@ -1466,3 +1466,18 @@ test_that("the top level is not repeated as a level_1 branch point", {
                      autoMetaclusters = FALSE)
   expect_true("level_1" %in% names(flat$branchPoints))
 })
+
+test_that("gene-level rules keep their class and give the same predictions", {
+  # Issue 466: top-level rows of clusters 3 and 4 had their metacluster as
+  # the class
+  fixture <- .markerTreeFixture(nClass = 4)
+  tree <- .geneLevelTree(fixture, list(M1 = 1, M2 = 2, M34 = c(3, 4)))
+  classes <- lapply(tree$rules, function(rules) unique(rules$class))
+  expect_identical(classes, list("M1(1)" = "1", "M2(2)" = "2",
+                                 "M34(3)" = "3", "M34(4)" = "4"))
+  # The top-level down rules of M1 and M2 are left out. They aren't needed,
+  # as a cluster with a positive marker is predicted by that marker alone.
+  votes <- getDecisions(tree$rules, fixture$features)
+  votes[is.na(votes)] <- "MISSING"
+  expect_identical(unname(votes), unname(tree$prediction))
+})
