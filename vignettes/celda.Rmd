@@ -154,7 +154,7 @@ celdaProbabilityMap(sce)
 
 ## Examining co-expression with module heatmaps
 
-`moduleHeatmap` creates a heatmap using only the features from a specific feature module. Cells are ordered from those with the lowest probability of the module to the highest. If more than one module is used, then cells will be ordered by the probabilities of the first module.
+`moduleHeatmap` creates a heatmap using only the features from a specific feature module. Cells are ordered from those with the lowest probability of the module to the highest. If more than one module is used, each heatmap orders the cells by the probabilities of its own module.
 
 ```{r module_heatmap, eval = TRUE, fig.width = 7, fig.height = 7}
 moduleHeatmap(sce, featureModule = c(1,2), topCells = 100)
