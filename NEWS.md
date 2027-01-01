@@ -1,4 +1,28 @@
 # celda (development version)
+* `findMarkersTree()` now predicts a cell whose value equals a cut-off as the
+  tree was built, as not above the cut-off. A few predictions can change
+  (#467).
+* `findMarkersTree()` now gives each cluster that dbscan labels as noise its
+  own metacluster. They were put together in one named "M0", so trees can
+  change for such data (#558).
+* `findMarkersTree()` now stops when a cluster is in two `metaclusters`, or when
+  a metacluster has the name of a cluster that isn't listed. Some of these
+  calls gave a tree before, with the cluster in the first metacluster or in the
+  one with its name. A list without clusters now counts as not given (#562).
+* `findMarkersTree()` now stops when `features`, `class` or `featureLabels` is
+  given together with `celda` or `seurat`, or `counts` together with `seurat`.
+  They were ignored without a message (#583).
+* `findMarkersTree()` now keeps the clusters of a metacluster together when no
+  feature separates them, instead of stopping. `plotDendro()` now works for
+  trees with such clusters (#584).
+* `plotMarkerHeatmap()` no longer leaves out markers that are constant within
+  their own cluster (#585).
+* `findMarkersTree()` with `reuseFeatures = TRUE` no longer runs forever when no
+  feature separates some clusters. Without it, trees with such clusters no
+  longer repeat empty rules for every remaining feature (#586).
+* `findMarkersTree()` no longer needs cell names. Without them it stopped or
+  returned an incomplete tree. It also mixed up cells with the same name, so
+  trees change for data with repeated cell names (#590).
 * `plotMarkerHeatmap()` now works for a branch point with one gene, and
   `plotHeatmap()` with one feature (#563).
 * `findMarkersTree()` now also gives gene-level rules and branch points for
