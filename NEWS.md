@@ -1,4 +1,7 @@
 # celda (development version)
+* `findMarkersTree()` now treats arguments given as `NULL` as not given. With
+  `counts = NULL`, it returned rules without rows. It stops when both `celda`
+  and `seurat` are given, which mixed the two inputs (#560).
 * Cluster and module labels now keep their number when a lower one is missing,
   for example after `droplevels()`, or after subsetting and recoding. Label 4
   was read as 3 when label 3 was missing, so `splitModule()` split the wrong

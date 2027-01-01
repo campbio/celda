@@ -1345,3 +1345,45 @@ test_that("findMarkersTree needs at least two clusters", {
   expect_error(.quietTree(features, class, metaclusters = list(A = "T")),
                message)
 })
+
+test_that("findMarkersTree treats NULL arguments as not given", {
+  # Issue 560: an argument given as NULL counted as given
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  flat <- .quietTree(features, fixture$class, autoMetaclusters = FALSE)
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(features, fixture$class, metaclusters = NULL,
+                       celda = NULL, seurat = NULL,
+                       autoMetaclusters = FALSE)
+  )
+  expect_identical(tree, flat)
+
+  # The gene-level step needs both the feature labels and the counts. With
+  # counts = NULL it removed every rule.
+  metaclusters <- list(A = 1:2, B = 3:4)
+  meta <- .quietTree(features, fixture$class, metaclusters = metaclusters)
+  labels <- rownames(features)
+  for (input in list(list(featureLabels = labels, counts = NULL),
+                     list(featureLabels = NULL, counts = features))) {
+    arguments <- c(list(features, fixture$class, metaclusters = metaclusters),
+                   input)
+    tree <- NULL
+    expect_no_error(tree <- do.call(.quietTree, arguments))
+    expect_identical(tree, meta)
+  }
+
+  data(celdaCGMod, package = "celda", envir = environment())
+  expect_error(.quietTree(celda = celdaCGMod, counts = NULL),
+               "Please provide counts matrix")
+})
+
+test_that("findMarkersTree does not mix a celda model and a Seurat object", {
+  # Issue 560: the features came from celda and the UMAP from Seurat
+  data(celdaCGSim, celdaCGMod, package = "celda", envir = environment())
+  expect_error(
+    .quietTree(celda = celdaCGMod, counts = celdaCGSim$counts,
+               seurat = .seuratFixture("v3"), autoMetaclusters = FALSE),
+    "Give either 'celda' or 'seurat', not both"
+  )
+})

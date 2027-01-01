@@ -8,11 +8,11 @@ findMarkersTree(
   features,
   class,
   oneoffMetric = c("modified F1", "pairwise AUC"),
-  metaclusters,
-  featureLabels,
-  counts,
-  celda,
-  seurat,
+  metaclusters = NULL,
+  featureLabels = NULL,
+  counts = NULL,
+  celda = NULL,
+  seurat = NULL,
   threshold = 0.9,
   reuseFeatures = FALSE,
   altSplit = TRUE,
@@ -34,28 +34,33 @@ factor levels are ignored.}
 `modified F1` or `pairwise AUC`. Default is 'modified F1'.}
 
 \item{metaclusters}{List where each element is a metacluster (e.g. known
-cell type) and all the clusters within that metacluster (e.g. subtypes).}
+cell type) and all the clusters within that metacluster (e.g. subtypes).
+Default is NULL, where \code{autoMetaclusters} decides whether they are
+identified.}
 
 \item{featureLabels}{Vector of feature assignments, e.g. which cluster
 does each gene belong to? Useful when using clusters of features
 (e.g. gene modules or Seurat PCs) and user wishes to expand tree results
-to individual features (e.g. score individual genes within marker gene modules).}
+to individual features (e.g. score individual genes within marker gene modules).
+Default is NULL.}
 
 \item{counts}{Numeric counts matrix. Useful when using clusters
 of features (e.g. gene modules) and user wishes to expand tree results to
 individual features (e.g. score individual genes within marker gene
-modules). Row names should be individual feature names.}
+modules). Row names should be individual feature names. Default is NULL.}
 
 \item{celda}{A \emph{celda_CG} model. Its modules are used as features and
 its cell clusters as classes. Counts matrix has to be provided as well.
-For other clusterings, use \code{features} and \code{class}.}
+For other clusterings, use \code{features} and \code{class}. It can't be
+combined with \code{seurat}. Default is NULL.}
 
 \item{seurat}{A Seurat object, v3 or v5, with a normalized "RNA" assay and
 a "pca" reduction. The Seurat functions \emph{NormalizeData},
 \emph{RunPCA} and \emph{FindClusters} must have been run on the object. If
 the assay has split layers, join them first with \emph{JoinLayers}. Each
 gene belongs to the PC with its highest loading, and the features are the
-proportion of each PC's genes in each cell.}
+proportion of each PC's genes in each cell. It can't be combined with
+\code{celda}. Default is NULL.}
 
 \item{threshold}{Numeric between 0 and 1. The threshold for the oneoff
 metric. Smaller values will result in more one-off splits. Default is 0.90.

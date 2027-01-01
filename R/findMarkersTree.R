@@ -17,23 +17,28 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  `modified F1` or `pairwise AUC`. Default is 'modified F1'.
 #' @param metaclusters List where each element is a metacluster (e.g. known
 #' cell type) and all the clusters within that metacluster (e.g. subtypes).
+#' Default is NULL, where \code{autoMetaclusters} decides whether they are
+#' identified.
 #' @param featureLabels  Vector of feature assignments, e.g. which cluster
 #'  does each gene belong to? Useful when using clusters of features
 #'  (e.g. gene modules or Seurat PCs) and user wishes to expand tree results
 #'  to individual features (e.g. score individual genes within marker gene modules).
+#'  Default is NULL.
 #' @param counts Numeric counts matrix. Useful when using clusters
 #'  of features (e.g. gene modules) and user wishes to expand tree results to
 #'  individual features (e.g. score individual genes within marker gene
-#'  modules). Row names should be individual feature names.
+#'  modules). Row names should be individual feature names. Default is NULL.
 #' @param celda A \emph{celda_CG} model. Its modules are used as features and
 #'  its cell clusters as classes. Counts matrix has to be provided as well.
-#'  For other clusterings, use \code{features} and \code{class}.
+#'  For other clusterings, use \code{features} and \code{class}. It can't be
+#'  combined with \code{seurat}. Default is NULL.
 #' @param seurat A Seurat object, v3 or v5, with a normalized "RNA" assay and
 #'  a "pca" reduction. The Seurat functions \emph{NormalizeData},
 #'  \emph{RunPCA} and \emph{FindClusters} must have been run on the object. If
 #'  the assay has split layers, join them first with \emph{JoinLayers}. Each
 #'  gene belongs to the PC with its highest loading, and the features are the
-#'  proportion of each PC's genes in each cell.
+#'  proportion of each PC's genes in each cell. It can't be combined with
+#'  \code{celda}. Default is NULL.
 #' @param threshold Numeric between 0 and 1. The threshold for the oneoff
 #'  metric. Smaller values will result in more one-off splits. Default is 0.90.
 #'  When metaclusters are used, the top-level tree gives a positive marker
@@ -150,11 +155,11 @@ utils::globalVariables(c("xend", "y", "label"))
 findMarkersTree <- function(features,
                             class,
                             oneoffMetric = c("modified F1", "pairwise AUC"),
-                            metaclusters,
-                            featureLabels,
-                            counts,
-                            celda,
-                            seurat,
+                            metaclusters = NULL,
+                            featureLabels = NULL,
+                            counts = NULL,
+                            celda = NULL,
+                            seurat = NULL,
                             threshold = 0.90,
                             reuseFeatures = FALSE,
                             altSplit = TRUE,
@@ -163,11 +168,15 @@ findMarkersTree <- function(features,
                             seed = 12345,
                             altSplitThreshold = 0.6) {
   
+  if (!is.null(celda) && !is.null(seurat)) {
+    stop("Give either 'celda' or 'seurat', not both.")
+  }
+
   # Get the input from the celda or Seurat object if one is given
   input <- NULL
-  if (methods::hasArg(celda)) {
+  if (!is.null(celda)) {
     input <- .celdaTreeInput(celda, counts)
-  } else if (methods::hasArg(seurat)) {
+  } else if (!is.null(seurat)) {
     input <- .seuratTreeInput(seurat)
     counts <- input$counts
   }
@@ -209,7 +218,7 @@ findMarkersTree <- function(features,
   features <- t(features)
   
   # If no detailed cell types are provided or to be identified
-  if (!methods::hasArg(metaclusters) & (!autoMetaclusters)) {
+  if (is.null(metaclusters) && !autoMetaclusters) {
     .findMarkersTreeFlat(features, class, oneoffMetric, threshold,
                          reuseFeatures, altSplit, consecutiveOneoff,
                          altSplitThreshold)
@@ -223,11 +232,11 @@ findMarkersTree <- function(features,
     }
     
     # Check if need to identify metaclusters
-    if(autoMetaclusters & !methods::hasArg(metaclusters)){
+    if (is.null(metaclusters)) {
       message("Identifying metaclusters...")
       
       #if seurat object then use seurat's UMAP parameters
-      if(methods::hasArg(seurat)){
+      if (!is.null(seurat)) {
         nPcs <- ncol(Seurat::Loadings(seurat, reduction = "pca"))
         seurat <- Seurat::RunUMAP(seurat, dims = seq_len(nPcs),
                                   verbose = FALSE)
@@ -605,7 +614,7 @@ findMarkersTree <- function(features,
     branchPoints[["top_level"]] <- topLevelRules
     
     #check if need to expand features to gene-level
-    if(methods::hasArg(featureLabels) && methods::hasArg(counts)){
+    if (!is.null(featureLabels) && !is.null(counts)) {
       
       message("Computing scores for individual genes...")
       
@@ -736,7 +745,7 @@ findMarkersTree <- function(features,
          "'features' and 'class', with the labels from celdaClusters().",
          call. = FALSE)
   }
-  if (missing(counts)) {
+  if (is.null(counts)) {
     stop("Please provide counts matrix in addition to celda object.",
          call. = FALSE)
   }
