@@ -200,8 +200,9 @@ findMarkersTree <- function(features,
                     if (is.null(celda)) "seurat" else "celda")
   }
 
-  # A list without clusters is the same as no metaclusters
-  if (length(unlist(metaclusters)) == 0) {
+  # Ignore metaclusters without clusters. An empty list is the same as NULL.
+  metaclusters <- metaclusters[lengths(metaclusters) > 0]
+  if (length(metaclusters) == 0) {
     metaclusters <- NULL
   }
 
@@ -1200,8 +1201,12 @@ findMarkersTree <- function(features,
         
         # Get classes that are never in group 1 in this split
         nodes <- split[!names(split) %in% c("statUsed", "fUsed", "dirs")]
-        group1Classes <- unlist(lapply(nodes, function(X) X$group1Consensus))
-        group2Classes <- unlist(lapply(nodes, function(X) X$group2Consensus))
+        group1Classes <- unlist(lapply(nodes, function(node) {
+          node$group1Consensus
+        }))
+        group2Classes <- unlist(lapply(nodes, function(node) {
+          node$group2Consensus
+        }))
         group2Classes <- setdiff(group2Classes, group1Classes)
 
         # Check that there is still more than one class

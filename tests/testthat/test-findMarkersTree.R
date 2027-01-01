@@ -1957,7 +1957,7 @@ test_that("findMarkersTree ends when no feature separates two clusters", {
 })
 
 test_that("plotMarkerHeatmap shows markers constant in their own cluster", {
-  # Issue 585: f1 is 5 in all of class 1 and 0 in the others
+  # Issue 585: a is 5 in all of class 1 and 0 in the others
   fixture <- .fourClassFixture()
   class <- fixture$class
   features <- fixture$features[c("a", "b", "c", "d"), ]
@@ -2110,6 +2110,15 @@ test_that("empty and repeated entries of metaclusters are ignored", {
     )
     expect_identical(tree, expected)
   }
+
+  # An empty entry can have the name of a cluster that isn't listed
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(features, class,
+                       metaclusters = list("3" = integer(0), A = 1:2))
+  )
+  expect_identical(tree, .quietTree(features, class,
+                                    metaclusters = list(A = 1:2)))
 })
 
 test_that("findMarkersTree stops for input that the object replaces", {
