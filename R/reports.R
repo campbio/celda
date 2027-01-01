@@ -21,8 +21,10 @@
 #'   ignored.
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot to use. Default
 #'   \code{"featureSubset"}.
-#' @param useAssay A string specifying which \link[SummarizedExperiment]{assay} slot to use. Default
-#'   \code{"counts"}.
+#' @param useAssay A string specifying which
+#'   \link[SummarizedExperiment]{assay} slot to use. If \code{features} is
+#'   given, \code{sce} must have this assay as well as
+#'   \code{altExp(sce, altExpName)}. Default \code{"counts"}.
 #' @param initialL Integer. Minimum number of modules to try. See
 #'   \link{recursiveSplitModule} for more information. Defailt \code{10}.
 #' @param maxL Integer. Maximum number of modules to try. See
@@ -48,17 +50,19 @@
 #' @param displayName Character. The name to use for display in scatter plots
 #'   and heatmaps. If \code{NULL}, then the rownames of the \code{sce} object
 #'   will be used. This can also be set to the name of a column in the row data
-#'   of \code{sce} or \code{altExp(sce, altExpName)}. Default \code{NULL}.
+#'   of \code{altExp(sce, altExpName)}. If \code{features} is given, the row
+#'   data of \code{sce} must have this column too. Default \code{NULL}.
 #' @param cellAnnot Character vector. The cell-level annotations to display on
 #'   the reduced dimensional plot. These variables should be present in the
-#'   column data of the \code{sce} object. Default \code{NULL}.
+#'   column data of \code{altExp(sce, altExpName)}. Default \code{NULL}.
 #' @param cellAnnotLabel Character vector. Additional cell-level annotations
 #'   to display on the reduced dimensional plot. Variables will be treated
 #'   as categorial and labels for each group will be placed on the plot.
-#'   These variables should be present in the column data of the \code{sce}
-#'   object. Default \code{NULL}.
+#'   These variables should be present in the column data of
+#'   \code{altExp(sce, altExpName)}. Default \code{NULL}.
 #' @param exactMatch Boolean. Whether to only identify exact matches or to
-#'   identify partial matches using \code{\link{grep}}. Default \code{FALSE}.
+#'   identify partial matches using \code{\link{grep}}. With partial matching,
+#'   the first match of each feature is displayed. Default \code{TRUE}.
 #' @param moduleFilePrefix Character. The features in each module will be
 #' written to a a csv file starting with this name. If \code{NULL}, then no
 #' file will be written. Default \code{"module_features"}.
