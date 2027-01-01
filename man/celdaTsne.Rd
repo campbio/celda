@@ -61,7 +61,8 @@ of the dataset. The top 'initialDims' principal components will be used
 for tSNE. Default 20.}
 
 \item{modules}{Integer vector. Determines which feature modules to use for
-tSNE. If \code{NULL}, all modules will be used. Default \code{NULL}.}
+tSNE. At least two are needed. If \code{NULL}, all modules will be used.
+Default \code{NULL}.}
 
 \item{perplexity}{Numeric. Perplexity parameter for tSNE. Default 20.}
 
