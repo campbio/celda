@@ -35,6 +35,8 @@ factor levels are ignored.}
 
 \item{metaclusters}{List where each element is a metacluster (e.g. known
 cell type) and all the clusters within that metacluster (e.g. subtypes).
+A cluster can be in only one metacluster. Clusters that aren't listed keep
+their own name, which can't also be the name of a metacluster.
 Default is NULL, where \code{autoMetaclusters} decides whether they are
 identified.}
 

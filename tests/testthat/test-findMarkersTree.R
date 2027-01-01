@@ -1034,14 +1034,24 @@ test_that("metaclusters can list large cluster numbers", {
   expect_identical(tree$metaclusterLabels, rep(c("A", "B"), each = 40))
 })
 
-test_that("a cluster listed in two metaclusters stays in the first one", {
+test_that("a cluster can't be in two metaclusters", {
+  # Issue 562: it stayed in the first one without a message. If that left a
+  # metacluster with one cluster or none, the call could stop with an unclear
+  # error.
   fixture <- .fourClassFixture()
-  tree <- NULL
-  expect_no_error(
-    tree <- .quietTree(fixture$features, fixture$class,
-                       metaclusters = list(A = 1:2, B = 2:4))
-  )
-  expect_identical(tree$metaclusterLabels, rep(c("A", "B"), each = 40))
+  overlaps <- list("2" = list(A = 1:2, B = 2:4),
+                   "2" = list(A = 1:2, B = 2:3, C = 4),
+                   "1, 2" = list(A = 1:2, B = 1:2, C = 3:4),
+                   "3" = list(A = c("1", "3"), B = 2:4))
+  for (i in seq_along(overlaps)) {
+    expect_error(
+      .quietTree(fixture$features, fixture$class,
+                 metaclusters = overlaps[[i]]),
+      paste0("only one of the 'metaclusters'. Listed more than once: ",
+             names(overlaps)[i], "."),
+      fixed = TRUE
+    )
+  }
 })
 
 test_that("findMarkersTree accepts celda_CG models with factor labels", {
@@ -2059,4 +2069,45 @@ test_that("the tree has no metaclusters if every cluster is noise", {
     .quietTree(fixture$features, class),
     .quietTree(fixture$features, class, autoMetaclusters = FALSE)
   )
+})
+
+test_that("a metacluster can't have the name of an unlisted cluster", {
+  # Issue 562: cluster 3 joined the metacluster without a message
+  fixture <- .fourClassFixture()
+  expect_error(
+    .quietTree(fixture$features, fixture$class,
+               metaclusters = list("3" = 1:2)),
+    "name of a cluster that isn't listed: 3. Rename them"
+  )
+})
+
+test_that("empty and repeated entries of metaclusters are ignored", {
+  # Issue 562: these stopped with unclear errors
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  class <- fixture$class
+  local_mocked_bindings(umap = .fixedUmap(class), .package = "uwot")
+  for (autoMetaclusters in c(TRUE, FALSE)) {
+    expected <- .quietTree(features, class,
+                           autoMetaclusters = autoMetaclusters)
+    for (empty in list(list(), list(A = NULL), list(A = integer(0)))) {
+      tree <- NULL
+      expect_no_error(
+        tree <- .quietTree(features, class, metaclusters = empty,
+                           autoMetaclusters = autoMetaclusters)
+      )
+      expect_identical(tree, expected)
+    }
+  }
+
+  expected <- .quietTree(features, class,
+                         metaclusters = list(A = 1, B = 2:4))
+  for (metaclusters in list(list(A = c(1, 1), B = 2:4),
+                            list(A = 1, Z = integer(0), B = 2:4))) {
+    tree <- NULL
+    expect_no_error(
+      tree <- .quietTree(features, class, metaclusters = metaclusters)
+    )
+    expect_identical(tree, expected)
+  }
 })

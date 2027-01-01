@@ -17,6 +17,8 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  `modified F1` or `pairwise AUC`. Default is 'modified F1'.
 #' @param metaclusters List where each element is a metacluster (e.g. known
 #' cell type) and all the clusters within that metacluster (e.g. subtypes).
+#' A cluster can be in only one metacluster. Clusters that aren't listed keep
+#' their own name, which can't also be the name of a metacluster.
 #' Default is NULL, where \code{autoMetaclusters} decides whether they are
 #' identified.
 #' @param featureLabels  Vector of feature assignments, e.g. which cluster
@@ -182,6 +184,11 @@ findMarkersTree <- function(features,
     stop("Give either 'celda' or 'seurat', not both.")
   }
 
+  # A list without clusters is the same as no metaclusters
+  if (length(unlist(metaclusters)) == 0) {
+    metaclusters <- NULL
+  }
+
   # Get the input from the celda or Seurat object if one is given
   input <- NULL
   if (!is.null(celda)) {
@@ -300,19 +307,21 @@ findMarkersTree <- function(features,
     }
     
     # Compare clusters by name, whatever type the labels are
-    metaclusters <- lapply(metaclusters, .clusterNames, class = class)
+    metaclusters <- lapply(metaclusters, function(clusters) {
+      unique(.clusterNames(clusters, class))
+    })
 
     # Check that cell types match class labels
     if (mean(unlist(metaclusters) %in% unique(class)) != 1) {
       stop("Provided cell types do not match class labels. ",
            "Please check the 'metaclusters' argument.")
     }
-    
+    .checkMetaclusters(metaclusters, class)
+
     # Create vector with metacluster labels. Clusters are looked up in
-    # `class`, as a metacluster can have the same name as a cluster. In
-    # reverse, so that a cluster listed twice stays in its first metacluster
+    # `class`, as a metacluster can have the same name as a cluster.
     metaclusterLabels <- as.character(class)
-    for (i in rev(names(metaclusters))) {
+    for (i in names(metaclusters)) {
       metaclusterLabels[class %in% metaclusters[[i]]] <- i
     }
     
@@ -821,6 +830,23 @@ findMarkersTree <- function(features,
                                       found)
   }
   clusterNames
+}
+
+# Check that no cluster is in two metaclusters, and that no metacluster has
+# the name of a cluster that isn't listed, as that cluster would join it
+.checkMetaclusters <- function(metaclusters, class) {
+  clusters <- unlist(metaclusters, use.names = FALSE)
+  repeated <- unique(clusters[duplicated(clusters)])
+  if (length(repeated) > 0) {
+    stop("Each cluster can be in only one of the 'metaclusters'. Listed more ",
+         "than once: ", paste(repeated, collapse = ", "), ".", call. = FALSE)
+  }
+  shared <- intersect(names(metaclusters), setdiff(levels(class), clusters))
+  if (length(shared) > 0) {
+    stop("'metaclusters' has metaclusters with the name of a cluster that ",
+         "isn't listed: ", paste(shared, collapse = ", "), ". Rename them, or ",
+         "list the cluster.", call. = FALSE)
+  }
 }
 
 # Create a table of rules for each branch point, i.e. each node, of the tree.
