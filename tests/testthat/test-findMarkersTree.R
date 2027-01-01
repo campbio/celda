@@ -1453,3 +1453,16 @@ test_that("branch points keep dots in metacluster names", {
   expect_named(tree$branchPoints,
                c("CD4.T_level_1", "B_level_1", "top_level"))
 })
+
+test_that("the top level is not repeated as a level_1 branch point", {
+  # Issue 468: without a metacluster of several clusters, level_1 had the
+  # same rules as top_level
+  fixture <- .overlapFixture()
+  tree <- .quietTree(fixture$features, fixture$class,
+                     metaclusters = list(M1 = 1, M2 = 2, M3 = 3))
+  expect_named(tree$branchPoints, "top_level")
+  # Trees without metaclusters have no top_level
+  flat <- .quietTree(fixture$features, fixture$class,
+                     autoMetaclusters = FALSE)
+  expect_true("level_1" %in% names(flat$branchPoints))
+})

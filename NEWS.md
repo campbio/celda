@@ -1,4 +1,6 @@
 # celda (development version)
+* `findMarkersTree()` no longer returns a `level_1` branch point that repeats
+  `top_level` when every metacluster has one cluster (#468).
 * `findMarkersTree()` now gives one branch point for each node of the tree.
   Nodes on the same level that shared a marker were mixed, which also changed
   their gene AUCs. Some branch point names change, so check

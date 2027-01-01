@@ -597,8 +597,13 @@ findMarkersTree <- function(features,
     tree$rules <- mapply(cbind, "class" = as.character(names(tree$rules)),
                          tree$rules, SIMPLIFY = FALSE)
     
-    #create branch points table
-    branchPoints <- .createBranchPoints(tree$rules, largeMetaclusters, metaclusters)
+    # Create the branch points of the metaclusters' subtrees. Without a
+    # subtree, the top level, added below, is the only branch point.
+    branchPoints <- list()
+    if (length(largeMetaclusters) > 0) {
+      branchPoints <- .createBranchPoints(tree$rules, largeMetaclusters,
+                                          metaclusters)
+    }
     
     #collapse all rules tables into one large table
     collapsed <- do.call("rbind", tree$rules)
@@ -662,8 +667,7 @@ findMarkersTree <- function(features,
         
         #loop over rows of this class
         for (i in seq_len(nrow(class))) {
-          # Top-level rules are looked up only in the top-level branch
-          # point, as a level_1 branch point can hold the same rows
+          # The class of top-level branch point rows is the metacluster
           if (class$level[i] == 1) {
             topBranch <- branchPoints$top_level
             topRows <- topBranch$feature == class$feature[i] &
