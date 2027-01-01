@@ -16,7 +16,8 @@
 #'  to use. Default "featureSubset".
 #' @param celdaModel Celda object of class \code{celda_G} or \code{celda_CG}.
 #' @param databases Character vector. Name of reference database. Available
-#'  databases can be viewed by \link[enrichR]{listEnrichrDbs}.
+#'  databases can be viewed by \link[enrichR]{listEnrichrDbs}, after loading
+#'  enrichR with \code{library(enrichR)}.
 #' @param fdr False discovery rate (FDR). Numeric. Cutoff value for adjusted
 #'  p-value, terms with FDR below this value are considered significantly
 #'  enriched.
@@ -44,6 +45,8 @@ setGeneric("geneSetEnrich",
 #' counts <- counts[seq(1501, 2000), ]
 #' # cluster genes into 10 modules for quick demo
 #' sce <- celda_G(x = as.matrix(counts), L = 10, verbose = FALSE)
+#' @examplesIf interactive()
+#' # query the Enrichr website
 #' gse <- geneSetEnrich(sce,
 #'   databases = c("GO_Biological_Process_2018", "GO_Molecular_Function_2018"))
 #' @export
@@ -70,22 +73,7 @@ setMethod("geneSetEnrich",
             modules[[i]] <- as.character(genes[genes$module == i, "gene"])
         }
 
-        # Need to attach enrichR so it can establish a connection
-        err <- tryCatch(
-          {
-            attachNamespace("enrichR")
-          },
-          error = function(e) {}
-        )
-        
-        # enrichment analysis
-        enrichment <- lapply(modules, function(module) {
-            invisible(utils::capture.output(table <- enrichR::enrichr(
-                genes = module,
-                databases = databases)))
-            table <- Reduce(f = rbind, x = table)
-            table[table$Adjusted.P.value < fdr, "Term"]
-        })
+        enrichment <- .enrichModules(modules, databases, fdr)
 
         # return results as a list
         return(enrichment)
@@ -118,17 +106,39 @@ setMethod("geneSetEnrich",
             modules[[i]] <- as.character(genes[genes$module == i, "gene"])
         }
 
-        # enrichment analysis
-        enrichment <- lapply(modules, function(module) {
-            invisible(utils::capture.output(table <- enrichR::enrichr(
-                genes = module,
-                databases = databases
-            )))
-            table <- Reduce(f = rbind, x = table)
-            table[table$Adjusted.P.value < fdr, "Term"]
-        })
+        enrichment <- .enrichModules(modules, databases, fdr)
 
         # return results as a list
         return(enrichment)
     }
 )
+
+
+# Query Enrichr for the genes of each module. enrichR sets its options only
+# when it is attached, so the ones that enrichr() reads are set here for the
+# duration of the call. An address that the user has chosen is kept.
+.enrichModules <- function(modules, databases, fdr) {
+  if (is.null(databases)) {
+    stop("'databases' must name at least one Enrichr database.")
+  }
+  withr::local_options(
+    enrichR.base.address = getOption(
+      "enrichR.base.address",
+      "https://maayanlab.cloud/Enrichr/"
+    ),
+    enrichR.live = getOption("enrichR.live", TRUE),
+    enrichR.quiet = TRUE
+  )
+
+  lapply(seq_along(modules), function(i) {
+    table <- tryCatch(
+      enrichR::enrichr(genes = modules[[i]], databases = databases),
+      error = function(e) {
+        stop("The Enrichr query for module ", i, " failed: ",
+             conditionMessage(e), call. = FALSE)
+      }
+    )
+    table <- Reduce(f = rbind, x = table)
+    table[table$Adjusted.P.value < fdr, "Term"]
+  })
+}
