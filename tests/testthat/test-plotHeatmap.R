@@ -121,3 +121,21 @@ test_that("celdaHeatmap works for cells in which a gene has no counts (#557)", {
   cells <- which(celdaClusters(sceCeldaCG) == 5)
   expect_no_error(celdaHeatmap(sceCeldaCG, cellIx = cells))
 })
+
+test_that("plotHeatmap works with one feature or one cell (#563)", {
+  data(celdaCGSim, envir = environment())
+  counts <- celdaCGSim$counts
+  subsets <- list(
+    list(featureIx = 1),
+    list(featureIx = 1, y = celdaCGSim$y),
+    # Scaling one cell would give only missing values
+    list(cellIx = 1, scaleRow = NULL)
+  )
+  for (subset in subsets) {
+    heatmap <- NULL
+    expect_no_error(
+      heatmap <- do.call(plotHeatmap, c(list(counts), subset))
+    )
+    expect_s3_class(heatmap, "gtable")
+  }
+})

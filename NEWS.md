@@ -1,4 +1,36 @@
 # celda (development version)
+* `plotMarkerHeatmap()` now works for a branch point with one gene, and
+  `plotHeatmap()` with one feature (#563).
+* `findMarkersTree()` now also gives gene-level rules and branch points for
+  trees without metaclusters, when `featureLabels` and `counts`, `celda` or
+  `seurat` are given. `plotMarkerHeatmap()` then needs no `featureLabels` for
+  these trees, and shows only the top `topFeatures` genes (#559).
+* `findMarkersTree()` now stops with a clear error when `counts` has no row
+  names, or when `featureLabels` or `counts` don't fit the features or cells.
+  This was ignored for trees without metaclusters. With metaclusters, it could
+  give rules without rows or with missing genes. `counts` can now be a data
+  frame (#559).
+* `plotMarkerHeatmap()` now chooses the `topFeatures` genes of a cluster with
+  several markers by their AUC, also below the top level. It took those of the
+  first marker first, so these heatmaps can change for trees with gene-level
+  rules. For such trees it now takes the labels of the genes from the tree, so
+  genes in another order get the right labels, and some of the genes are
+  enough. It also accepts a matrix of the features, such as modules (#559).
+* The `class` column of gene-level rules from `findMarkersTree()` is now always
+  the cluster. For the top-level rules of a metacluster with several clusters,
+  it was the metacluster (#466).
+* `findMarkersTree()` no longer returns a `level_1` branch point that repeats
+  `top_level` when every metacluster has one cluster (#468).
+* `findMarkersTree()` now gives one branch point for each node of the tree.
+  Nodes on the same level that shared a marker were mixed, which also changed
+  their gene AUCs. Some branch point names change, so check
+  `names(tree$branchPoints)` after building a tree again. Names no longer
+  become NA after 26 branch points, and keep dots in metacluster names. A
+  marker forced by `altSplit` on a balanced split is now in the branch point of
+  that split, whose heatmap shows only the split's own marker (#511).
+* `findMarkersTree()` now treats arguments given as `NULL` as not given. With
+  `counts = NULL`, it returned rules without rows. It stops when both `celda`
+  and `seurat` are given, which mixed the two inputs (#560).
 * `geneSetEnrich()` no longer attaches the enrichR package, and now also works
   for a matrix when enrichR isn't attached. Scripts that use enrichR functions
   afterwards need `library(enrichR)`. A failed Enrichr query now gives a clear
