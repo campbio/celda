@@ -516,6 +516,7 @@ setMethod("resamplePerplexity",
 #'  to use. Default "featureSubset". Only works if \code{x} is a
 #'  \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object.
 #' @param sep Numeric. Breaks in the x axis of the resulting plot.
+#'  If this would label only the first value, all of them get a label.
 #' @param alpha Numeric. Passed to \link[ggplot2]{geom_jitter}. Opacity of the points.
 #'  Values of alpha range from 0 to 1, with lower values corresponding
 #'  to more transparent colors.
@@ -613,10 +614,8 @@ setMethod("plotGridSearchPerplexity",
                 )) +
                 ggplot2::ylab("Perplexity") +
                 ggplot2::xlab("K") +
-                ggplot2::scale_x_discrete(breaks = seq(
-                    min(runParams(celdaList)$K),
-                    max(runParams(celdaList)$K), sep
-                )) +
+                ggplot2::scale_x_discrete(
+                    breaks = .sepBreaks(runParams(celdaList)$K, sep)) +
                 ggplot2::theme_bw() +
                 ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                     panel.grid.minor = ggplot2::element_blank())
@@ -633,10 +632,8 @@ setMethod("plotGridSearchPerplexity",
                 )) +
                 ggplot2::ylab("Perplexity") +
                 ggplot2::xlab("K") +
-                ggplot2::scale_x_discrete(breaks = seq(
-                    min(runParams(celdaList)$K),
-                    max(runParams(celdaList)$K), sep
-                )) +
+                ggplot2::scale_x_discrete(
+                    breaks = .sepBreaks(runParams(celdaList)$K, sep)) +
                 ggplot2::theme_bw() +
                 ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                     panel.grid.minor = ggplot2::element_blank())
@@ -655,8 +652,8 @@ setMethod("plotGridSearchPerplexity",
             ggplot2::scale_color_manual(name = "K", values = "black") +
             ggplot2::ylab("Perplexity") +
             ggplot2::xlab("L") +
-            ggplot2::scale_x_discrete(breaks = seq(min(runParams(celdaList)$L),
-                max(runParams(celdaList)$L), sep)) +
+            ggplot2::scale_x_discrete(
+                breaks = .sepBreaks(runParams(celdaList)$L, sep)) +
             ggplot2::theme_bw() +
             ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                 panel.grid.minor = ggplot2::element_blank())
@@ -702,10 +699,8 @@ setMethod("plotGridSearchPerplexity",
         ) +
         ggplot2::ylab("Perplexity") +
         ggplot2::xlab("K") +
-        ggplot2::scale_x_discrete(breaks = seq(
-            min(runParams(celdaList)$K),
-            max(runParams(celdaList)$K), sep
-        )) +
+        ggplot2::scale_x_discrete(
+            breaks = .sepBreaks(runParams(celdaList)$K, sep)) +
         ggplot2::theme_bw() +
         ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
             panel.grid.minor = ggplot2::element_blank())
@@ -751,10 +746,8 @@ setMethod("plotGridSearchPerplexity",
         ) +
         ggplot2::ylab("Perplexity") +
         ggplot2::xlab("L") +
-        ggplot2::scale_x_discrete(breaks = seq(
-            min(runParams(celdaList)$L),
-            max(runParams(celdaList)$L), sep
-        )) +
+        ggplot2::scale_x_discrete(
+            breaks = .sepBreaks(runParams(celdaList)$L, sep)) +
         ggplot2::theme_bw() +
         ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
             panel.grid.minor = ggplot2::element_blank())
@@ -981,14 +974,20 @@ setMethod("plotRPC",
 }
 
 
-# Values of K or L to label on the x axis of an RPC plot: every 'sep' from the
-# first value. That value has no change, so it isn't plotted. If no other value
-# would get a label, label all of the plotted ones.
+# Values of K or L to label on the x axis of a perplexity plot: every 'sep'
+# from the first value. If no plotted value after the first would get a label,
+# label all of the plotted ones.
+.sepBreaks <- function(values, sep, plotted = unique(values)) {
+  breaks <- seq(min(values), max(values), sep)
+  if (any(breaks[-1] %in% plotted)) breaks else plotted
+}
+
+
+# The same for an RPC plot, which doesn't show the first value, as it has no
+# change
 .rpcBreaks <- function(values, changes, sep) {
-  allValues <- as.integer(levels(values))
   plotted <- as.integer(levels(droplevels(values[!is.na(changes)])))
-  breaks <- seq(min(allValues), max(allValues), sep)
-  if (any(breaks %in% plotted)) breaks else plotted
+  .sepBreaks(as.integer(levels(values)), sep, plotted)
 }
 
 

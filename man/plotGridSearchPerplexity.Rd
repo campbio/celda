@@ -25,7 +25,8 @@ plotGridSearchPerplexity(x, altExpName = "featureSubset", sep = 5, alpha = 0.5)
 to use. Default "featureSubset". Only works if \code{x} is a
 \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object.}
 
-\item{sep}{Numeric. Breaks in the x axis of the resulting plot.}
+\item{sep}{Numeric. Breaks in the x axis of the resulting plot.
+If this would label only the first value, all of them get a label.}
 
 \item{alpha}{Numeric. Passed to \link[ggplot2]{geom_jitter}. Opacity of the points.
 Values of alpha range from 0 to 1, with lower values corresponding
