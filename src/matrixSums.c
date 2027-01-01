@@ -18,9 +18,10 @@ static void checkLabels(const int *labels, int n, int nl)
 
 SEXP _rowSumByGroup(SEXP R_x, SEXP R_group)
 {
-  int i, j;
-  int nr = nrows(R_x);
-  int nc = ncols(R_x);
+  // R_xlen_t, as a position in a large matrix doesn't fit in an int
+  R_xlen_t i, j;
+  R_xlen_t nr = nrows(R_x);
+  R_xlen_t nc = ncols(R_x);
   int *x = INTEGER(R_x);
 
   // If the grouping variable is not a factor, throw an error
@@ -29,7 +30,7 @@ SEXP _rowSumByGroup(SEXP R_x, SEXP R_group)
   }
 
   int *group = INTEGER(R_group);
-  int nl = nlevels(R_group);
+  R_xlen_t nl = nlevels(R_group);
   // If the sizes of the grouping variable and matrix do not match, throw an error
   if (LENGTH(R_group) != nr) {
     error("The length of the grouping argument must match the number of rows in the matrix");
@@ -59,9 +60,10 @@ SEXP _rowSumByGroup(SEXP R_x, SEXP R_group)
 
 SEXP _colSumByGroup(SEXP R_x, SEXP R_group)
 {
-  int i, j;
-  int nr = nrows(R_x);
-  int nc = ncols(R_x);
+  // R_xlen_t, as a position in a large matrix doesn't fit in an int
+  R_xlen_t i, j;
+  R_xlen_t nr = nrows(R_x);
+  R_xlen_t nc = ncols(R_x);
   int *x = INTEGER(R_x);
 
   // If the grouping variable is not a factor, throw an error
@@ -70,7 +72,7 @@ SEXP _colSumByGroup(SEXP R_x, SEXP R_group)
   }
 
   int *group = INTEGER(R_group);
-  int nl = nlevels(R_group);
+  R_xlen_t nl = nlevels(R_group);
   // If the sizes of the grouping variable and matrix do not match, throw an error
   if (LENGTH(R_group) != nc) {
     error("The length of the grouping argument must match the number of columns in the matrix");
@@ -102,9 +104,10 @@ SEXP _colSumByGroup(SEXP R_x, SEXP R_group)
 
 SEXP _rowSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
 {
-  int i, j;
-  int nr = nrows(R_x);
-  int nc = ncols(R_x);
+  // R_xlen_t, as a position in a large matrix doesn't fit in an int
+  R_xlen_t i, j;
+  R_xlen_t nr = nrows(R_x);
+  R_xlen_t nc = ncols(R_x);
   int *x = INTEGER(R_x);
   int *group = INTEGER(R_group);
   int *pgroup = INTEGER(R_pgroup);
@@ -113,7 +116,7 @@ SEXP _rowSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
   if (!isFactor(R_group) || !isFactor(R_pgroup)) {
     error("The grouping arguments must be factors");
   }
-  int nl = nlevels(R_group);
+  R_xlen_t nl = nlevels(R_group);
   int nlp = nlevels(R_pgroup);
   if(nl != nlp || nl != nrows(R_px)) {
     error("group and pgroup must have the same number of levels equal to row number of px");
@@ -132,8 +135,8 @@ SEXP _rowSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
   SEXP R_ans = PROTECT(duplicate(R_px));
   int *ans = INTEGER(R_ans);
 
-  int g_ix;
-  int pg_ix;
+  R_xlen_t g_ix;
+  R_xlen_t pg_ix;
   for (i = 0; i < nr; i++) {
     if(pgroup[i] != group[i]) {
       for (j = 0; j < nc; j++) {
@@ -153,9 +156,10 @@ SEXP _rowSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
 
 SEXP _colSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
 {
-  int i, j;
-  int nr = nrows(R_x);
-  int nc = ncols(R_x);
+  // R_xlen_t, as a position in a large matrix doesn't fit in an int
+  R_xlen_t i, j;
+  R_xlen_t nr = nrows(R_x);
+  R_xlen_t nc = ncols(R_x);
   int *x = INTEGER(R_x);
   int *group = INTEGER(R_group);
   int *pgroup = INTEGER(R_pgroup);
@@ -164,7 +168,7 @@ SEXP _colSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
   if (!isFactor(R_group) || !isFactor(R_pgroup)) {
     error("The grouping arguments must be factors");
   }
-  int nl = nlevels(R_group);
+  R_xlen_t nl = nlevels(R_group);
   int nlp = nlevels(R_pgroup);
   if(nl != nlp || nl != ncols(R_px)) {
     error("group and pgroup must have the same number of levels equal to column number of px");
@@ -205,9 +209,10 @@ SEXP _colSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
 
 SEXP _rowSumByGroup_numeric(SEXP R_x, SEXP R_group)
 {
-  int i, j;
-  int nr = nrows(R_x);
-  int nc = ncols(R_x);
+  // R_xlen_t, as a position in a large matrix doesn't fit in an int
+  R_xlen_t i, j;
+  R_xlen_t nr = nrows(R_x);
+  R_xlen_t nc = ncols(R_x);
   double *x = REAL(R_x);
 
   // If the grouping variable is not a factor, throw an error
@@ -216,7 +221,7 @@ SEXP _rowSumByGroup_numeric(SEXP R_x, SEXP R_group)
   }
 
   int *group = INTEGER(R_group);
-  int nl = nlevels(R_group);
+  R_xlen_t nl = nlevels(R_group);
   // If the sizes of the grouping variable and matrix do not match, throw an error
   if (LENGTH(R_group) != nr) {
     error("The length of the grouping argument must match the number of rows in the matrix");
@@ -248,9 +253,10 @@ SEXP _rowSumByGroup_numeric(SEXP R_x, SEXP R_group)
 
 SEXP _colSumByGroup_numeric(SEXP R_x, SEXP R_group)
 {
-  int i, j;
-  int nr = nrows(R_x);
-  int nc = ncols(R_x);
+  // R_xlen_t, as a position in a large matrix doesn't fit in an int
+  R_xlen_t i, j;
+  R_xlen_t nr = nrows(R_x);
+  R_xlen_t nc = ncols(R_x);
   double *x = REAL(R_x);
 
   // If the grouping variable is not a factor, throw an error
@@ -259,7 +265,7 @@ SEXP _colSumByGroup_numeric(SEXP R_x, SEXP R_group)
   }
 
   int *group = INTEGER(R_group);
-  int nl = nlevels(R_group);
+  R_xlen_t nl = nlevels(R_group);
   // If the sizes of the grouping variable and matrix do not match, throw an error
   if (LENGTH(R_group) != nc) {
     error("The length of the grouping argument must match the number of columns in the matrix");
@@ -291,9 +297,10 @@ SEXP _colSumByGroup_numeric(SEXP R_x, SEXP R_group)
 
 SEXP _rowSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
 {
-  int i, j;
-  int nr = nrows(R_x);
-  int nc = ncols(R_x);
+  // R_xlen_t, as a position in a large matrix doesn't fit in an int
+  R_xlen_t i, j;
+  R_xlen_t nr = nrows(R_x);
+  R_xlen_t nc = ncols(R_x);
   double *x = REAL(R_x);
   int *group = INTEGER(R_group);
   int *pgroup = INTEGER(R_pgroup);
@@ -302,7 +309,7 @@ SEXP _rowSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
   if (!isFactor(R_group) || !isFactor(R_pgroup)) {
     error("The grouping arguments must be factors");
   }
-  int nl = nlevels(R_group);
+  R_xlen_t nl = nlevels(R_group);
   int nlp = nlevels(R_pgroup);
   if(nl != nlp || nl != nrows(R_px)) {
     error("group and pgroup must have the same number of levels equal to row number of px");
@@ -321,8 +328,8 @@ SEXP _rowSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
   SEXP R_ans = PROTECT(duplicate(R_px));
   double *ans = REAL(R_ans);
   
-  int g_ix;
-  int pg_ix;
+  R_xlen_t g_ix;
+  R_xlen_t pg_ix;
   for (i = 0; i < nr; i++) {
     if(pgroup[i] != group[i]) {
       for (j = 0; j < nc; j++) {
@@ -342,9 +349,10 @@ SEXP _rowSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
 
 SEXP _colSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
 {
-  int i, j;
-  int nr = nrows(R_x);
-  int nc = ncols(R_x);
+  // R_xlen_t, as a position in a large matrix doesn't fit in an int
+  R_xlen_t i, j;
+  R_xlen_t nr = nrows(R_x);
+  R_xlen_t nc = ncols(R_x);
   double *x = REAL(R_x);
   int *group = INTEGER(R_group);
   int *pgroup = INTEGER(R_pgroup);
@@ -353,7 +361,7 @@ SEXP _colSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
   if (!isFactor(R_group) || !isFactor(R_pgroup)) {
     error("The grouping arguments must be factors");
   }
-  int nl = nlevels(R_group);
+  R_xlen_t nl = nlevels(R_group);
   int nlp = nlevels(R_pgroup);
   if(nl != nlp || nl != ncols(R_px)) {
     error("group and pgroup must have the same number of levels equal to column number of px");

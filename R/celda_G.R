@@ -49,8 +49,9 @@
 #'  subsequently split into another sqrt(L) modules. With 'predefined', values
 #'  in `yInit` will be used to initialize `y`. Default 'split'.
 #' @param yInit Integer vector or factor. Sets initial starting values of y,
-#'  with one label for each feature. Must use every number from 1 to L.
-#'  `yInit` can only be used when `yInitialize = 'predefined'`. Default NULL.
+#'  with one label for each feature. Must use every number from 1 to L. Can't
+#'  contain NA. `yInit` can only be used when `yInitialize = 'predefined'`.
+#'  Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the `counts` matrix.
 #'  Default NULL.
 #' @param logfile Character. Messages will be redirected to a file named
@@ -114,10 +115,7 @@ setMethod("celda_G",
 
         xClass <- "SingleCellExperiment"
 
-        if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop("'", altExpName, "' is not in altExpNames(x). Run ",
-                 "selectFeatures(x) first.")
-        }
+        .checkAltExpName(x, altExpName)
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)
 

@@ -130,8 +130,9 @@ in `yInit` will be used to initialize `y`. Default 'split'.}
 Default NULL.}
 
 \item{yInit}{Integer vector or factor. Sets initial starting values of y,
-with one label for each feature. Must use every number from 1 to L.
-`yInit` can only be used when `yInitialize = 'predefined'`. Default NULL.}
+with one label for each feature. Must use every number from 1 to L. Can't
+contain NA. `yInit` can only be used when `yInitialize = 'predefined'`.
+Default NULL.}
 
 \item{logfile}{Character. Messages will be redirected to a file named
 \code{logfile}. If NULL, messages will be printed to stdout. Default NULL.}

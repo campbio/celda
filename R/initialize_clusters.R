@@ -7,6 +7,7 @@
 
   # If initial values are given, then they will not be randomly initialized
   if (!is.null(initial)) {
+    .checkNoNALabels(initial, initialName)
     initValues <- sort(unique(initial))
     if (length(unique(initial)) != N || length(initial) != len ||
       !all(initValues %in% seq(N))) {

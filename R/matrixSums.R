@@ -112,10 +112,3 @@
   res <- .Call("_colSumByGroupChange_numeric", x, px, group, pgroup)
   return(res)
 }
-
-#' @useDynLib celda _perplexityG
-.perplexityGLogPx <- function(x, phi, psi, group, L) {
-  group <- factor(group, levels = seq(L))
-  res <- .Call("_perplexityG", x, phi, psi, group)
-  return(res)
-}

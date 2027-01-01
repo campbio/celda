@@ -210,6 +210,29 @@ normalizeCounts <- function(counts,
 }
 
 
+# Stop unless 'altExpName' is an altExp of 'x'. 'name' is the argument that 'x'
+# was given as, to name in the message.
+.checkAltExpName <- function(x, altExpName, name = "x") {
+  if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
+    stop(
+      "'", altExpName, "' is not in altExpNames(", name, "). Run ",
+      "selectFeatures(", name, ") first.",
+      call. = FALSE
+    )
+  }
+}
+
+
+# Stop if a starting label is NA. 'name' is the argument to name in the message.
+# anyNA() also finds NaN. as.character() finds NA that is a factor level, such
+# as one made by addNA().
+.checkNoNALabels <- function(labels, name) {
+  if (anyNA(labels) || anyNA(as.character(labels))) {
+    stop("'", name, "' contains NA values.", call. = FALSE)
+  }
+}
+
+
 # The settings that control how long a model runs
 .checkRunSettings <- function(maxIter, stopIter, nchains) {
   .checkPositiveInteger(maxIter, "maxIter", allowInf = TRUE)
