@@ -2002,3 +2002,27 @@ test_that("plotMarkerHeatmap works for clusters that can't be separated", {
     }
   }
 })
+
+test_that("a value equal to the cut-off is predicted as in the split", {
+  # Issue 467: for pairwise AUC, the cut-off between classes 1 and 2 is 2,
+  # halfway between 1 and 3. A cell of class 3 has that value: it was below
+  # the cut-off in the tree and above it in the prediction.
+  class <- rep(seq_len(3), each = 20)
+  x <- c(rep(c(1, 3), c(2, 18)), rep(c(1, 0), c(3, 17)), 2, rep(0, 19))
+  features <- rbind(x = x, y = 3 * (class == 2), z = 1 * (class == 3))
+  colnames(features) <- paste0("Cell_", seq_along(class))
+  tree <- .quietTree(features, class, oneoffMetric = "pairwise AUC",
+                     autoMetaclusters = FALSE)
+  rules <- tree$rules[["1"]]
+  expect_identical(rules$cutoff[rules$feature == "x"], 2)
+  expect_identical(tree$prediction[["Cell_41"]], "3")
+})
+
+test_that("getDecisions puts a value equal to the cut-off below it", {
+  # Issue 467
+  rule <- data.frame(feature = "x", direction = 1, cutoff = 2, stat = 1,
+                     level = 1)
+  rules <- list(up = rule, down = transform(rule, direction = -1))
+  features <- rbind(x = c(1, 2, 3))
+  expect_identical(getDecisions(rules, features), c("down", "down", "up"))
+})

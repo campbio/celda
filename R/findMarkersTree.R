@@ -82,8 +82,8 @@ utils::globalVariables(c("xend", "y", "label"))
 #'    \item direction - Relationship to feature value. -1 if cluster is
 #'    down-regulated for this feature, 1 if cluster is up-regulated.
 #'    \item cutoff - The feature value that splits the classes. A cell
-#'  follows the rule if its value is at least \code{cutoff} for direction 1,
-#'  or below it for direction -1.
+#'  follows the rule if its value is above \code{cutoff} for direction 1, or
+#'  not above it for direction -1.
 #'    \item stat - The performance value returned by the splitting metric for
 #'  this split.
 #'    \item statUsed - Which performance metric was used. "Split" if information
@@ -2163,8 +2163,9 @@ getDecisions <- function(rules, features) {
           which(ruleClass$direction == -1)), , drop = FALSE]
       }
       
-      # Check for followed rules
-      ruleClass$check <- ruleClass$sample >= ruleClass$cutoff
+      # Check for followed rules. As in .getSplit(), a value equal to the
+      # cut-off isn't above it.
+      ruleClass$check <- ruleClass$sample > ruleClass$cutoff
       ruleClass$check[ruleClass$direction == -1] <- !ruleClass$check[
         ruleClass$direction == -1]
       
