@@ -103,6 +103,42 @@ test_that("SumByGroupChange functions don't modify the previous sums", {
   }
 })
 
+# GitHub issue #473: labels are used as indices. Before the fix, most of these
+# calls ended the R session, so they couldn't fail here.
+test_that("the dense sum functions stop on labels outside the levels", {
+  naMessage <- "must not be NA"
+  rangeMessage <- "must be from 1 to the number of levels"
+  # A factor made by hand can have codes that aren't in its levels
+  withCode <- function(codes, code) {
+    codes[2] <- code
+    structure(codes, levels = c("1", "2"), class = "factor")
+  }
+  # Older decontX versions have functions with the same names, which R finds
+  # first once another test has loaded decontX
+  callC <- function(name, ...) .Call(name, ..., PACKAGE = "celda")
+  rows <- c(1L, 2L, 1L)
+  cols <- c(1L, 2L, 1L, 2L)
+  for (type in c("integer", "double")) {
+    counts <- matrix(1:12, nrow = 3, ncol = 4)
+    storage.mode(counts) <- type
+    suffix <- if (type == "double") "_numeric" else ""
+    for (code in c(NA, 0L, -1L, 3L, 99999999L)) {
+      message <- if (is.na(code)) naMessage else rangeMessage
+      for (by in c("row", "col")) {
+        codes <- if (by == "row") rows else cols
+        good <- withCode(codes, 2L)
+        bad <- withCode(codes, code)
+        sumBy <- paste0("_", by, "SumByGroup", suffix)
+        change <- paste0("_", by, "SumByGroupChange", suffix)
+        sums <- callC(sumBy, counts, good)
+        expect_error(callC(sumBy, counts, bad), regexp = message)
+        expect_error(callC(change, counts, sums, bad, good), regexp = message)
+        expect_error(callC(change, counts, sums, good, bad), regexp = message)
+      }
+    }
+  }
+})
+
 # test_that(desc = "Testing fastNormProp Rcpp funtion",{
 #   res <- fastNormProp(mat, 0)
 #   res2 <- prop.table(mat, 2)

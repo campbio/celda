@@ -156,9 +156,10 @@ normalizeCounts <- function(counts,
 }
 
 
-# Stop if a label is above 'n', the number of cell clusters, K, or feature
-# modules, L. The functions that decompose the counts call this, so every fit,
-# factorization and log-likelihood is covered.
+# Stop unless every label is a whole number from 1 to 'n', the number of cell
+# clusters, K, or feature modules, L. Labels are used as indices, also in
+# compiled code. The functions that decompose the counts call this, so every
+# fit, factorization and log-likelihood is covered.
 .checkLabels <- function(labels, n, type = c("K", "L")) {
   type <- match.arg(type)
   if (type == "K") {
@@ -168,8 +169,15 @@ normalizeCounts <- function(counts,
     label <- "A feature module label"
     number <- "the number of feature modules, L."
   }
+  # First, as 'n' is NA too when it was taken from the labels
+  if (anyNA(labels)) {
+    stop(label, " is NA. Labels must be whole numbers from 1 to ", type, ".")
+  }
   if (any(labels > n)) {
     stop(label, " is greater than ", number)
+  }
+  if (any(labels < 1 | labels != round(labels))) {
+    stop(label, " is not a whole number from 1 to ", type, ".")
   }
 }
 

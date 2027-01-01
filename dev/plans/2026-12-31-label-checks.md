@@ -94,12 +94,13 @@ integer C functions stop on NA. `_rowSumByGroup_numeric` and
 and write there.
 
 None of the eight C functions stops on a factor made by hand with codes outside
-its levels: one bad code crashed R in six of them and went unnoticed in the
-other two. No code in celda makes such a factor.
+its levels: depending on the run, one bad code crashed R in six to all eight of
+them. No code in celda makes such a factor.
 
 Labels 0, -1 and 1.5 reach this code only through internal calls. Sparse counts
-with 1.5 give no error at all: it is cut to 1. For a
-SingleCellExperiment or model, `.labelsToIntegers()` (#549) numbers such labels
+with the cluster label 1.5 give no error at all: it is cut to 1. With the module
+label 1.5 they crash R, as the counts per module are always summed by the double
+version. For a SingleCellExperiment or model, `.labelsToIntegers()` (#549) numbers such labels
 by level position first, so labels 0 to K - 1 keep working.
 
 **Change.**
