@@ -181,11 +181,12 @@ automatically pulls module labels from \code{x}.}
 
 \item{moduleLabelSize}{Passed to \link{gpar}. The size of text (in points).}
 
-\item{byrow}{Passed to \link{matrix}. logical. If \code{FALSE} (the default)
-the figure panel is filled by columns, otherwise the figure panel is filled
-by rows.}
+\item{byrow}{Passed to \link{matrix}. logical. If \code{TRUE} (the default)
+the figure panel is filled by rows, otherwise the figure panel is filled
+by columns. Used only for a multi-panel figure.}
 
-\item{top}{Passed to \link[gridExtra]{marrangeGrob}. The title for each page.}
+\item{top}{Passed to \link[gridExtra]{marrangeGrob}. The title for each page.
+Used only for a multi-panel figure. Default \code{NA}, which gives no title.}
 
 \item{unit}{Passed to \link[grid]{unit}. Single
 character object defining the unit of all dimensions defined.}

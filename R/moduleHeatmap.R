@@ -92,10 +92,11 @@
 #'  vector of the same length as \code{featureModule}. Default "auto", which
 #'  automatically pulls module labels from \code{x}.
 #' @param moduleLabelSize Passed to \link{gpar}. The size of text (in points).
-#' @param byrow Passed to \link{matrix}. logical. If \code{FALSE} (the default)
-#'  the figure panel is filled by columns, otherwise the figure panel is filled
-#'  by rows.
+#' @param byrow Passed to \link{matrix}. logical. If \code{TRUE} (the default)
+#'  the figure panel is filled by rows, otherwise the figure panel is filled
+#'  by columns. Used only for a multi-panel figure.
 #' @param top Passed to \link[gridExtra]{marrangeGrob}. The title for each page.
+#'  Used only for a multi-panel figure. Default \code{NA}, which gives no title.
 #' @param unit Passed to \link[grid]{unit}. Single
 #'  character object defining the unit of all dimensions defined.
 #' @param ncol Integer. Number of columns of module heatmaps. If \code{NULL},
@@ -363,8 +364,8 @@ setMethod("moduleHeatmap",
                     layout_matrix = matrix(seq_len(nrow * ncol),
                         nrow = nrow,
                         ncol = ncol,
-                        byrow = TRUE),
-                    top = NA)
+                        byrow = byrow),
+                    top = top)
             }
 
             suppressWarnings(return(figure))
