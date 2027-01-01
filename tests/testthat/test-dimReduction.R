@@ -72,4 +72,5 @@ test_that("UMAP and t-SNE need at least two known modules (#577)", {
   metadata(altExp)$celda_parameters$L <- 1L
   altExp(sceCeldaG) <- altExp
   expect_error(celdaUmap(sceCeldaG), "selects 1 of the 1 in the model")
+  expect_error(celdaTsne(sceCeldaG), "selects 1 of the 1 in the model")
 })

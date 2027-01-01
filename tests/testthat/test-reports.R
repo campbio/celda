@@ -351,9 +351,9 @@ test_that("The run report keeps features that failed the filter out (#573)", {
   end <- grep("^## ----", code)
   chunk <- parse(text = code[seq(start, min(end[end > start]) - 1)])
 
-  # Genes 1 to 4 fail the filter, but are the most variable ones
+  # Genes 2, 4 and 8 are the most variable ones, but fail the filter
   counts <- matrix(5L, 10, 6, dimnames = list(paste0("G", 1:10), letters[1:6]))
-  counts[1:4, ] <- 0L
+  counts[c(2, 4, 6, 8), ] <- 0L
   sce <- SingleCellExperiment::SingleCellExperiment(list(counts = counts))
   env <- list2env(list(
     sce = sce, minCount = 3, minCell = 3, altExpName = "featureSubset",
@@ -362,7 +362,7 @@ test_that("The run report keeps features that failed the filter out (#573)", {
     runSeuratFindHVG = function(inSCE, useAssay) {
       SummarizedExperiment::rowData(inSCE)[[
         "seurat_variableFeatures_vst_varianceStandardized"
-      ]] <- c(20:17, 1, 6, 2, 5, 3, 4)
+      ]] <- c(6, 20, 2, 19, 10, 4, 1, 18, 3, 5)
       inSCE
     },
     subsetSCERows = function(inSCE, index, returnAsAltExp) {
@@ -371,5 +371,5 @@ test_that("The run report keeps features that failed the filter out (#573)", {
   ), parent = globalenv())
   eval(chunk, env)
   selected <- SingleCellExperiment::altExp(env$sce, "featureSubset")
-  expect_identical(rownames(selected), c("G6", "G8", "G10"))
+  expect_identical(rownames(selected), c("G1", "G5", "G10"))
 })

@@ -84,3 +84,15 @@ test_that("celdaProbabilityMap shows equal shares as average (#578)", {
     expect_true(all(shown["K2", ] != 0))
   }
 })
+
+test_that("celdaProbabilityMap works for one cell population in use (#578)", {
+  data(sceCeldaCG, envir = environment())
+  results <- altExp(sceCeldaCG)
+  results$celda_cell_cluster <- factor(rep(1, ncol(results)), levels = 1:5)
+  altExp(sceCeldaCG) <- results
+  plots <- NULL
+  expect_no_error(plots <- celdaProbabilityMap(sceCeldaCG))
+  shown <- if (!is.null(plots)) plots@ht_list[[2]]@matrix
+  expect_identical(dim(shown), c(10L, 1L))
+  expect_true(all(shown == 0))
+})
