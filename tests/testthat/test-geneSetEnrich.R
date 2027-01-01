@@ -144,11 +144,24 @@ test_that("geneSetEnrich warns about a database without terms (#574)", {
   typos <- c("typo", "typo")
   expect_warning(
     res <- geneSetEnrich(celdaCGSim$counts, celdaCGMod, databases = typos),
-    "from: 'typo'. Check the names in 'databases'",
+    paste("from: 'typo'. Check the names in 'databases' with listEnrichrDbs(),",
+          "after loading enrichR with library(enrichR)"),
     fixed = TRUE
   )
   expect_identical(res[[1]], character(0))
   expect_no_warning(geneSetEnrich(sceCeldaCG, databases = "A"))
   # Terms above the FDR cutoff aren't a problem with the name
   expect_no_warning(geneSetEnrich(sceCeldaCG, databases = "A", fdr = 0))
+
+  # Terms for one module are enough
+  firstGene <- rownames(sceCeldaCG)[celdaModules(sceCeldaCG) == 1][1]
+  local_mocked_bindings(
+    enrichr = function(genes, databases, ...) {
+      known <- if (firstGene %in% genes) "A" else "typo"
+      .strictEnrichr(genes, rep(known, length(databases)))
+    },
+    .package = "enrichR"
+  )
+  expect_no_warning(res <- geneSetEnrich(sceCeldaCG, databases = "B"))
+  expect_identical(lengths(res), c(1L, rep(0L, 9)))
 })

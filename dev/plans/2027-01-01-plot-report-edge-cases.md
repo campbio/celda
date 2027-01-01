@@ -3,8 +3,8 @@
 Checked against `campbio/devel` e3f9d72f (1.31.22). All ten issues reproduce.
 Part of wave 3 in #546, as the second of three stacked PRs.
 
-**Status: approved 2027-01-01**, with every recommendation. Antigravity reviewed this spec on 2027-01-01.
-Changed after checking each point: the shares in #578 are scaled without dividing
+**Status: approved 2027-01-01**, with every recommendation. Antigravity reviewed
+this spec on the same day. Changed after checking each point: the shares in #578 are scaled without dividing
 by their sum twice, the sentence on `sep` in #582 and the message for a model with
 one module in #577 are corrected, a database named twice is reported once in #574,
 and the effect on singleCellTK is stated.
@@ -72,8 +72,10 @@ and the effect on singleCellTK is stated.
   genes, without a query. Record which databases gave a row for any module, and
   warn at the end about the others:
   `Enrichr returned no terms for any module from: 'typo'. Check the names in
-  'databases' with enrichR::listEnrichrDbs(), and that the row names of 'x' are
-  gene symbols.`
+  'databases' with listEnrichrDbs(), after loading enrichR with
+  library(enrichR), and that the row names of 'x' are gene symbols.`
+  (Changed after code review: `enrichR::listEnrichrDbs()` fails unless enrichR is
+  attached.)
   A database given twice is named once. There is no warning if terms came back
   but none is below `fdr`. Every element becomes a character vector; it is
   `logical(0)` today if all tables are empty.
@@ -180,6 +182,9 @@ and the effect on singleCellTK is stated.
   `level = "cellPopulation"` with a single cell population in use stops today
   ("length of 'dimnames' [2] not equal to array extent"). It now works, with a
   white relative heatmap.
+  Arguments for each row, such as `row_labels` passed on to `Heatmap()`, now need
+  the length without the empty clusters for a celda_CG model with
+  `level = "sample"`, as they already do elsewhere.
 - **NEWS:** "`celdaProbabilityMap(level = "sample")` now leaves out clusters
   without cells, which had a grey row. A row with the same value everywhere now
   has the middle color (#578)."
@@ -322,3 +327,5 @@ labels there too.
 - `plotRPC()` stops when neighboring K or L have different numbers of models
   ("Supplied 2 items to be assigned to 1 items"), for all three models.
 - `geneSetEnrich()` for a celda_C object stops with "invalid 'length' argument".
+- `celdaUmap()` and `celdaTsne()` still run for two modules of which only one has
+  genes. Every cell then has the same values, as with one module.

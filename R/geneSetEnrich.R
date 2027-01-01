@@ -154,8 +154,9 @@ setMethod("geneSetEnrich",
     warning(
       "Enrichr returned no terms for any module from: ",
       paste0("'", unique(databases[!hasTerms]), "'", collapse = ", "),
-      ". Check the names in 'databases' with enrichR::listEnrichrDbs(), and ",
-      "that the row names of 'x' are gene symbols.",
+      ". Check the names in 'databases' with listEnrichrDbs(), after loading ",
+      "enrichR with library(enrichR), and that the row names of 'x' are gene ",
+      "symbols.",
       call. = FALSE
     )
   }
