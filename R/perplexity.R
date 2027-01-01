@@ -570,7 +570,7 @@ setMethod("plotGridSearchPerplexity",
     if (!all(c("K", "L") %in% colnames(runParams(celdaList)))) {
         stop("runParams(celdaList) needs K and L columns.")
     }
-    if (is.null(celdaPerplexity(celdaList))) {
+    if (length(celdaPerplexity(celdaList)) == 0) {
         stop("No perplexity measurements available. First run",
             " 'resamplePerplexity' with celdaList object.")
     }
@@ -669,7 +669,7 @@ setMethod("plotGridSearchPerplexity",
     if (!all(c("K") %in% colnames(runParams(celdaList)))) {
         stop("runParams(celdaList) needs the column K.")
     }
-    if (is.null(celdaPerplexity(celdaList))) {
+    if (length(celdaPerplexity(celdaList)) == 0) {
         stop(
             "No perplexity measurements available. First run",
             " 'resamplePerplexity' with celdaList object."
@@ -968,7 +968,7 @@ setMethod("plotRPC",
     if (!all(c("K", "L") %in% colnames(runParams(celdaList)))) {
         stop("runParams(celdaList) needs K and L columns.")
     }
-    if (is.null(celdaPerplexity(celdaList))) {
+    if (length(celdaPerplexity(celdaList)) == 0) {
         stop("No perplexity measurements available. First run",
             " 'resamplePerplexity' with celdaList object.")
     }
@@ -1093,7 +1093,7 @@ setMethod("plotRPC",
     if (!all(c("K") %in% colnames(runParams(celdaList)))) {
         stop("runParams(celdaList) needs the column K.")
     }
-    if (is.null(celdaPerplexity(celdaList))) {
+    if (length(celdaPerplexity(celdaList)) == 0) {
         stop(
             "No perplexity measurements available. First run",
             " 'resamplePerplexity' with celdaList object."

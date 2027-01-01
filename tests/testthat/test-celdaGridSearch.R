@@ -611,3 +611,18 @@ test_that("celdaGridSearch accepts text settings in paramsTest", {
     }
   }
 })
+
+# GitHub issue #554
+test_that("perplexity plots ask for resamplePerplexity when there is none", {
+  tests <- list(
+    celda_C = list(K = 3:4), celda_G = list(L = 3:4),
+    celda_CG = list(K = 3:4, L = 3:4)
+  )
+  for (model in names(tests)) {
+    sce <- quickGrid(model = model, paramsTest = tests[[model]])
+    for (x in list(sce, gridList(sce))) {
+      expect_error(plotGridSearchPerplexity(x), "No perplexity measurements")
+      expect_error(plotRPC(x), "No perplexity measurements")
+    }
+  }
+})
