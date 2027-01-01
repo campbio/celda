@@ -86,10 +86,11 @@ each celda model. Can't contain \code{maxIter}, \code{nchains} or
 \code{verbose}, which are arguments of this function. Default NULL.}
 
 \item{maxIter}{Integer. Maximum number of iterations of sampling to
-perform. Not used if \code{paramsTest} contains \code{maxIter}. Default
-200.}
+perform. Must be at least 1. Not used if \code{paramsTest} contains
+\code{maxIter}. Default 200.}
 
-\item{nchains}{Integer. Number of random cluster initializations. Default 3.}
+\item{nchains}{Integer. Number of random cluster initializations. Must be at
+least 1. Default 3.}
 
 \item{cores}{Integer. The number of cores to use for parallel estimation of
 chains. With more than one core, the chains run in separate R processes,

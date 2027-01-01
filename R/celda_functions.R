@@ -156,6 +156,70 @@ normalizeCounts <- function(counts,
 }
 
 
+# Stop unless every label is a whole number from 1 to 'n', the number of cell
+# clusters, K, or feature modules, L. Labels are used as indices, also in
+# compiled code. The functions that decompose the counts call this, so every
+# fit, factorization and log-likelihood is covered.
+.checkLabels <- function(labels, n, type = c("K", "L")) {
+  type <- match.arg(type)
+  if (type == "K") {
+    label <- "A cell cluster label"
+    number <- "the number of cell clusters, K."
+  } else {
+    label <- "A feature module label"
+    number <- "the number of feature modules, L."
+  }
+  # First, as 'n' is NA too when it was taken from the labels
+  if (anyNA(labels)) {
+    stop(label, " is NA. Labels must be whole numbers from 1 to ", type, ".")
+  }
+  if (any(labels > n)) {
+    stop(label, " is greater than ", number)
+  }
+  if (any(labels < 1 | labels != round(labels))) {
+    stop(label, " is not a whole number from 1 to ", type, ".")
+  }
+}
+
+
+# Stop unless 'value' is a positive integer, or 0 with 'allowZero'. 'name' is
+# the argument to name in the message. 'allowInf' is for limits, where Inf means
+# no limit.
+.checkPositiveInteger <- function(value, name, allowZero = FALSE,
+                                  allowInf = FALSE) {
+  valid <- .isPositiveInteger(value) ||
+    (allowZero && is.numeric(value) && isTRUE(value == 0))
+  if (!valid || (is.infinite(value) && !allowInf)) {
+    stop("'", name, "' must be ", if (allowZero) "0 or ", "a positive integer.")
+  }
+}
+
+
+# Stop unless K (or L) is a whole number from 1 to 'size', the number of cells
+# (or features). 'name' is the argument to name in the message.
+.checkClusterNumber <- function(value, name, size,
+                                type = c("cells", "features")) {
+  type <- match.arg(type)
+  .checkPositiveInteger(value, name)
+  if (value > size) {
+    stop(
+      "'", name, "' (", value, ") is larger than the number of ", type,
+      " (", size, ")."
+    )
+  }
+}
+
+
+# The settings that control how long a model runs
+.checkRunSettings <- function(maxIter, stopIter, nchains) {
+  .checkPositiveInteger(maxIter, "maxIter", allowInf = TRUE)
+  .checkPositiveInteger(
+    stopIter, "stopIter", allowZero = TRUE, allowInf = TRUE
+  )
+  .checkPositiveInteger(nchains, "nchains")
+}
+
+
 # The labels in use, in the order of .labelsToIntegers(). Plots give each of
 # them a color in this order.
 .usedLabels <- function(labels) {

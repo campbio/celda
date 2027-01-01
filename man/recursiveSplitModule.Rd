@@ -92,7 +92,9 @@ slot to use if \code{x} is a
 \item{altExpName}{The name for the \link[SingleCellExperiment]{altExp} slot
 to use. Default "featureSubset".}
 
-\item{initialL}{Integer. Initial number of modules.}
+\item{initialL}{Integer. Initial number of modules. Can't be larger than the
+number of features. Default 10, or the number of features if that is
+smaller.}
 
 \item{maxL}{Integer. Maximum number of modules. Splitting stops earlier if
 no module can be split (see \code{minFeature}). Default 100.}

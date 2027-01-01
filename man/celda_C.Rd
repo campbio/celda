@@ -91,7 +91,8 @@ to use. Default "featureSubset".}
 (column) in the count matrix. Can't contain NA. Unused factor
 levels are ignored.}
 
-\item{K}{Integer. Number of cell populations.}
+\item{K}{Integer. Number of cell populations. Must be from 1 to the
+number of cells.}
 
 \item{alpha}{Numeric. Concentration parameter for Theta. Adds a pseudocount
 to each cell population in each sample. Default 1.}
@@ -106,10 +107,10 @@ solution is found. If 'EM' is selected, then 'stopIter' will be
 automatically set to 1. Default 'EM'.}
 
 \item{stopIter}{Integer. Number of iterations without improvement in the
-log likelihood to stop inference. Default 10.}
+log likelihood to stop inference. Must be at least 0. Default 10.}
 
 \item{maxIter}{Integer. Maximum number of iterations of Gibbs sampling or
-EM to perform. Default 200.}
+EM to perform. Must be at least 1. Default 200.}
 
 \item{splitOnIter}{Integer. On every `splitOnIter` iteration, a heuristic
 will be applied to determine if a cell population should be reassigned and
@@ -126,7 +127,8 @@ Default TRUE.}
 a default value of 12345 is used. If NULL, no calls to
 \link[withr]{with_seed} are made.}
 
-\item{nchains}{Integer. Number of random cluster initializations. Default 3.}
+\item{nchains}{Integer. Number of random cluster initializations. Must be at
+least 1. Default 3.}
 
 \item{zInitialize}{Character. One of 'random', 'split', or 'predefined'.
 With 'random', cells are randomly assigned to a populations. With 'split',
@@ -137,7 +139,8 @@ values in `zInit` will be used to initialize `z`. Default 'split'.}
 \item{countChecksum}{Character. An MD5 checksum for the `counts` matrix.
 Default NULL.}
 
-\item{zInit}{Integer vector. Sets initial starting values of z. 'zInit'
+\item{zInit}{Integer vector or factor. Sets initial starting values of z,
+with one label for each cell. Must use every number from 1 to K. 'zInit'
 is only used when `zInitialize = 'predfined'`. Default NULL.}
 
 \item{logfile}{Character. Messages will be redirected to a file named

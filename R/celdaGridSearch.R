@@ -29,9 +29,10 @@
 #'  each celda model. Can't contain \code{maxIter}, \code{nchains} or
 #'  \code{verbose}, which are arguments of this function. Default NULL.
 #' @param maxIter Integer. Maximum number of iterations of sampling to
-#'  perform. Not used if \code{paramsTest} contains \code{maxIter}. Default
-#'  200.
-#' @param nchains Integer. Number of random cluster initializations. Default 3.
+#'  perform. Must be at least 1. Not used if \code{paramsTest} contains
+#'  \code{maxIter}. Default 200.
+#' @param nchains Integer. Number of random cluster initializations. Must be at
+#'  least 1. Default 3.
 #' @param cores Integer. The number of cores to use for parallel estimation of
 #'  chains. With more than one core, the chains run in separate R processes,
 #'  which use the installed version of celda. Default 1.
@@ -219,6 +220,24 @@ setMethod("celdaGridSearch",
     })
 
 
+# Check every K and L of a grid search before it starts, as a run that stops
+# loses the models that were already fitted. 'paramsTest' has the values to try
+# for each parameter, and 'paramsFixed' has one value.
+.checkGridClusterNumbers <- function(paramsTest, paramsFixed, counts) {
+  checkAll <- function(name, size, type) {
+    values <- c(
+      as.list(as.list(paramsTest)[[name]]),
+      as.list(paramsFixed[names(paramsFixed) == name])
+    )
+    for (value in values) {
+      .checkClusterNumber(value, name, size, type)
+    }
+  }
+  checkAll("K", ncol(counts), "cells")
+  checkAll("L", nrow(counts), "features")
+}
+
+
 .celdaGridSearch <- function(counts,
                             model,
                             paramsTest,
@@ -234,6 +253,8 @@ setMethod("celdaGridSearch",
 
   ## Check parameters
   .validateCounts(counts)
+  .checkPositiveInteger(maxIter, "maxIter", allowInf = TRUE)
+  .checkPositiveInteger(nchains, "nchains")
 
   modelParams <- as.list(formals(model))
   if (!all(names(paramsTest) %in% names(modelParams))) {
@@ -281,6 +302,7 @@ setMethod("celdaGridSearch",
   }
 
   .checkGridSettings(names(paramsTest), names(paramsFixed))
+  .checkGridClusterNumbers(paramsTest, paramsFixed, counts)
 
   # Pre-generate a set of random seeds to be used for each chain
   if (is.null(seed)) {

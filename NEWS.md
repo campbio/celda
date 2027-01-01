@@ -1,4 +1,30 @@
 # celda (development version)
+* A missing (NA) cluster or module label now gives a clear error. Before,
+  `factorizeMatrix()`, `perplexity()`, `clusterProbability()` and
+  `celdaHeatmap()` could end the R session for dense counts stored as doubles,
+  and gave unclear errors otherwise (#473).
+* `celda_C()`, `celda_G()`, `celda_CG()`, `celdaGridSearch()`,
+  `recursiveSplitCell()`, `recursiveSplitModule()`, `findMetaCells()` and
+  `splitModule()` now stop with a clear error when `K`, `L`, `maxIter`,
+  `nchains` or a similar setting isn't a positive integer. `maxIter = 0`
+  stopped with "object 'llBest' not found". Some such values ran before, and
+  now stop too: `nchains = 0` ran two chains, `K = 2.5` stored a wrong
+  log-likelihood, and `findMetaCells(tempL = 2.5)` and `splitModule(n = 2.5)`
+  used 2 (#519). `recursiveSplitModule()` no longer stops when several modules
+  of its first model are empty (#529).
+* `factorizeMatrix()`, `logLikelihood()` and others now also work for sparse
+  counts with fewer cells than K or fewer features than L. Fitting a model with
+  `K` above the number of cells, or `L` above the number of features, now stops
+  for dense counts too, and `celdaGridSearch()` checks this for all its runs
+  before it starts. The defaults of `initialK` and `initialL` are lowered
+  for smaller data, and `findMetaCells()` does the same with `initK` for small
+  samples (#550).
+* `zInit` and `yInit` given as text or as a factor are now read by label. They
+  were numbered in the order of the levels, which for text is "1", "10", "2",
+  so the fit could differ from the one for the same labels as numbers. Results
+  can change for labels given as text, and for factors whose levels aren't in
+  increasing order. The errors for starting labels now name the argument
+  (#570).
 * `plotRPC()` now draws the right lines for `celda_CG` grid searches with
   several values of both K and L. One curve was fitted across all values of L,
   so the lines didn't follow the points. The lines in the plots of such grids

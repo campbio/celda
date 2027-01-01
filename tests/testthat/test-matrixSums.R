@@ -103,6 +103,98 @@ test_that("SumByGroupChange functions don't modify the previous sums", {
   }
 })
 
+# GitHub issue #473: labels are used as indices. Before the fix, most of these
+# calls ended the R session, so they couldn't fail here.
+test_that("the dense sum functions stop on labels outside the levels", {
+  naMessage <- "must not be NA"
+  rangeMessage <- "must be from 1 to the number of levels"
+  # A factor made by hand can have codes that aren't in its levels
+  withCode <- function(codes, code) {
+    codes[2] <- code
+    structure(codes, levels = c("1", "2"), class = "factor")
+  }
+  # Older decontX versions have functions with the same names, which R finds
+  # first once another test has loaded decontX
+  callC <- function(name, ...) .Call(name, ..., PACKAGE = "celda")
+  rows <- c(1L, 2L, 1L)
+  cols <- c(1L, 2L, 1L, 2L)
+  for (type in c("integer", "double")) {
+    counts <- matrix(1:12, nrow = 3, ncol = 4)
+    storage.mode(counts) <- type
+    suffix <- if (type == "double") "_numeric" else ""
+    for (code in c(NA, 0L, -1L, 3L, 99999999L)) {
+      message <- if (is.na(code)) naMessage else rangeMessage
+      for (by in c("row", "col")) {
+        codes <- if (by == "row") rows else cols
+        good <- withCode(codes, 2L)
+        bad <- withCode(codes, code)
+        sumBy <- paste0("_", by, "SumByGroup", suffix)
+        change <- paste0("_", by, "SumByGroupChange", suffix)
+        sums <- callC(sumBy, counts, good)
+        expect_error(callC(sumBy, counts, bad), regexp = message)
+        expect_error(callC(change, counts, sums, bad, good), regexp = message)
+        expect_error(callC(change, counts, sums, good, bad), regexp = message)
+      }
+    }
+  }
+})
+
+# GitHub issue #550: K and L can be above the number of columns and rows
+test_that("the sparse sum functions only check what they index", {
+  sparse <- methods::as(matrix(as.numeric(1:6), nrow = 3), "CsparseMatrix")
+  expect_no_error(wide <- colSumByGroupSparse(sparse, 1:2, 4))
+  expect_equal(wide, cbind(as.matrix(sparse), 0, 0), check.attributes = FALSE)
+  expect_no_error(long <- rowSumByGroupSparse(sparse, 1:3, 5))
+  expect_equal(long, rbind(as.matrix(sparse), 0, 0), check.attributes = FALSE)
+  # Without cells or features there are no labels to check
+  expect_identical(
+    colSumByGroupSparse(sparse[, 0], integer(0), 2), matrix(0, 3, 2)
+  )
+  expect_identical(
+    rowSumByGroupSparse(sparse[0, ], integer(0), 2), matrix(0, 2, 2)
+  )
+  for (bad in c(NA, 0L)) {
+    expect_error(colSumByGroupSparse(sparse, 1:2, bad),
+      regexp = "'K' must be at least 1."
+    )
+    expect_error(rowSumByGroupSparse(sparse, 1:3, bad),
+      regexp = "'L' must be at least 1."
+    )
+  }
+  for (bad in c(NA, 0L, 3L)) {
+    expect_error(colSumByGroupSparse(sparse, c(1L, bad), 2),
+      regexp = "'group' need to be between 1 and 'K'"
+    )
+    expect_error(rowSumByGroupSparse(sparse, c(1L, 2L, bad), 2),
+      regexp = "'group' need to be between 1 and 'L'"
+    )
+  }
+})
+
+# Before the fix, a matrix that was too narrow was written outside its memory,
+# which can end the R session.
+test_that("the sparse change functions check the previous sums", {
+  sparse <- methods::as(matrix(as.numeric(1:6), nrow = 3), "CsparseMatrix")
+  for (columns in c(1, 3)) {
+    expect_error(
+      colSumByGroupChangeSparse(sparse, matrix(0, 3, columns), 2:1, 1:2, 2),
+      regexp = "'px' must have 'K' columns."
+    )
+  }
+  for (rows in c(1, 3)) {
+    expect_error(
+      rowSumByGroupChangeSparse(
+        sparse, matrix(0, rows, 2), c(1L, 2L, 2L), c(2L, 1L, 1L), 2
+      ),
+      regexp = "'px' must have 'L' rows."
+    )
+  }
+  expect_error(
+    rowSumByGroupChangeSparse(sparse, matrix(0, 2, 1), 1:3, 1:3, 3),
+    regexp = "'px' and 'counts' must have the same number of columns."
+  )
+})
+
 # test_that(desc = "Testing fastNormProp Rcpp funtion",{
 #   res <- fastNormProp(mat, 0)
 #   res2 <- prop.table(mat, 2)

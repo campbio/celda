@@ -20,7 +20,8 @@
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
-#' @param K Integer. Number of cell populations.
+#' @param K Integer. Number of cell populations. Must be from 1 to the
+#'  number of cells.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Default 1.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
@@ -31,9 +32,9 @@
 #'  solution is found. If 'EM' is selected, then 'stopIter' will be
 #'  automatically set to 1. Default 'EM'.
 #' @param stopIter Integer. Number of iterations without improvement in the
-#'  log likelihood to stop inference. Default 10.
+#'  log likelihood to stop inference. Must be at least 0. Default 10.
 #' @param maxIter Integer. Maximum number of iterations of Gibbs sampling or
-#'  EM to perform. Default 200.
+#'  EM to perform. Must be at least 1. Default 200.
 #' @param splitOnIter Integer. On every `splitOnIter` iteration, a heuristic
 #'  will be applied to determine if a cell population should be reassigned and
 #'  another cell population should be split into two clusters. To disable
@@ -46,13 +47,15 @@
 #' @param seed Integer. Passed to \link[withr]{with_seed}. For reproducibility,
 #'  a default value of 12345 is used. If NULL, no calls to
 #'  \link[withr]{with_seed} are made.
-#' @param nchains Integer. Number of random cluster initializations. Default 3.
+#' @param nchains Integer. Number of random cluster initializations. Must be at
+#'  least 1. Default 3.
 #' @param zInitialize Character. One of 'random', 'split', or 'predefined'.
 #'  With 'random', cells are randomly assigned to a populations. With 'split',
 #'  cells will be split into sqrt(K) populations and then each population will
 #'  be subsequently split into another sqrt(K) populations. With 'predefined',
 #'  values in `zInit` will be used to initialize `z`. Default 'split'.
-#' @param zInit Integer vector. Sets initial starting values of z. 'zInit'
+#' @param zInit Integer vector or factor. Sets initial starting values of z,
+#'  with one label for each cell. Must use every number from 1 to K. 'zInit'
 #'  is only used when `zInitialize = 'predfined'`. Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the `counts` matrix.
 #'  Default NULL.
@@ -353,6 +356,8 @@ setMethod("celda_C",
     if (algorithm == "EM") {
       stopIter <- 1
     }
+    .checkRunSettings(maxIter, stopIter, nchains)
+    .checkClusterNumber(K, "K", ncol(counts), "cells")
 
     algorithmFun <- ifelse(algorithm == "Gibbs",
       ".cCCalcGibbsProbZ",
@@ -383,6 +388,7 @@ setMethod("celda_C",
       z <- .initializeCluster(K,
         ncol(counts),
         initial = zInit,
+        initialName = "zInit",
         fixed = NULL
       )
     } else if (zInitialize == "split") {
@@ -800,6 +806,7 @@ setMethod("celda_C",
 # @param K Integer. Number of cell populations.
 #' @importFrom Matrix colSums
 .cCDecomposeCounts <- function(counts, s, z, K) {
+  .checkLabels(z, K, "K")
   nS <- length(unique(s))
   nG <- nrow(counts)
   nM <- ncol(counts)
