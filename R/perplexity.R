@@ -806,7 +806,8 @@ setMethod("plotGridSearchPerplexity",
 #' @details The points are the changes in perplexity, and each line is a smooth
 #'  curve through their means. For \code{celda_CG} models that differ in both K
 #'  and L, there is one line for each L. A line with fewer than four points
-#'  isn't smoothed.
+#'  isn't smoothed. If a combination of K and L is missing, the changes to and
+#'  from it are left out.
 #'
 #'  With \code{plotKnees = TRUE}, knee points are found on the mean
 #'  perplexity of the models with the kneedle method and drawn as dashed
@@ -972,8 +973,8 @@ setMethod("plotRPC",
   means <- means[stats::complete.cases(means), ]
   if (nrow(means) == 0) {
     stop(
-      "No perplexity differences can be calculated, because too many ",
-      "perplexity values are missing. Check celdaPerplexity()."
+      "No perplexity differences can be calculated, because no two ",
+      "neighboring models have a perplexity. Check celdaPerplexity()."
     )
   }
   means
@@ -1023,14 +1024,18 @@ setMethod("plotRPC",
     dt$L <- as.factor(dt$L)
 
     if (nlevels(dt$K) > 1) {
+        dt$perpdiffK <- NA_real_
         for (i in seq(nlevels(dt$L))) {
             for (j in seq(2, nlevels(dt$K))) {
                 p1 <- dt[K == levels(dt$K)[j - 1] & L == levels(dt$L)[i],
                     perplexity]
                 p2 <- dt[K == levels(dt$K)[j] & L == levels(dt$L)[i],
                     perplexity]
-                dt[K == levels(dt$K)[j] & L == levels(dt$L)[i],
-                    "perpdiffK"] <- p2 - p1
+                # No change without a model for the previous K and this L
+                if (length(p1) > 0) {
+                    dt[K == levels(dt$K)[j] & L == levels(dt$L)[i],
+                        "perpdiffK"] <- p2 - p1
+                }
             }
         }
 

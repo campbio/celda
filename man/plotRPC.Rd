@@ -66,7 +66,8 @@ Visualize perplexity differences of every model in a celdaList,
 The points are the changes in perplexity, and each line is a smooth
  curve through their means. For \code{celda_CG} models that differ in both K
  and L, there is one line for each L. A line with fewer than four points
- isn't smoothed.
+ isn't smoothed. If a combination of K and L is missing, the changes to and
+ from it are left out.
 
  With \code{plotKnees = TRUE}, knee points are found on the mean
  perplexity of the models with the kneedle method and drawn as dashed
