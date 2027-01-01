@@ -38,7 +38,8 @@ plotRPC(
 \item{altExpName}{The name for the \link[SingleCellExperiment]{altExp} slot
 to use. Default "featureSubset".}
 
-\item{sep}{Numeric. Breaks in the x axis of the resulting plot.}
+\item{sep}{Numeric. Breaks in the x axis of the resulting plot.
+If this leaves every plotted value without a label, all of them get one.}
 
 \item{alpha}{Numeric. Passed to \link[ggplot2]{geom_jitter}. Opacity of the points.
 Values of alpha range from 0 to 1, with lower values corresponding
@@ -62,7 +63,12 @@ Visualize perplexity differences of every model in a celdaList,
  by unique K/L combinations.
 }
 \details{
-With \code{plotKnees = TRUE}, knee points are found on the mean
+The points are the changes in perplexity, and each line is a smooth
+ curve through their means. For \code{celda_CG} models that differ in both K
+ and L, there is one line for each L. A line with fewer than four points
+ isn't smoothed.
+
+ With \code{plotKnees = TRUE}, knee points are found on the mean
  perplexity of the models with the kneedle method and drawn as dashed
  lines with labels, on the parameter shown on the x axis: K for
  \code{celda_C} models, L for \code{celda_G} models, and whichever of K

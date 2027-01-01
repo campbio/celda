@@ -792,6 +792,7 @@ setMethod("plotGridSearchPerplexity",
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
 #' @param sep Numeric. Breaks in the x axis of the resulting plot.
+#'  If this leaves every plotted value without a label, all of them get one.
 #' @param alpha Numeric. Passed to \link[ggplot2]{geom_jitter}. Opacity of the points.
 #'  Values of alpha range from 0 to 1, with lower values corresponding
 #'  to more transparent colors.
@@ -802,7 +803,12 @@ setMethod("plotGridSearchPerplexity",
 #'  for the first three). Knee 1 is the sharpest bend; each later knee is
 #'  found on the part of the curve after the previous one. Each value must be
 #'  between 1 and 5. Default \code{1:3}.
-#' @details With \code{plotKnees = TRUE}, knee points are found on the mean
+#' @details The points are the changes in perplexity, and each line is a smooth
+#'  curve through their means. For \code{celda_CG} models that differ in both K
+#'  and L, there is one line for each L. A line with fewer than four points
+#'  isn't smoothed.
+#'
+#'  With \code{plotKnees = TRUE}, knee points are found on the mean
 #'  perplexity of the models with the kneedle method and drawn as dashed
 #'  lines with labels, on the parameter shown on the x axis: K for
 #'  \code{celda_C} models, L for \code{celda_G} models, and whichever of K
@@ -961,6 +967,40 @@ setMethod("plotRPC",
 )
 
 
+# The K or L whose mean change in perplexity could be calculated
+.completeRPCMeans <- function(means) {
+  means <- means[stats::complete.cases(means), ]
+  if (nrow(means) == 0) {
+    stop(
+      "No perplexity differences can be calculated, because too many ",
+      "perplexity values are missing. Check celdaPerplexity()."
+    )
+  }
+  means
+}
+
+
+# Values of K or L to label on the x axis of an RPC plot: every 'sep' from the
+# first value. That value has no change, so it isn't plotted. If no other value
+# would get a label, label all of the plotted ones.
+.rpcBreaks <- function(values, changes, sep) {
+  allValues <- as.integer(levels(values))
+  plotted <- as.integer(levels(droplevels(values[!is.na(changes)])))
+  breaks <- seq(min(allValues), max(allValues), sep)
+  if (any(breaks %in% plotted)) breaks else plotted
+}
+
+
+# Smooth one line of an RPC plot. smooth.spline() needs at least four points,
+# so a shorter line goes through the means.
+.smoothRPCLine <- function(means) {
+  if (length(means) < 4) {
+    return(means)
+  }
+  stats::smooth.spline(means)$y
+}
+
+
 .plotRPCCG <- function(celdaList, sep, alpha) {
     # fix check note
     K <- L <- perpdiffK <- meanperpdiffK <- perpdiffL <- meanperpdiffL <- NULL
@@ -1001,8 +1041,11 @@ setMethod("plotRPC",
         colnames(diffMeansByK) <- c("K", "L", "meanperpdiffK")
         diffMeansByK$K <- as.factor(diffMeansByK$K)
         diffMeansByK$L <- as.factor(diffMeansByK$L)
-        diffMeansByK <- diffMeansByK[stats::complete.cases(diffMeansByK), ]
-        diffMeansByK$spline <- stats::smooth.spline(diffMeansByK$meanperpdiffK)$y
+        diffMeansByK <- .completeRPCMeans(diffMeansByK)
+        # One line for each L
+        diffMeansByK$spline <- stats::ave(
+          diffMeansByK$meanperpdiffK, diffMeansByK$L, FUN = .smoothRPCLine
+        )
         
         if (nlevels(dt$L) > 1) {
             plot <- ggplot2::ggplot(dt[!is.na(perpdiffK), ],
@@ -1017,8 +1060,7 @@ setMethod("plotRPC",
                 ggplot2::ylab("Rate of perplexity change") +
                 ggplot2::xlab("K") +
                 ggplot2::scale_x_discrete(
-                    breaks = seq(min(as.integer(levels(dt$K))),
-                        max(as.integer(levels(dt$K))), sep)) +
+                    breaks = .rpcBreaks(dt$K, dt$perpdiffK, sep)) +
                 ggplot2::theme_bw() +
                 ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                     panel.grid.minor = ggplot2::element_blank())
@@ -1035,8 +1077,7 @@ setMethod("plotRPC",
                 ggplot2::ylab("Rate of perplexity change") +
                 ggplot2::xlab("K") +
                 ggplot2::scale_x_discrete(
-                    breaks = seq(min(as.integer(levels(dt$K))),
-                        max(as.integer(levels(dt$K))), sep)) +
+                    breaks = .rpcBreaks(dt$K, dt$perpdiffK, sep)) +
                 ggplot2::theme_bw() +
                 ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                     panel.grid.minor = ggplot2::element_blank())
@@ -1057,8 +1098,8 @@ setMethod("plotRPC",
         colnames(diffMeansByL) <- c("K", "L", "meanperpdiffL")
         diffMeansByL$K <- as.factor(diffMeansByL$K)
         diffMeansByL$L <- as.factor(diffMeansByL$L)
-        diffMeansByL <- diffMeansByL[stats::complete.cases(diffMeansByL), ]
-        diffMeansByL$spline <- stats::smooth.spline(diffMeansByL$meanperpdiffL)$y
+        diffMeansByL <- .completeRPCMeans(diffMeansByL)
+        diffMeansByL$spline <- .smoothRPCLine(diffMeansByL$meanperpdiffL)
         
         plot <- ggplot2::ggplot(dt[!is.na(perpdiffL), ],
             ggplot2::aes(x = .data$L, y = .data$perpdiffL)) +
@@ -1074,8 +1115,7 @@ setMethod("plotRPC",
             ggplot2::ylab("Rate of perplexity change") +
             ggplot2::xlab("L") +
             ggplot2::scale_x_discrete(
-                breaks = seq(min(as.integer(levels(dt$L))),
-                max(as.integer(levels(dt$L))), sep)) +
+                breaks = .rpcBreaks(dt$L, dt$perpdiffL, sep)) +
             ggplot2::theme_bw() +
             ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                 panel.grid.minor = ggplot2::element_blank())
@@ -1120,8 +1160,8 @@ setMethod("plotRPC",
             FUN = mean))
         colnames(diffMeansByK) <- c("K", "meanperpdiffK")
         diffMeansByK$K <- as.factor(diffMeansByK$K)
-        diffMeansByK <- diffMeansByK[stats::complete.cases(diffMeansByK), ]
-        diffMeansByK$spline <- stats::smooth.spline(diffMeansByK$meanperpdiffK)$y
+        diffMeansByK <- .completeRPCMeans(diffMeansByK)
+        diffMeansByK$spline <- .smoothRPCLine(diffMeansByK$meanperpdiffK)
         
         plot <- ggplot2::ggplot(dt[!is.na(perpdiffK), ],
             ggplot2::aes(x = .data$K,
@@ -1134,8 +1174,7 @@ setMethod("plotRPC",
             ggplot2::ylab("Perplexity difference compared to previous K") +
             ggplot2::xlab("K") +
             ggplot2::scale_x_discrete(
-                breaks = seq(min(as.integer(levels(dt$K))),
-                max(as.integer(levels(dt$K))), sep)) +
+                breaks = .rpcBreaks(dt$K, dt$perpdiffK, sep)) +
             ggplot2::theme_bw() +
             ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                 panel.grid.minor = ggplot2::element_blank())
@@ -1179,8 +1218,8 @@ setMethod("plotRPC",
             FUN = mean))
         colnames(diffMeansByL) <- c("L", "meanperpdiffL")
         diffMeansByL$L <- as.factor(diffMeansByL$L)
-        diffMeansByL <- diffMeansByL[stats::complete.cases(diffMeansByL), ]
-        diffMeansByL$spline <- stats::smooth.spline(diffMeansByL$meanperpdiffL)$y
+        diffMeansByL <- .completeRPCMeans(diffMeansByL)
+        diffMeansByL$spline <- .smoothRPCLine(diffMeansByL$meanperpdiffL)
         
         plot <- ggplot2::ggplot(dt[!is.na(perpdiffL), ],
             ggplot2::aes(x = .data$L,
@@ -1193,8 +1232,7 @@ setMethod("plotRPC",
             ggplot2::ylab("Perplexity difference compared to previous L") +
             ggplot2::xlab("L") +
             ggplot2::scale_x_discrete(
-                breaks = seq(min(as.integer(levels(dt$L))),
-                max(as.integer(levels(dt$L))), sep)) +
+                breaks = .rpcBreaks(dt$L, dt$perpdiffL, sep)) +
             ggplot2::theme_bw() +
             ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                 panel.grid.minor = ggplot2::element_blank())
