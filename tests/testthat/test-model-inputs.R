@@ -70,65 +70,76 @@ test_that("recursiveSplitModule doesn't reorder with reorder = FALSE (#528)", {
   }
 })
 
-test_that("starting labels can't contain NA (#587)", {
-  # NA in place of one label, and NA in addition to all labels
-  zReplaced <- replace(miZ, miZ == 4, NA)
-  zAdded <- replace(miZ, 1:3, NA)
-  yReplaced <- replace(miY, miY == 5, NA)
-  yAdded <- replace(miY, 1:2, NA)
-  zMessage <- "'zInit' contains NA values."
-  yMessage <- "'yInit' contains NA values."
-  zNaN <- replace(miZ, miZ == 4, NaN)
-  for (z in list(zReplaced, zNaN, factor(zReplaced))) {
-    expect_error(
-      celda_C(miCounts, K = 4, zInitialize = "predefined", zInit = z,
-        nchains = 1, maxIter = 1, verbose = FALSE),
-      zMessage, fixed = TRUE
-    )
-  }
-  for (zInitialize in c("predefined", "fixed")) {
-    expect_error(
-      celda_CG(miCounts, K = 4, L = 5, zInitialize = zInitialize,
-        zInit = zReplaced, nchains = 1, maxIter = 1, verbose = FALSE),
-      zMessage, fixed = TRUE
-    )
-  }
-  expect_error(
-    celda_CG(miCounts, K = 4, L = 5, yInitialize = "predefined",
-      yInit = yReplaced, nchains = 1, maxIter = 1, verbose = FALSE),
-    yMessage, fixed = TRUE
+test_that("recursiveSplitModule can stop early with a small beta (#528)", {
+  # The split search uses beta too, so it ends here well before maxL
+  moduleLog <- withr::local_tempfile(fileext = ".log")
+  res <- recursiveSplitModule(miCounts,
+    initialL = 3, maxL = 20, beta = 0.01, logfile = moduleLog, verbose = TRUE
   )
-  expect_error(
-    celda_G(miCounts, L = 5, yInitialize = "predefined", yInit = yReplaced,
-      nchains = 1, maxIter = 1, verbose = FALSE),
-    yMessage, fixed = TRUE
-  )
-  for (useMetaCells in c(TRUE, FALSE)) {
-    for (z in list(zAdded, replace(zAdded, 1:3, NaN), addNA(factor(zAdded)))) {
-      expect_error(
-        recursiveSplitModule(miCounts, initialL = 3, maxL = 4, zInit = z,
-          useMetaCells = useMetaCells, verbose = FALSE),
-        zMessage, fixed = TRUE
-      )
-    }
-  }
-  expect_error(
-    recursiveSplitCell(miCounts, initialK = 3, maxK = 4, yInit = yAdded,
-      verbose = FALSE),
-    yMessage, fixed = TRUE
+  lastL <- max(runParams(res)$L)
+  expect_lt(lastL, 20)
+  expect_match(readLines(moduleLog),
+    paste("No module could be split further; stopping at L =", lastL),
+    fixed = TRUE, all = FALSE
   )
 })
 
-test_that("every function that takes an altExp names a missing one (#471)", {
+test_that("starting labels can't contain NA (#587)", {
+  zMessage <- "'zInit' contains NA values."
+  yMessage <- "'yInit' contains NA values."
+  fitArgs <- list(miCounts, nchains = 1, maxIter = 1, verbose = FALSE)
+  expectStop <- function(f, args, message) {
+    expect_error(do.call(f, args), message, fixed = TRUE)
+  }
+
+  # NA in place of one label
+  z <- replace(miZ, miZ == 4, NA)
+  y <- replace(miY, miY == 5, NA)
+  for (zInit in list(z, replace(z, is.na(z), NaN), factor(z))) {
+    args <- c(fitArgs, list(K = 4, zInitialize = "predefined", zInit = zInit))
+    expectStop(celda_C, args, zMessage)
+  }
+  for (zInitialize in c("predefined", "fixed")) {
+    args <- c(fitArgs, list(K = 4, L = 5, zInitialize = zInitialize, zInit = z))
+    expectStop(celda_CG, args, zMessage)
+  }
+  yArgs <- c(fitArgs, list(L = 5, yInitialize = "predefined", yInit = y))
+  expectStop(celda_CG, c(yArgs, list(K = 4)), yMessage)
+  expectStop(celda_G, yArgs, yMessage)
+
+  # NA in addition to all labels, as number, NaN and factor level
+  withNA <- function(labels) {
+    list(
+      replace(labels, 1:3, NA), replace(labels, 1:3, NaN),
+      addNA(factor(replace(labels, 1:3, NA)))
+    )
+  }
+  for (zInit in withNA(miZ)) {
+    for (useMetaCells in c(TRUE, FALSE)) {
+      args <- list(miCounts,
+        initialL = 3, maxL = 4, zInit = zInit, useMetaCells = useMetaCells,
+        verbose = FALSE
+      )
+      expectStop(recursiveSplitModule, args, zMessage)
+    }
+  }
+  for (yInit in withNA(miY)) {
+    args <- list(miCounts,
+      initialK = 3, maxK = 4, yInit = yInit, verbose = FALSE
+    )
+    expectStop(recursiveSplitCell, args, yMessage)
+  }
+})
+
+test_that("the model functions name a missing altExp (#471)", {
   calls <- list(
-    function(...) celda_C(..., K = 2), function(...) celda_G(..., L = 2),
-    function(...) celda_CG(..., K = 2, L = 2),
-    function(...) celdaGridSearch(..., model = "celda_C",
-      paramsTest = list(K = 2)),
-    recursiveSplitCell, recursiveSplitModule
+    list(celda_C, K = 2), list(celda_G, L = 2), list(celda_CG, K = 2, L = 2),
+    list(celdaGridSearch, model = "celda_C", paramsTest = list(K = 2)),
+    list(recursiveSplitCell), list(recursiveSplitModule)
   )
   for (call in calls) {
-    expect_error(call(miSim, altExpName = "none"),
+    args <- c(list(miSim, altExpName = "none"), call[-1])
+    expect_error(do.call(call[[1]], args),
       "'none' is not in altExpNames(x). Run selectFeatures(x) first.",
       fixed = TRUE
     )
@@ -139,12 +150,18 @@ test_that("every function that takes an altExp names a missing one (#471)", {
   )
 })
 
-test_that("celdaModel gives one message for an unknown model (#474)", {
+test_that("celdaModel gives only an error for an unknown model (#474)", {
   unknown <- miSim
-  S4Vectors::metadata(altExp(unknown))$celda_parameters$model <- "celda_X"
-  expect_no_message(
-    expect_error(celdaModel(unknown),
-      "must be one of 'celda_C', 'celda_G', or 'celda_CG'", fixed = TRUE
-    )
+  models <- list(
+    "celda_X", NA_character_, character(0), c("celda_C", "celda_G")
   )
+  for (model in models) {
+    S4Vectors::metadata(altExp(unknown))$celda_parameters <- list(model = model)
+    expect_no_message(
+      expect_error(celdaModel(unknown),
+        "must be one of 'celda_C', 'celda_G', or 'celda_CG'",
+        fixed = TRUE
+      )
+    )
+  }
 })

@@ -1063,7 +1063,9 @@ setMethod("recursiveSplitCell",
 #'  number of features. Default 10, or the number of features if that is
 #'  smaller.
 #' @param maxL Integer. Maximum number of modules. Splitting stops earlier if
-#'  no module can be split (see \code{minFeature}). Default 100.
+#'  no module can be split: either none has enough features (see
+#'  \code{minFeature}), or no split into two modules is found, which is more
+#'  likely with a small \code{beta}. Default 100.
 #' @param tempK Integer. Number of temporary cell populations to identify and
 #'  use in module splitting. Only used if \code{zInit = NULL} Collapsing cells
 #'  to a relatively smaller number of cell popluations will increase the

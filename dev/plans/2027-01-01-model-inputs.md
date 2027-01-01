@@ -37,6 +37,9 @@ reviewed this spec; what changed is listed at the end.
    The same omission in `recursiveSplitCell()`, `celda_C()`, `celda_G()`,
    `celda_CG()` and `splitModule()` is left for a new issue (see "To file"),
    as it changes the results of other functions.
+
+   Found in the code review, after the approval: with a small `beta`, A can stop
+   the splitting before `maxL`. See #528 below.
 3. **#528: `reorder` in the first model.** The issue asks for it. It changes
    results with the default priors, but only for `reorder = FALSE`.
    - A. Pass it (recommended). The help page says that modules aren't reordered
@@ -109,11 +112,21 @@ old values used other priors, so they can't be compared. With
 `reorder = FALSE` it goes from -402811.4 to -402812.3, as the modules are split
 in another order. Everything else is identical (see "Unchanged results").
 
+**Fewer models with a small `beta`** (found in the code review). With
+`sceCeldaCG`, `initialL = 3`, `maxL = 20` and a `beta` of 0.01 or 0.1, the models
+now end at L = 10; before, and with option B of decision 2, they end at 20. With
+0.3 they still reach 20. The 2-way fits use this `beta` too, and give one module,
+so there is no split to propose. The log says so, but nothing is shown with
+`verbose = FALSE`. No better model is lost in these runs: the highest
+log-likelihood is at L = 9 or 10 both with A and with B, and has the same value.
+NEWS and the help for `maxL` mention this, and a test covers it.
+
 **NEWS.** `recursiveSplitModule()` now uses `alpha`, `beta`, `delta` and `gamma`
 in all of its models. Most were fitted with the default of 1, and the stored
 log-likelihood could differ from the one from `logLikelihood()`. With `zInit`,
 all models now use `sampleLabel`, and with `reorder = FALSE` the first model is
-no longer reordered. Results change for calls with other priors, with `zInit`
+no longer reordered. With a small `beta`, such as 0.1, splitting can now stop
+before `maxL`, when no module can be split further. Results change for calls with other priors, with `zInit`
 and several samples, or with `reorder = FALSE` (#528).
 
 ## #587: NA in starting labels
@@ -142,6 +155,7 @@ missing one, so NA cells are also added to the other clusters.
   `anyNA(labels) || anyNA(as.character(labels))`. The second finds NA that is a
   factor level, as in `.processSampleLabels()`. The first finds NaN, which
   `as.character()` turns into the text "NaN".
+- It uses `call. = FALSE`, so the error doesn't name the internal helper.
 - Called first in `.initializeCluster()` when starting labels are given. That
   covers the three models and `recursiveSplitCell()`.
 - Called in `.recursiveSplitModule()` in place of the check for `useMetaCells`
@@ -200,7 +214,7 @@ with clang, and each run took from 0.1 to 33 seconds:
 |---|---|---|
 | Apple clang and GCC 14.2, `-O2` (the default) | All eight correct | All eight correct |
 | Apple clang, `-O1` | All eight correct | Not run |
-| Apple clang and GCC 14.2, `-O0` | **All eight crash R** | All eight correct |
+| Apple clang and GCC 14.2, `-O0` | **All eight crash R** or, in one run, give wrong sums | All eight correct |
 
 So the fault is real, but these compilers hide it in an optimized build, where
 they use 64-bit positions. Nothing guarantees that, and x86-64 wasn't tried, so
@@ -219,8 +233,8 @@ build, and the mapping needs its own C code. The results for normal sizes are
 covered by `test-matrixSums.R`. The run above will be repeated on the final code.
 
 **Results change:** no. **NEWS.** The sums of dense matrices no longer depend on
-the compiler for more than 2^31 - 1 values, where they could end the R session
-(#589).
+the compiler for more than 2^31 - 1 values, where they could be wrong or end the
+R session (#589).
 
 **The same pattern elsewhere**, not changed here:
 - `cG_CalcGibbsProbY()` in `src/cG_calcGibbsProbY.cpp`, `col * L + i`. This is
@@ -344,3 +358,11 @@ Eight findings, each checked against the code, and by running it where possible.
   modules are never reordered.
 
 It agreed with decisions 1 to 6, but would put #528 in its own PR (decision 7).
+
+## Changes after the code reviews
+
+- A separate reviewer found that a small `beta` now ends the splitting early, and
+  that the NA error named the internal helper.
+- Antigravity asked for more test cases: NaN and NA levels in
+  `recursiveSplitCell()`, and other invalid values in `celdaModel()`.
+- `/code-review` had no important findings.
