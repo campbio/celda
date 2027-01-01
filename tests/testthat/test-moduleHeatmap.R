@@ -91,3 +91,39 @@ test_that("moduleHeatmap uses normalizedCounts (#504)", {
   expect_error(.shown(norm[, rev(seq_len(ncol(norm)))]), message)
   expect_error(.shown(unname(norm)), message)
 })
+
+test_that("moduleHeatmap works for celda_G models (#556)", {
+  data(sceCeldaG, envir = environment())
+  plots <- NULL
+  expect_no_error(
+    plots <- moduleHeatmap(sceCeldaG, featureModule = 1:2, returnAsList = TRUE)
+  )
+  expect_length(plots, 2)
+
+  .heatmap <- function(sce) {
+    res <- NULL
+    expect_no_error(res <- moduleHeatmap(sce, featureModule = 2, topCells = 10))
+    res
+  }
+  .hasColorBar <- function(heatmap) {
+    !is.null(heatmap) && !is.null(heatmap@top_annotation)
+  }
+
+  # Cells are ordered by the probability of the module that is shown
+  heatmap <- .heatmap(sceCeldaG)
+  expect_s4_class(heatmap, "Heatmap")
+  factorized <- factorizeMatrix(sceCeldaG, type = "proportion")
+  probability <- sort(factorized$proportions$cell[2, ])
+  cells <- if (!is.null(heatmap)) colnames(heatmap@matrix)
+  expect_equal(unname(factorized$proportions$cell[2, cells]),
+               unname(c(head(probability, 10), tail(probability, 10))))
+  expect_false(.hasColorBar(heatmap))
+
+  # The color bar is there only when cells have clusters
+  celdaClusters(sceCeldaG) <- factor(rep(1:2, length.out = ncol(sceCeldaG)))
+  expect_true(.hasColorBar(.heatmap(sceCeldaG)))
+  celdaClusters(sceCeldaG) <- factor(rep(NA, ncol(sceCeldaG)), levels = 1:2)
+  heatmap <- .heatmap(sceCeldaG)
+  expect_s4_class(heatmap, "Heatmap")
+  expect_false(.hasColorBar(heatmap))
+})
