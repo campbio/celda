@@ -49,3 +49,38 @@ test_that("celdaProbabilityMap works for celda_CG with one sample (#500)", {
   expect_equal(plots@matrix, sampleProbability(sceCeldaCG))
   expect_equal(ncol(plots@matrix), 1)
 })
+
+test_that("celdaProbabilityMap leaves out clusters without cells (#578)", {
+  data(sceCeldaCG, envir = environment())
+  results <- altExp(sceCeldaCG)
+  clusters <- as.integer(as.character(results$celda_cell_cluster))
+  clusters[clusters == 3] <- 2L
+  results$celda_cell_cluster <- factor(clusters, levels = 1:5)
+  altExp(sceCeldaCG) <- results
+  plots <- celdaProbabilityMap(sceCeldaCG, level = "sample")
+  for (heatmap in plots@ht_list) {
+    expect_identical(rownames(heatmap@matrix), paste0("K", c(1, 2, 4, 5)))
+    expect_false(anyNA(heatmap@matrix))
+  }
+})
+
+test_that("celdaProbabilityMap shows equal shares as average (#578)", {
+  data(sceCeldaCG, envir = environment())
+  # Cluster 1 has 2 of 10 cells in both samples. The shares of a sample don't
+  # add up to exactly 1, so dividing by their sum again would make them differ.
+  for (sce in list(sceCeldaC, sceCeldaCG)) {
+    sce <- sce[, 1:20]
+    results <- altExp(sce)
+    results$celda_cell_cluster <- factor(
+      rep(c(1:3, 1:2), c(2, 7, 1, 2, 8)),
+      levels = seq_len(metadata(results)$celda_parameters$K)
+    )
+    results$celda_sample_label <- factor(rep(c("a", "b"), each = 10))
+    metadata(results)$celda_parameters$sampleLevels <- c("a", "b")
+    altExp(sce) <- results
+    plots <- celdaProbabilityMap(sce, level = "sample")
+    shown <- plots@ht_list[[2]]@matrix
+    expect_equal(unname(shown["K1", ]), c(0, 0))
+    expect_true(all(shown["K2", ] != 0))
+  }
+})

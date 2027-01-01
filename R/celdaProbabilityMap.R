@@ -13,8 +13,8 @@
 #'  normalized expression of each module in each cell population.
 #'  \strong{\code{level = "cellPopulation"} only works for celda_CG \code{sce}
 #'  objects}. "sample" will display the absolute probabilities and relative
-#'  normalized abundance of each cell population in each sample. Default
-#'  "cellPopulation".
+#'  normalized abundance of each cell population in each sample. Cell
+#'  populations without cells are left out. Default "cellPopulation".
 #' @param ncols The number of colors (>1) to be in the color palette of
 #'  the absolute probability heatmap.
 #' @param col2 Passed to \code{col} argument of \link[ComplexHeatmap]{Heatmap}.
@@ -206,10 +206,7 @@ setMethod("celdaProbabilityMap", signature(sce = "SingleCellExperiment"),
         ...)
 
     if (ncol(samp) > 1) {
-        sampNorm <- normalizeCounts(samp,
-            normalize = "proportion",
-            transformationFun = sqrt,
-            scaleFun = base::scale)
+        sampNorm <- .zscoreRows(sqrt(samp))
 
         g2 <- ComplexHeatmap::Heatmap(matrix = sampNorm,
             col = col2,
@@ -252,7 +249,7 @@ setMethod("celdaProbabilityMap", signature(sce = "SingleCellExperiment"),
 
     factorized <- factorizeMatrix(x = sce, useAssay = useAssay,
         altExpName = altExpName,
-        type = c("counts", "proportion"))
+        type = "proportion")
     zInclude <- which(tabulate(.labelsToIntegers(
         SummarizedExperiment::colData(altExp)$celda_cell_cluster,
         S4Vectors::metadata(altExp)$celda_parameters$K),
@@ -266,10 +263,7 @@ setMethod("celdaProbabilityMap", signature(sce = "SingleCellExperiment"),
         pop <- factorized$proportions$cellPopulation[yInclude,
             zInclude,
             drop = FALSE]
-        popNorm <- normalizeCounts(pop,
-            normalize = "proportion",
-            transformationFun = sqrt,
-            scaleFun = base::scale)
+        popNorm <- .zscoreRows(sqrt(pop))
 
         percentile9 <- round(stats::quantile(pop, .9), digits = 2) * 100
         cols11 <- grDevices::colorRampPalette(c("white",
@@ -306,7 +300,7 @@ setMethod("celdaProbabilityMap", signature(sce = "SingleCellExperiment"),
             ...)
         return(g1 + g2)
     } else {
-        samp <- factorized$proportions$sample
+        samp <- factorized$proportions$sample[zInclude, , drop = FALSE]
         col1 <- grDevices::colorRampPalette(c(
             "white",
             "blue",
@@ -333,10 +327,7 @@ setMethod("celdaProbabilityMap", signature(sce = "SingleCellExperiment"),
             ...)
 
         if (ncol(samp) > 1) {
-            sampNorm <- normalizeCounts(factorized$counts$sample,
-                normalize = "proportion",
-                transformationFun = sqrt,
-                scaleFun = base::scale)
+            sampNorm <- .zscoreRows(sqrt(samp))
             g2 <- ComplexHeatmap::Heatmap(matrix = sampNorm,
                 col = col2,
                 column_title = title2,
