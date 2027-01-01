@@ -11,7 +11,9 @@
 #'  no subsetting will be performed. Default NULL.
 #' @param scaleRow Function. A function to scale each individual row. Set to
 #'  NULL to disable. Occurs after normalization and log transformation. Defualt
-#'  is 'scale' and thus will Z-score transform each row.
+#'  is 'scale' and thus will Z-score transform each row. With the default, a row
+#'  with the same value in every cell is set to 0. With other functions, this is
+#'  done only if they give \code{NaN} for such a row.
 #' @param trim Numeric vector. Vector of length two that specifies the lower
 #'  and upper bounds for the data. This threshold is applied after row scaling.
 #'  Set to NULL to disable. Default c(-2,2).
@@ -235,9 +237,16 @@ plotHeatmap <- function(counts,
     # scale indivisual rows by scaleRow
     if (!is.null(scaleRow)) {
         if (is.function(scaleRow)) {
-            cn <- colnames(counts)
-            counts <- t(base::apply(counts, 1, scaleRow))
-            colnames(counts) <- cn
+            unscaled <- as.matrix(counts)
+            if (identical(scaleRow, base::scale)) {
+                counts <- .zscoreRows(unscaled)
+            } else {
+                counts <- t(base::apply(unscaled, 1, scaleRow))
+                colnames(counts) <- colnames(unscaled)
+                # NaN would stop the clustering of the rows
+                isConstant <- .isConstantRow(unscaled) & !is.na(unscaled)
+                counts[is.nan(counts) & isConstant] <- 0
+            }
         } else {
             stop("'scaleRow' needs to be of class 'function'")
         }
@@ -259,11 +268,17 @@ plotHeatmap <- function(counts,
     uBoundRange <- max(counts, na.rm = TRUE)
     lboundRange <- min(counts, na.rm = TRUE)
 
+    if (colorScheme == "divergent" && colorSchemeSymmetric == TRUE) {
+        uBoundRange <- max(abs(uBoundRange), abs(lboundRange))
+        lboundRange <- -uBoundRange
+    }
+    # The breaks have to differ, also when all values are the same
+    if (lboundRange == uBoundRange) {
+        lboundRange <- lboundRange - 1
+        uBoundRange <- uBoundRange + 1
+    }
+
     if (colorScheme == "divergent") {
-        if (colorSchemeSymmetric == TRUE) {
-            uBoundRange <- max(abs(uBoundRange), abs(lboundRange))
-            lboundRange <- -uBoundRange
-        }
         if (is.null(col)) {
             col <- colorRampPalette(c("#1E90FF", "#FFFFFF", "#CD2626"),
                 space = "Lab"
