@@ -135,7 +135,11 @@ A named list with these elements:
  \item metaclusterLabels - Optional. If metaclusters were used, a vector of
   the metacluster labels used in the model
  \item branchPoints - A named list with a table of rules for each branch
-  point of the tree. Plot with plotMarkerHeatmap()
+  point of the tree. Plot with plotMarkerHeatmap(). Names give the level,
+  e.g. "level_1", after the metacluster if it has its own subtree. If a
+  level has several branch points, the type of split and a letter are added,
+  e.g. "level_2_one-off_A". With metaclusters, "top_level" has the markers
+  of the metaclusters.
  \item featureLabels - Optional. The feature labels used to get the
   gene-level rules.
  \item prediction - A character vector of label of predictions of the

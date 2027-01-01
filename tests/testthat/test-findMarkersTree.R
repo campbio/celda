@@ -1387,3 +1387,69 @@ test_that("findMarkersTree does not mix a celda model and a Seurat object", {
     "Give either 'celda' or 'seurat', not both"
   )
 })
+
+# Classes 1-6 have 20 cells each. s splits classes 1-3 from classes 4-6. x
+# marks class 1 among the first three and class 4 among the others. y marks
+# class 2 and z marks class 5, each among its three classes.
+.sharedMarkerFixture <- function() {
+  withr::with_seed(511, {
+    class <- rep(seq_len(6), each = 20)
+    n <- length(class)
+    markedClasses <- list(s = 1:3, x = c(1, 4), y = c(2, 4:6), z = c(5, 1:3))
+    features <- t(vapply(markedClasses, function(marked) {
+      ifelse(class %in% marked, runif(n, 5, 6), runif(n, 0, 1))
+    }, FUN.VALUE = double(n)))
+  })
+  colnames(features) <- paste0("Cell_", seq_len(n))
+  list(features = features, class = class)
+}
+
+test_that("each branch point has the classes of one node", {
+  # Issue 511: two nodes with the same marker, x, were one branch point
+  fixture <- .sharedMarkerFixture()
+  tree <- .quietTree(fixture$features, fixture$class,
+                     autoMetaclusters = FALSE)
+  isLevelTwo <- startsWith(names(tree$branchPoints), "level_2")
+  levelTwo <- tree$branchPoints[isLevelTwo]
+  classes <- lapply(levelTwo, function(br) unique(br$class))
+  expect_identical(classes, list("level_2_one-off_B" = c("1", "2", "3"),
+                                 "level_2_one-off_A" = c("4", "5", "6")))
+})
+
+# Rules of a tree that splits 64 classes in half at each of six levels, with
+# another feature in every node. The last level, with 32 nodes, uses
+# `lastStat`.
+.binaryTreeRules <- function(lastStat) {
+  rules <- lapply(seq_len(64), function(i) {
+    isUp <- as.integer(intToBits(i - 1))[6:1] == 1
+    nodes <- vapply(seq_len(6), function(level) {
+      paste(c("node", as.integer(isUp[seq_len(level - 1)])), collapse = "")
+    }, FUN.VALUE = character(1))
+    data.frame(class = as.character(i), feature = nodes,
+               direction = ifelse(isUp, 1, -1), stat = 0.9,
+               statUsed = rep(c("Split", lastStat), c(5, 1)),
+               level = seq_len(6), stringsAsFactors = FALSE)
+  })
+  names(rules) <- seq_len(64)
+  rules
+}
+
+test_that("branch points have unique names with more than 26 on a level", {
+  # Issue 511: LETTERS ran out, and the names became NA
+  for (stat in c("One-off", "Split")) {
+    branchPoints <- celda:::.createBranchPoints(.binaryTreeRules(stat))
+    levelSix <- names(branchPoints)[startsWith(names(branchPoints), "level_6")]
+    suffixes <- c(paste0("A", LETTERS[6:1]), LETTERS[26:1])
+    expect_identical(levelSix,
+                     paste0("level_6_", tolower(stat), "_", suffixes))
+  }
+})
+
+test_that("branch points keep dots in metacluster names", {
+  # Issue 511: the last dot of each name became an underscore
+  fixture <- .fourClassFixture()
+  tree <- .quietTree(fixture$features, fixture$class,
+                     metaclusters = list("CD4.T" = 1:2, B = 3:4))
+  expect_named(tree$branchPoints,
+               c("CD4.T_level_1", "B_level_1", "top_level"))
+})

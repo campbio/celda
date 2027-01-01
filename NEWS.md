@@ -1,4 +1,11 @@
 # celda (development version)
+* `findMarkersTree()` now gives one branch point for each node of the tree.
+  Nodes on the same level that shared a marker were mixed, which also changed
+  their gene AUCs. Some branch point names change, so check
+  `names(tree$branchPoints)` after building a tree again. Names no longer
+  become NA after 26 branch points, and keep dots in metacluster names. A
+  marker forced by `altSplit` on a balanced split is now in the branch point of
+  that split, whose heatmap shows only the split's own marker (#511).
 * `findMarkersTree()` now treats arguments given as `NULL` as not given. With
   `counts = NULL`, it returned rules without rows. It stops when both `celda`
   and `seurat` are given, which mixed the two inputs (#560).

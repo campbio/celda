@@ -104,7 +104,11 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  \item metaclusterLabels - Optional. If metaclusters were used, a vector of
 #'   the metacluster labels used in the model
 #'  \item branchPoints - A named list with a table of rules for each branch
-#'   point of the tree. Plot with plotMarkerHeatmap()
+#'   point of the tree. Plot with plotMarkerHeatmap(). Names give the level,
+#'   e.g. "level_1", after the metacluster if it has its own subtree. If a
+#'   level has several branch points, the type of split and a letter are added,
+#'   e.g. "level_2_one-off_A". With metaclusters, "top_level" has the markers
+#'   of the metaclusters.
 #'  \item featureLabels - Optional. The feature labels used to get the
 #'   gene-level rules.
 #'  \item prediction - A character vector of label of predictions of the
@@ -144,7 +148,6 @@ utils::globalVariables(c("xend", "y", "label"))
 #' # Plot dendrogram
 #' plotDendro(DecTree)
 #' 
-#' @importFrom methods hasArg
 #' @importFrom stats complete.cases dendrapply model.matrix setNames
 #' @importFrom utils head
 #' @import dbscan
@@ -853,11 +856,13 @@ findMarkersTree <- function(features,
   clusterNames
 }
 
-#helper function to create table for each branch point in the tree
-.createBranchPoints <- function(rules, largeMetaclusters, metaclusters){
+# Create a table of rules for each branch point, i.e. each node, of the tree.
+# A level with several nodes has its branch points named by type and letter.
+.createBranchPoints <- function(rules, largeMetaclusters = character(0),
+                                metaclusters = NULL) {
   # First step differs if metaclusters were used
   
-  if(methods::hasArg(metaclusters) && (length(largeMetaclusters)>0)){
+  if (length(largeMetaclusters) > 0) {
     #iterate over metaclusters and add the rules for each level
     branchPoints <- lapply(largeMetaclusters, function(metacluster){
       #get names of subtypes
@@ -889,93 +894,50 @@ findMarkersTree <- function(features,
     names(branchPoints) <- paste0("level_", seq_len(max(collapsed$level)))
   }
   
-  #split each level into its branch points
-  branchPoints <- lapply(branchPoints, function(level){
-    #check if need to split
-    firstFeat <- level$feature[1]
-    firstStat <- level$stat[1]
-    if(setequal(level[level$feature==firstFeat & level$stat==firstStat,
-                      "class"],
-                unique(level$class))){
-      return(level)
+  # Split each level into its branch points
+  branchPoints <- lapply(names(branchPoints), function(levelName) {
+    level <- branchPoints[[levelName]]
+    nodes <- .ruleNodes(level, rules)
+    if (length(unique(nodes)) == 1) {
+      return(setNames(list(level), levelName))
     }
-    
-    #initialize lists for new tables
-    bSplits <- NA
-    oSplits <- NA
-    
-    #get balanced split rows by themselves
-    balS <- level[level$statUsed=="Split",]
-    
-    #return table for each unique value of 'stat'
-    if(nrow(balS) > 0){
-      #get unique splits (based on stat)
-      unS <- unique(balS$stat)
-      
-      #return table for each unique split
-      bSplits <- lapply(unS, function(s){
-        balS[balS$stat==s,]
-      })
-    }
-    
-    #get one-off rows by themselves
-    oneS <- level[level$statUsed=="One-off",]
-    
-    if(nrow(oneS) > 0){
-      #check if need to split
-      firstFeat <- oneS$feature[1]
-      if(setequal(oneS[oneS$feature==firstFeat,"class"],
-                  unique(oneS$class))){
-        oSplits <- oneS
-      }
-      
-      #get class groups for each marker
-      markers <- oneS[oneS$direction==1, "feature"]
-      # Kept as a list, as class labels can contain spaces
-      groups <- unique(lapply(markers, function(m) {
-        as.character(oneS[oneS$feature == m, "class"])
-      }))
-      
-      #return table for each class group
-      oSplits <- lapply(groups, function(gr) {
-        oneS[as.character(oneS$class) %in% gr, ]
-      })
-    }
-    
-    #rename new tables
-    if(is.list(bSplits)){
-      names(bSplits) <- paste0("split_",
-                               LETTERS[length(bSplits):1])
-    }
-    if(is.list(oSplits)){
-      names(oSplits) <- paste0("one-off_",
-                               LETTERS[length(oSplits):1])
-    }
-    
-    #return 2 sets of table
-    toReturn <- list(oSplits, bSplits)
-    toReturn <- toReturn[!is.na(toReturn)]
-    toReturn <- unlist(toReturn, recursive = FALSE)
-    return(toReturn)
-  }
-  )
-  
-  #adjust for new tables
-  branchPoints <- lapply(branchPoints, function(br){
-    if(inherits(br, "list")){
-      return(br)
-    }
-    else{
-      return(list(br))
-    }
+
+    # One-off splits are in the order of their first positive marker
+    isOneoff <- level$statUsed == "One-off"
+    oneoffs <- unique(nodes[isOneoff & level$direction == 1])
+    splits <- unique(nodes[!isOneoff])
+    tables <- lapply(c(oneoffs, splits), function(node) {
+      level[nodes == node, ]
+    })
+    types <- rep(c("one-off", "split"), c(length(oneoffs), length(splits)))
+    suffixes <- c(.branchPointLetters(length(oneoffs)),
+                  .branchPointLetters(length(splits)))
+    setNames(tables, paste(levelName, types, suffixes, sep = "_"))
   })
-  branchPoints <- unlist(branchPoints, recursive = FALSE)
-  #replace dots in names of new branches with underscores
-  names(branchPoints) <- gsub(pattern = "\\.([^\\.]*)$",
-                              replacement = "_\\1",
-                              names(branchPoints))
-  
-  return(branchPoints)
+  unlist(branchPoints, recursive = FALSE)
+}
+
+# Get the tree node of each row of `level`, the rules of one tree level, as a
+# number. Classes are in the same node if they followed the same rules, in the
+# same direction, at every earlier level.
+.ruleNodes <- function(level, rules) {
+  class <- as.character(level$class)
+  paths <- vapply(rules[unique(class)], function(rule) {
+    earlier <- rule[rule$level < level$level[1], ]
+    paste(earlier$feature, earlier$direction, collapse = "\n")
+  }, FUN.VALUE = character(1))
+  nodes <- match(paths, unique(paths))
+  nodes[match(class, unique(class))]
+}
+
+# Get the letters that name `n` branch points, in reverse so that the last one
+# is "A". After "Z" come "AA", "AB" and so on.
+.branchPointLetters <- function(n) {
+  suffixes <- LETTERS
+  while (length(suffixes) < n) {
+    suffixes <- c(LETTERS, paste0(rep(suffixes, each = 26), LETTERS))
+  }
+  rev(suffixes[seq_len(n)])
 }
 
 #helper function to get AUC for individual genes within feature

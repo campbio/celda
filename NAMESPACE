@@ -175,7 +175,6 @@ importFrom(gtable,
 importFrom(matrixStats,logSumExp)
 importFrom(methods,
   .hasSlot,
-  hasArg,
   is,
   new
 )
