@@ -197,8 +197,9 @@
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
-#' @param initialK Integer. Initial number of cell populations to try.
-#' Default \code{5}.
+#' @param initialK Integer. Initial number of cell populations to try. Can't be
+#'  larger than the number of cells. Default \code{5}, or the number of cells if
+#'  that is smaller.
 #' @param maxK Integer. Maximum number of cell populations to try.
 #'  Splitting stops earlier if no cell population can be split (see
 #'  \code{minCell}). Default \code{25}.
@@ -208,7 +209,8 @@
 #'  and tend to produce better cell populations. This number should be larger
 #'  than the number of true modules expected in the dataset. Default
 #'  \code{NULL.}
-#' @param yInit Integer vector. Module labels for features. Cells will be
+#' @param yInit Integer vector or factor. Module labels, one for each feature,
+#'  using every number from 1 to the number of modules. Cells will be
 #'  clustered using the \link{celda_CG} model based on the modules specified in
 #'  \code{yInit} rather than the counts of individual features. While the
 #'  features will be initialized to the module labels in \code{yInit}, the
@@ -344,6 +346,11 @@ setMethod("recursiveSplitCell",
             model <- "celda_C"
         }
 
+        # Only the default is lowered for very small data
+        if (missing(initialK)) {
+          initialK <- min(initialK, ncol(counts))
+        }
+
         celdaList <- .recursiveSplitCellWithSeed(counts = counts,
             sampleLabel = sampleLabel,
             initialK = initialK,
@@ -446,6 +453,11 @@ setMethod("recursiveSplitCell",
             model <- "celda_CG"
         } else {
             model <- "celda_C"
+        }
+
+        # Only the default is lowered for very small data
+        if (missing(initialK)) {
+          initialK <- min(initialK, ncol(x))
         }
 
         celdaList <- .recursiveSplitCellWithSeed(counts = x,
@@ -580,6 +592,11 @@ setMethod("recursiveSplitCell",
   if (!.isPositiveInteger(minCell)) {
     stop("'minCell' must be a positive integer.")
   }
+  .checkClusterNumber(initialK, "initialK", ncol(counts), "cells")
+  .checkPositiveInteger(maxK, "maxK", allowInf = TRUE)
+  if (!is.null(tempL)) {
+    .checkPositiveInteger(tempL, "tempL")
+  }
 
   .logMessages(paste(rep("=", 50), collapse = ""),
     logfile = logfile,
@@ -623,7 +640,10 @@ setMethod("recursiveSplitCell",
       verbose = verbose,
       logfile = logfile
     )
-    overallY <- .initializeCluster(L, nrow(counts), initial = yInit)
+    overallY <- .initializeCluster(L, nrow(counts),
+      initial = yInit,
+      initialName = "yInit"
+    )
     countsY <- .rowSumByGroup(counts, overallY, L)
 
     # Create initial model with initialK and predifined y labels
@@ -1038,7 +1058,9 @@ setMethod("recursiveSplitCell",
 #'  \link[SingleCellExperiment]{SingleCellExperiment} object. Default "counts".
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
-#' @param initialL Integer. Initial number of modules.
+#' @param initialL Integer. Initial number of modules. Can't be larger than the
+#'  number of features. Default 10, or the number of features if that is
+#'  smaller.
 #' @param maxL Integer. Maximum number of modules. Splitting stops earlier if
 #'  no module can be split (see \code{minFeature}). Default 100.
 #' @param tempK Integer. Number of temporary cell populations to identify and
@@ -1190,6 +1212,11 @@ setMethod("recursiveSplitModule",
             model <- "celda_G"
         }
 
+        # Only the default is lowered for very small data
+        if (missing(initialL)) {
+          initialL <- min(initialL, nrow(counts))
+        }
+
         celdaList <- .recursiveSplitModuleWithSeed(counts = counts,
             initialL = initialL,
             maxL = maxL,
@@ -1289,6 +1316,11 @@ setMethod("recursiveSplitModule",
             model <- "celda_CG"
         } else {
             model <- "celda_G"
+        }
+
+        # Only the default is lowered for very small data
+        if (missing(initialL)) {
+          initialL <- min(initialL, nrow(x))
         }
 
         celdaList <- .recursiveSplitModuleWithSeed(counts = x,
@@ -1428,6 +1460,11 @@ setMethod("recursiveSplitModule",
   if (!.isPositiveInteger(minFeature)) {
     stop("'minFeature' must be a positive integer.")
   }
+  .checkClusterNumber(initialL, "initialL", nrow(counts), "features")
+  .checkPositiveInteger(maxL, "maxL", allowInf = TRUE)
+  if (!is.null(tempK)) {
+    .checkPositiveInteger(tempK, "tempK", allowInf = TRUE)
+  }
 
   .logMessages(paste(rep("=", 50), collapse = ""),
     logfile = logfile,
@@ -1466,6 +1503,8 @@ setMethod("recursiveSplitModule",
       )
     }
     # Labels can be any type, e.g. meta-cell names from findMetaCells()
+    # Number them by label, without gaps
+    zInit <- .labelsToIntegers(droplevels(as.factor(zInit)))
     zInit <- as.integer(factor(zInit))
     # With useMetaCells, z stays as given; otherwise it is only a start
     zMode <- if (isTRUE(useMetaCells)) "fixed" else "predefined"
@@ -1484,7 +1523,8 @@ setMethod("recursiveSplitModule",
     overallZ <- .initializeCluster(
       N = K,
       len = ncol(counts),
-      initial = zInit
+      initial = zInit,
+      initialName = "zInit"
     )
     countsZ <- .colSumByGroup(counts, overallZ, K)
 
@@ -1609,8 +1649,9 @@ setMethod("recursiveSplitModule",
       nchains = 1,
       verbose = FALSE
     )
-    currentL <- length(unique(as.integer(celdaClusters(modelInitial)$y))) + 1
-    overallY <- as.integer(celdaClusters(modelInitial)$y)
+    # Number the modules in use without gaps, so that none is above currentL
+    overallY <- as.integer(factor(celdaClusters(modelInitial)$y))
+    currentL <- max(overallY) + 1
     ll <- .logLikelihoodcelda_G(
       counts, overallY, params(modelInitial)$L, beta, delta, gamma
     )

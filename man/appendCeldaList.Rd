@@ -11,7 +11,8 @@ appendCeldaList(list1, list2)
 
 \item{list2}{A celdaList object to be joined with \code{list1}. A warning is
 given if the lists were run with different \code{paramsFixed} in
-\link{celdaGridSearch}.}
+\link{celdaGridSearch}, or with different priors or labels in
+\link{recursiveSplitCell} or \link{recursiveSplitModule}.}
 }
 \value{
 A celdaList object. This object contains all resList entries and

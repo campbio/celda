@@ -16,6 +16,67 @@
   report, and `output_dir` can be a relative path or a folder that doesn't
   exist yet. `reportCeldaCGRun()` with `output_sce_prefix = NULL` now returns
   the object without saving it (#571).
+* A missing (NA) cluster or module label now gives a clear error. Before,
+  `factorizeMatrix()`, `perplexity()`, `clusterProbability()` and
+  `celdaHeatmap()` could end the R session for dense counts stored as doubles,
+  and gave unclear errors otherwise (#473).
+* `celda_C()`, `celda_G()`, `celda_CG()`, `celdaGridSearch()`,
+  `recursiveSplitCell()`, `recursiveSplitModule()`, `findMetaCells()` and
+  `splitModule()` now stop with a clear error when `K`, `L`, `maxIter`,
+  `nchains` or a similar setting isn't a positive integer. `maxIter = 0`
+  stopped with "object 'llBest' not found". Some such values ran before, and
+  now stop too: `nchains = 0` ran two chains, `K = 2.5` stored a wrong
+  log-likelihood, and `findMetaCells(tempL = 2.5)` and `splitModule(n = 2.5)`
+  used 2 (#519). `recursiveSplitModule()` no longer stops when several modules
+  of its first model are empty (#529).
+* `factorizeMatrix()`, `logLikelihood()` and others now also work for sparse
+  counts with fewer cells than K or fewer features than L. Fitting a model with
+  `K` above the number of cells, or `L` above the number of features, now stops
+  for dense counts too, and `celdaGridSearch()` checks this for all its runs
+  before it starts. The defaults of `initialK` and `initialL` are lowered
+  for smaller data, and `findMetaCells()` does the same with `initK` for small
+  samples (#550).
+* `zInit` and `yInit` given as text or as a factor are now read by label. They
+  were numbered in the order of the levels, which for text is "1", "10", "2",
+  so the fit could differ from the one for the same labels as numbers. Results
+  can change for labels given as text, and for factors whose levels aren't in
+  increasing order. The errors for starting labels now name the argument
+  (#570).
+* `plotRPC()` now draws the right lines for `celda_CG` grid searches with
+  several values of both K and L. One curve was fitted across all values of L,
+  so the lines didn't follow the points. The lines in the plots of such grids
+  change. It also works with fewer than five values of K or L, where it stopped
+  with an error, and labels the x axis of small grids, where `sep` left out
+  every label (#572).
+* `selectBestModel()` now works on `recursiveSplitCell()` and
+  `recursiveSplitModule()` results. It returned no models, with no message.
+  `appendCeldaList()` now warns when two such lists were run with different
+  priors or labels, as it does for different `paramsFixed` (#552).
+* `celdaGridSearch()` now uses `maxIter` from `paramsTest`. It was ignored, so
+  the `maxIter` column in `runParams()` of earlier results doesn't show what
+  was used; run those searches again. Settings that can't be used in
+  `paramsTest` or `paramsFixed`, such as `verbose` and `nchains`, and settings
+  that are given twice, now stop with a clear error (#553).
+* `celdaGridSearch()` now accepts text settings such as `algorithm` in
+  `paramsTest` (#561).
+* `plotGridSearchPerplexity()` and `plotRPC()` now say that perplexity is
+  missing for `celda_C` and `celda_CG` results (#554).
+* The vignette now shows how to select the best chain of a grid search (#555).
+* `celdaUmap()` and `celdaTsne()` now work for `celda_C()` results on sparse
+  counts. They stopped with an error, but when there were as many features as
+  cells, `celdaUmap()` could also give a wrong UMAP. Run it again for such
+  objects (#551).
+* `moduleHeatmap()` now works for `celda_G()` results without cell clusters,
+  which gave an error. The color bar above the heatmap is shown only when the
+  object has cell clusters (#556).
+* `plotDimReduceFeature()` now shows a feature with the same value in every cell
+  in the middle color. It was shown as missing, or, for some values, as high or
+  low expression. With `midpoint = NULL`, such a feature or a missing value no
+  longer turns every panel grey (#557).
+* `plotHeatmap()` and `celdaHeatmap()` no longer stop when a feature has the
+  same value in every cell that is shown, also when all features do. Such
+  features now get the middle color, which changes some heatmaps that worked
+  before (#557).
 * Cluster and module labels now keep their number when a lower one is missing,
   for example after `droplevels()`, or after subsetting and recoding. Label 4
   was read as 3 when label 3 was missing, so `splitModule()` split the wrong

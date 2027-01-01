@@ -213,7 +213,7 @@ setMethod("plotDimReduceGrid",
   }
 
   if (is.null(midpoint)) {
-    midpoint <- mean(m[, 4], trim = 0.1)
+    midpoint <- mean(m[, 4], trim = 0.1, na.rm = TRUE)
   }
 
   varLabel <- gsub("_", " ", varLabel)
@@ -326,7 +326,8 @@ setMethod("plotDimReduceGrid",
 #' @param normalize Logical. Whether to normalize the columns of `counts`.
 #'  Default \code{FALSE}.
 #' @param zscore Logical. Whether to scale each feature to have a mean 0
-#' and standard deviation of 1. Default \code{TRUE}.
+#' and standard deviation of 1. A feature with the same value in every cell
+#' is set to 0. Default \code{TRUE}.
 #' @param exactMatch Logical. Whether an exact match or a partial match using
 #'  \code{grep()} is used to look up the feature in the rownames of the counts
 #'   matrix. Default TRUE.
@@ -600,7 +601,7 @@ setMethod("plotDimReduceFeature",
   # Scale/zscore data if needed
   varLabel <- "Expression"
   if (isTRUE(zscore)) {
-    counts <- t(scale(t(counts)))
+    counts <- .zscoreRows(counts)
     varLabel <- "Scaled\nExpression"
   }
 

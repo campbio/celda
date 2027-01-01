@@ -47,7 +47,9 @@ represent features and columns represent cells. .}
 
 \item{scaleRow}{Function. A function to scale each individual row. Set to
 NULL to disable. Occurs after normalization and log transformation. Defualt
-is 'scale' and thus will Z-score transform each row.}
+is 'scale' and thus will Z-score transform each row. With the default, a row
+with the same value in every cell is set to 0. With other functions, this is
+done only if they give \code{NaN} for such a row.}
 
 \item{trim}{Numeric vector. Vector of length two that specifies the lower
 and upper bounds for the data. This threshold is applied after row scaling.

@@ -3,12 +3,15 @@
 #'  ordered from those with the lowest probability of the module on the left to
 #'  the highest probability on the right. Features are ordered from those
 #'  with the highest probability in the module
-#'  on the top to the lowest probability on the bottom.
-#' @param x A numeric \link{matrix} of counts or a
+#'  on the top to the lowest probability on the bottom. Each heatmap orders the
+#'  cells by its own module. A color bar above the heatmap shows the cell
+#'  clusters, if there are any. \link{celda_G} models have none.
+#' @param x A
 #'  \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment}
 #'  with the matrix located in the assay slot under \code{useAssay}.
-#'  Rows represent features and columns represent cells. Celda
-#'  results must be present under \code{metadata(altExp(x, altExpName))}.
+#'  Rows represent features and columns represent cells. Results of
+#'  \link{celda_G} or \link{celda_CG} must be present under
+#'  \code{metadata(altExp(x, altExpName))}.
 #' @param useAssay A string specifying which \link[SummarizedExperiment]{assay}
 #'  slot to use if \code{x} is a
 #'  \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object. Default "counts".
@@ -79,11 +82,11 @@
 #'  legend for expression levels.
 #' @param showTopAnnotationLegend Passed to
 #'  \link[ComplexHeatmap]{HeatmapAnnotation}. Show legend for cell annotation.
+#'  Like the next two arguments, it has no effect without cell clusters.
 #' @param showTopAnnotationName Passed to
 #'  \link[ComplexHeatmap]{HeatmapAnnotation}. Show heatmap top annotation name.
 #' @param topAnnotationHeight Passed to
 #'  \link[ComplexHeatmap]{HeatmapAnnotation}. Column annotation height.
-#'  \link[ComplexHeatmap]{rowAnnotation}. Show legend for module annotation.
 #' @param showModuleLabel Show left side module labels.
 #' @param moduleLabel The left side row titles for module heatmap. Must be
 #'  vector of the same length as \code{featureModule}. Default "auto", which
@@ -106,9 +109,9 @@
 #' returned instead of a single multi-panel figure. These plots can be
 #' displayed using the \link[grid]{grid.draw} function. Default \code{FALSE}.
 #' @param ... Additional parameters passed to \link[ComplexHeatmap]{Heatmap}.
-#' @return A list object if plotting
-#'  more than one module heatmaps. Otherwise a
-#'  \link[ComplexHeatmap]{HeatmapList} object is returned.
+#' @return For one module, a \link[ComplexHeatmap]{Heatmap} object, also if
+#'  \code{returnAsList} is \code{TRUE}. For more than one module, a multi-panel
+#'  figure, or a list of plots if \code{returnAsList} is \code{TRUE}.
 #' @importFrom methods .hasSlot
 #' @export
 setGeneric("moduleHeatmap",
@@ -426,13 +429,25 @@ setMethod("moduleHeatmap",
     geneIx <- match(rownames(filteredNormCounts), rownames(normCounts))
     cellIx <- match(colnames(filteredNormCounts), colnames(normCounts))
 
-    zToPlot <- z[cellIx]
-
-    uniquezToPlot <- sort(unique(zToPlot))
-    # One color for each cluster in use, as in the other plots
+    # celda_G models have no cell clusters to show above the heatmap
+    topAnnotation <- NULL
     clusters <- .usedLabels(z)
-    ccols <- distinctColors(length(clusters))[match(uniquezToPlot, clusters)]
-    names(ccols) <- uniquezToPlot
+    if (length(clusters) > 0) {
+        zToPlot <- z[cellIx]
+        uniquezToPlot <- sort(unique(zToPlot))
+        # One color for each cluster in use, as in the other plots
+        ccols <- distinctColors(length(clusters))[
+            match(uniquezToPlot, clusters)]
+        names(ccols) <- uniquezToPlot
+        topAnnotation <- ComplexHeatmap::HeatmapAnnotation(
+            cell = factor(zToPlot,
+                levels = stringr::str_sort(unique(zToPlot), numeric = TRUE)),
+            show_legend = showTopAnnotationLegend,
+            show_annotation_name = showTopAnnotationName,
+            col = list(cell = ccols),
+            simple_anno_size = grid::unit(topAnnotationHeight, unit),
+            simple_anno_size_adjust = TRUE)
+    }
 
     yToPlot <- y[geneIx]
 
@@ -482,15 +497,7 @@ setMethod("moduleHeatmap",
             heatmap_legend_param = list(title = "Expression"),
             show_heatmap_legend = showHeatmapLegend,
             use_raster = useRaster,
-            top_annotation = ComplexHeatmap::HeatmapAnnotation(
-                cell = factor(zToPlot,
-                    levels = stringr::str_sort(unique(zToPlot),
-                        numeric = TRUE)),
-                show_legend = showTopAnnotationLegend,
-                show_annotation_name = showTopAnnotationName,
-                col = list(cell = ccols),
-                simple_anno_size = grid::unit(topAnnotationHeight, unit),
-                simple_anno_size_adjust = TRUE),
+            top_annotation = topAnnotation,
             ...)
     } else {
         plt <- ComplexHeatmap::Heatmap(matrix = filteredNormCounts,
@@ -504,15 +511,7 @@ setMethod("moduleHeatmap",
             heatmap_legend_param = list(title = "Expression"),
             show_heatmap_legend = showHeatmapLegend,
             use_raster = useRaster,
-            top_annotation = ComplexHeatmap::HeatmapAnnotation(
-                cell = factor(zToPlot,
-                    levels = stringr::str_sort(unique(zToPlot),
-                        numeric = TRUE)),
-                show_legend = showTopAnnotationLegend,
-                show_annotation_name = showTopAnnotationName,
-                col = list(cell = ccols),
-                simple_anno_size = grid::unit(topAnnotationHeight, unit),
-                simple_anno_size_adjust = TRUE),
+            top_annotation = topAnnotation,
             ...)
     }
     return(plt)

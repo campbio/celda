@@ -2,6 +2,20 @@
 #include <Rinternals.h>
 #include <R_ext/RS.h>
 
+// Labels are used as indices, so each one must be from 1 to the number of
+// levels. A factor made by hand can have others.
+static void checkLabels(const int *labels, int n, int nl)
+{
+  for (int i = 0; i < n; i++) {
+    if (labels[i] == NA_INTEGER) {
+      error("Labels in group and pgroup must not be NA.");
+    }
+    if (labels[i] < 1 || labels[i] > nl) {
+      error("Labels in group and pgroup must be from 1 to the number of levels.");
+    }
+  }
+}
+
 SEXP _rowSumByGroup(SEXP R_x, SEXP R_group)
 {
   int i, j;
@@ -20,11 +34,7 @@ SEXP _rowSumByGroup(SEXP R_x, SEXP R_group)
   if (LENGTH(R_group) != nr) {
     error("The length of the grouping argument must match the number of rows in the matrix");
   }
-  for (i = 0; i < nr; i++) {
-    if(group[i] == NA_INTEGER) {
-      error("Labels in group and pgroup must not be NA.");
-    }
-  }  
+  checkLabels(group, nr, nl);
   
   // Allocate a variable for the return matrix
   SEXP R_ans;
@@ -65,11 +75,7 @@ SEXP _colSumByGroup(SEXP R_x, SEXP R_group)
   if (LENGTH(R_group) != nc) {
     error("The length of the grouping argument must match the number of columns in the matrix");
   }
-  for (i = 0; i < nc; i++) {
-    if(group[i] == NA_INTEGER) {
-      error("Labels in group and pgroup must not be NA.");
-    }
-  }  
+  checkLabels(group, nc, nl);
   
   // Allocate a variable for the return matrix
   SEXP R_ans;
@@ -119,11 +125,8 @@ SEXP _rowSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
   if(length(R_group) != length(R_pgroup) || length(R_group) != nr) {
     error("group label and previous group label must be the same length as the number of rows in x.");
   }
-  for (i = 0; i < nr; i++) {
-    if(group[i] == NA_INTEGER || pgroup[i] == NA_INTEGER) {
-      error("Labels in group and pgroup must not be NA.");
-    }
-  }  
+  checkLabels(group, nr, nl);
+  checkLabels(pgroup, nr, nl);
 
   // Work on a copy so the caller's matrix isn't changed
   SEXP R_ans = PROTECT(duplicate(R_px));
@@ -173,11 +176,8 @@ SEXP _colSumByGroupChange(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgroup)
   if(length(R_group) != length(R_pgroup) || length(R_group) != nc) {
     error("group label and previous group label must be the same length as the number of columns in x.");
   }
-  for (i = 0; i < nc; i++) {
-    if(group[i] == NA_INTEGER || pgroup[i] == NA_INTEGER) {
-      error("Labels in group and pgroup must not be NA.");
-    }
-  }  
+  checkLabels(group, nc, nl);
+  checkLabels(pgroup, nc, nl);
 
   // Work on a copy so the caller's matrix isn't changed
   SEXP R_ans = PROTECT(duplicate(R_px));
@@ -221,6 +221,7 @@ SEXP _rowSumByGroup_numeric(SEXP R_x, SEXP R_group)
   if (LENGTH(R_group) != nr) {
     error("The length of the grouping argument must match the number of rows in the matrix");
   }
+  checkLabels(group, nr, nl);
 
   // Allocate a variable for the return matrix
   SEXP R_ans;
@@ -263,7 +264,8 @@ SEXP _colSumByGroup_numeric(SEXP R_x, SEXP R_group)
   if (LENGTH(R_group) != nc) {
     error("The length of the grouping argument must match the number of columns in the matrix");
   }
-  
+  checkLabels(group, nc, nl);
+
   // Allocate a variable for the return matrix
   SEXP R_ans;
   PROTECT(R_ans = allocMatrix(REALSXP, nr, nl));
@@ -312,11 +314,8 @@ SEXP _rowSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
   if(length(R_group) != length(R_pgroup) || length(R_group) != nr) {
     error("group label and previous group label must be the same length as the number of rows in x.");
   }
-  for (i = 0; i < nr; i++) {
-    if(group[i] == NA_INTEGER || pgroup[i] == NA_INTEGER) {
-      error("Labels in group and pgroup must not be NA.");
-    }
-  }  
+  checkLabels(group, nr, nl);
+  checkLabels(pgroup, nr, nl);
 
   // Work on a copy so the caller's matrix isn't changed
   SEXP R_ans = PROTECT(duplicate(R_px));
@@ -366,11 +365,8 @@ SEXP _colSumByGroupChange_numeric(SEXP R_x, SEXP R_px, SEXP R_group, SEXP R_pgro
   if(length(R_group) != length(R_pgroup) || length(R_group) != nc) {
     error("group label and previous group label must be the same length as the number of columns in x.");
   }
-  for (i = 0; i < nc; i++) {
-    if(group[i] == NA_INTEGER || pgroup[i] == NA_INTEGER) {
-      error("Labels in group and pgroup must not be NA.");
-    }
-  }  
+  checkLabels(group, nc, nl);
+  checkLabels(pgroup, nc, nl);
 
   // Work on a copy so the caller's matrix isn't changed
   SEXP R_ans = PROTECT(duplicate(R_px));

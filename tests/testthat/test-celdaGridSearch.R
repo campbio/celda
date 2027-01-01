@@ -434,3 +434,195 @@ test_that("appendCeldaList works on lists without recorded settings (#514)", {
     )
   }
 })
+
+# GitHub issue #552: these results name the column 'log_likelihood'
+test_that("selectBestModel works on recursiveSplit results", {
+  modules <- recursiveSplitModule(
+    gsSim,
+    initialL = 2, maxL = 4, verbose = FALSE
+  )
+  cells <- recursiveSplitCell(gsSim, initialK = 2, maxK = 4, verbose = FALSE)
+  biclusters <- recursiveSplitCell(
+    gsSim,
+    initialK = 2, maxK = 4, verbose = FALSE,
+    yInit = celdaModules(subsetCeldaList(modules, list(L = 3)))
+  )
+  for (sce in list(modules, cells, biclusters)) {
+    expect_gt(length(resList(sce)), 1)
+    # One model for each K or L, so all of them are kept
+    expect_equal(runParams(selectBestModel(sce)), runParams(sce))
+    bestList <- selectBestModel(gridList(sce))
+    expect_length(resList(bestList), length(resList(sce)))
+  }
+
+  # Two models for each K in a combined list: the better one is selected
+  worse <- gridList(cells)
+  worse@runParams$log_likelihood <- worse@runParams$log_likelihood - 1
+  best <- selectBestModel(appendCeldaList(worse, gridList(cells)))
+  expect_equal(
+    runParams(best)$log_likelihood, runParams(cells)$log_likelihood
+  )
+
+  unknown <- gridList(cells)
+  unknown@runParams$log_likelihood <- NULL
+  expect_error(selectBestModel(unknown), "needs a 'logLikelihood'")
+})
+
+test_that("appendCeldaList warns when recursiveSplit settings differ", {
+  splitCells <- function(...) {
+    gridList(recursiveSplitCell(
+      gsSim,
+      initialK = 2, maxK = 3, perplexity = FALSE, verbose = FALSE, ...
+    ))
+  }
+  splitModules <- function(...) {
+    gridList(recursiveSplitModule(
+      gsSim,
+      initialL = 2, maxL = 3, perplexity = FALSE, verbose = FALSE, ...
+    ))
+  }
+  samples <- rep(c("B", "A"), length.out = ncol(gsSim))
+  modules <- rep(1:3, length.out = nrow(altExp(gsSim)))
+  cells <- splitCells(sampleLabel = samples)
+  biclusters <- splitCells(yInit = modules)
+
+  different <- "different settings: "
+  expect_warning(
+    both <- appendCeldaList(cells, splitCells(sampleLabel = samples, beta = 5)),
+    paste0(different, "beta\\.")
+  )
+  expect_warning(
+    appendCeldaList(cells, splitCells(alpha = 2)),
+    paste0(different, "alpha, sampleLabel\\.")
+  )
+  expect_warning(
+    appendCeldaList(splitModules(), splitModules(gamma = 2)),
+    paste0(different, "gamma\\.")
+  )
+  expect_warning(
+    appendCeldaList(biclusters, splitCells(yInit = sort(modules))),
+    paste0(different, "yInit\\.")
+  )
+  # The list already has models with different values
+  expect_warning(appendCeldaList(both, cells), paste0(different, "beta\\."))
+
+  # These don't change how the models compare. 'delta' isn't used by celda_C,
+  # and another number of modules is shown as L.
+  expect_no_warning({
+    appendCeldaList(cells, splitCells(
+      sampleLabel = factor(samples, levels = c("C", "B", "A")),
+      beta = 1L, delta = 3, seed = 1, minCell = 4, reorder = FALSE
+    ))
+    oneSample <- rep("A", ncol(gsSim))
+    appendCeldaList(splitCells(), splitCells(sampleLabel = oneSample))
+    appendCeldaList(splitModules(), splitModules(alpha = 2, seed = 1))
+    appendCeldaList(biclusters, splitCells(yInit = 4 - modules))
+    appendCeldaList(biclusters, splitCells(yInit = pmin(modules, 2)))
+  })
+})
+
+# GitHub issue #553
+test_that("celdaGridSearch uses maxIter from paramsTest", {
+  # Splits and the stopping rule would change the number of iterations
+  sce <- quickGrid(
+    paramsTest = list(K = 3, maxIter = 1:2),
+    paramsFixed = list(stopIter = 20, splitOnLast = FALSE),
+    maxIter = 5
+  )
+  iterations <- vapply(resList(sce), function(mod) {
+    length(mod@completeLogLik) - 1
+  }, 0)
+  expect_equal(iterations, runParams(sce)$maxIter)
+  selected <- subsetCeldaList(sce, list(maxIter = 2))
+  expect_equal(modelSettings(selected)$maxIter, 2)
+
+  # Older versions recorded and used the argument, whatever the row says
+  S4Vectors::metadata(altExp(sce))$celda_grid_search@
+    celdaGridSearchParameters$maxIter <- 5
+  converted <- celdatosce(gridList(sce), as.matrix(counts(altExp(gsSim))))
+  for (older in list(sce, converted)) {
+    selected <- subsetCeldaList(older, list(maxIter = 2))
+    expect_equal(modelSettings(selected)$maxIter, 5)
+  }
+})
+
+test_that("celdaGridSearch stops on settings it can't use", {
+  for (i in c("nchains", "verbose", "logfile", "countChecksum", "counts")) {
+    setting <- stats::setNames(list(1), i)
+    expect_error(
+      quickGrid(paramsTest = c(list(K = 3), setting)),
+      paste0("'paramsTest' can't contain ", i, "\\.")
+    )
+    expect_error(
+      quickGrid(paramsFixed = setting),
+      paste0("'paramsFixed' can't contain ", i, "\\.")
+    )
+  }
+  expect_error(
+    quickGrid(paramsFixed = list(maxIter = 2)),
+    "'paramsFixed' can't contain maxIter\\."
+  )
+  for (i in c("zInit", "sampleLabel")) {
+    setting <- stats::setNames(list(1:3), i)
+    expect_error(
+      quickGrid(paramsTest = c(list(K = 3), setting)),
+      paste0("Use 'paramsFixed' for: ", i, "\\.")
+    )
+  }
+  expect_error(
+    quickGrid(model = "celda_G", paramsTest = list(L = 3, yInit = 1:3)),
+    "Use 'paramsFixed' for: yInit\\."
+  )
+  expect_error(quickGrid(paramsFixed = list(K = 4)), "Repeated: K\\.")
+  expect_error(quickGrid(paramsTest = list(K = 3, K = 4)), "Repeated: K\\.")
+})
+
+# GitHub issue #561: text settings became factors
+test_that("celdaGridSearch accepts text settings in paramsTest", {
+  tests <- list(
+    celda_C = list(
+      K = 3,
+      algorithm = c("EM", "Gibbs"),
+      zInitialize = c("split", "random")
+    ),
+    celda_G = list(L = 3, yInitialize = c("split", "random"))
+  )
+  for (model in names(tests)) {
+    sce <- NULL
+    expect_no_error(
+      sce <- quickGrid(model = model, paramsTest = tests[[model]])
+    )
+    runs <- if (is.null(sce)) NULL else runParams(sce)
+    expect_identical(nrow(runs), as.integer(prod(lengths(tests[[model]]))))
+    for (i in seq_len(NROW(runs))) {
+      args <- c(
+        list(gsSim, maxIter = 1, nchains = 1, verbose = FALSE),
+        as.list(runs[i, names(tests[[model]])])
+      )
+      direct <- do.call(model, args)
+      selected <- subsetCeldaList(sce, list(index = runs$index[i]))
+      expect_equal(
+        modelSettings(selected)$finalLogLik, modelSettings(direct)$finalLogLik
+      )
+      text <- setdiff(names(tests[[model]]), c("K", "L"))
+      expect_identical(
+        modelSettings(selected)[text], modelSettings(direct)[text]
+      )
+    }
+  }
+})
+
+# GitHub issue #554
+test_that("perplexity plots ask for resamplePerplexity when there is none", {
+  tests <- list(
+    celda_C = list(K = 3:4), celda_G = list(L = 3:4),
+    celda_CG = list(K = 3:4, L = 3:4)
+  )
+  for (model in names(tests)) {
+    sce <- quickGrid(model = model, paramsTest = tests[[model]])
+    for (x in list(sce, gridList(sce))) {
+      expect_error(plotGridSearchPerplexity(x), "No perplexity measurements")
+      expect_error(plotRPC(x), "No perplexity measurements")
+    }
+  }
+})

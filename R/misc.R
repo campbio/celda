@@ -38,7 +38,8 @@ celda <- function() {
 #' @param list1 A celdaList object
 #' @param list2 A celdaList object to be joined with \code{list1}. A warning is
 #'  given if the lists were run with different \code{paramsFixed} in
-#'  \link{celdaGridSearch}.
+#'  \link{celdaGridSearch}, or with different priors or labels in
+#'  \link{recursiveSplitCell} or \link{recursiveSplitModule}.
 #' @examples
 #' data(celdaCGGridSearchRes)
 #' appendedList <- appendCeldaList(
@@ -146,6 +147,52 @@ appendCeldaList <- function(list1, list2) {
 }
 
 
+# Settings of recursiveSplitCell() or recursiveSplitModule() that differ and
+# that the models depend on. Grid searches don't record any of these here.
+.differentSplits <- function(settings1, settings2, model) {
+  labels <- c("sampleLabel", "yInit", "zInit")
+  used <- switch(model,
+    celda_C = c("alpha", "beta", "sampleLabel"),
+    celda_G = c("beta", "delta", "gamma"),
+    celda_CG = c("alpha", "beta", "delta", "gamma", labels)
+  )
+  # 'yInit' belongs to one function and 'zInit' to the other
+  used <- Reduce(intersect, list(used, names(settings1), names(settings2)))
+  Filter(function(i) {
+    values <- list(settings1[[i]], settings2[[i]])
+    # NA marks a setting that differed in a list that was already combined
+    combined <- vapply(values, identical, logical(1), NA)
+    if (any(combined)) {
+      return(!all(combined))
+    }
+    if (!i %in% labels) {
+      return(values[[1]] != values[[2]])
+    }
+    # Compare labels as groups, whatever the names. No labels is one group.
+    groups <- lapply(values, function(x) match(x, unique(x)))
+    numbers <- vapply(groups, function(x) max(x, 1L), integer(1))
+    if (i != "sampleLabel" && numbers[1] != numbers[2]) {
+      # These models have another L or K, which runParams() shows
+      return(FALSE)
+    }
+    max(numbers) > 1 && !identical(groups[[1]], groups[[2]])
+  }, used)
+}
+
+
+# Warn about settings that runParams() doesn't show
+.warnDifferent <- function(what, settings) {
+  if (length(settings) > 0) {
+    warning(
+      "'list1' and 'list2' were run with different ", what, ": ",
+      paste(settings, collapse = ", "), ". runParams() doesn't show ",
+      "these, and selectBestModel() compares models without regard to them.",
+      call. = FALSE
+    )
+  }
+}
+
+
 # Settings for a combined celdaList. A setting that differs between the lists
 # becomes NA, since it no longer describes every model.
 .mergeSettings <- function(settings1, settings2, model) {
@@ -162,13 +209,8 @@ appendCeldaList <- function(list1, list2) {
   fixed1 <- as.list(settings1$paramsFixed)
   fixed2 <- as.list(settings2$paramsFixed)
   differentFixed <- .differentSettings(fixed1, fixed2)
-  if (length(differentFixed) > 0) {
-    warning(
-      "'list1' and 'list2' were run with different 'paramsFixed': ",
-      paste(differentFixed, collapse = ", "), ". runParams() doesn't show ",
-      "these, and selectBestModel() compares models without regard to them."
-    )
-  }
+  .warnDifferent("'paramsFixed'", differentFixed)
+  .warnDifferent("settings", .differentSplits(settings1, settings2, model))
 
   merged <- settings1
   merged[.differentSettings(settings1, settings2)] <- NA
