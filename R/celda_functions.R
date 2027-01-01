@@ -224,8 +224,8 @@ normalizeCounts <- function(counts,
 
 
 # Stop if a starting label is NA. 'name' is the argument to name in the message.
-# anyNA() also finds NaN. as.character() finds NA that is a factor level, such as
-# one made by addNA().
+# anyNA() also finds NaN. as.character() finds NA that is a factor level, such
+# as one made by addNA().
 .checkNoNALabels <- function(labels, name) {
   if (anyNA(labels) || anyNA(as.character(labels))) {
     stop("'", name, "' contains NA values.", call. = FALSE)
