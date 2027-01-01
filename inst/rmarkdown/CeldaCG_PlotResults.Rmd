@@ -13,6 +13,7 @@ params:
   exactMatch: exactMatch
   moduleFileName: moduleFileName
   pdf: pdf
+  figPath: figPath
   showSetup: showSetup
   showSession: showSession
 output: 
@@ -29,7 +30,7 @@ output:
 
 ## Setup
 The following code loads required libraries, reads in parameters, checks input variables, and sets up display options for the **celda_CG Results** report.
-```{r setup, echo = showSetup}
+```{r setup, echo = params$showSetup}
 require(singleCellTK)
 require(celda)
 require(kableExtra)
@@ -76,10 +77,19 @@ if (!is.null(cellAnnotFinal)) {
   }
 }
 
+if (!is.null(features) && !useAssay %in% assayNames(sce)) {
+  stop(
+    "The assay '", useAssay, "' was not found in 'sce'. To plot 'features', ",
+    "'useAssay' must be in 'sce' as well as in its altExp '", altExpName, "'."
+  )
+}
+
 # Labels in use, in the order in which moduleHeatmap() plots the modules
-moduleLabels <- as.character(sort(unique(celdaModules(sce))))
+moduleLabels <- as.character(
+  sort(unique(celdaModules(sce, altExpName = altExpName)))
+)
 L <- length(moduleLabels)
-K <- length(unique(celdaClusters(sce)))
+K <- length(unique(celdaClusters(sce, altExpName = altExpName)))
 
 # Define tab levels
 tab3 <- "### %s {-}
@@ -95,7 +105,7 @@ if (!is.null(features)) {
   markerHeight <- max(9, 3 * (length(features) / 3))
 }
 
-dev <- ifelse(isTRUE(pdf), c("png", "pdf"), c("png"))
+dev <- if (isTRUE(pdf)) c("png", "pdf") else "png"
 opts_chunk$set(
   echo = TRUE,
   cache = FALSE,
@@ -105,6 +115,10 @@ opts_chunk$set(
   fig.keep = "all",
   dev = dev
 )
+if (isTRUE(pdf)) {
+  # Figures in the default folder are deleted after rendering
+  opts_chunk$set(fig.path = params$figPath)
+}
 ```
 
 
@@ -115,7 +129,12 @@ Reduced dimensional 2-D plots created by algorithms such as tSNE and UMAP are us
 
 ### Clusters
 ```{r celda_clusters}
-plotDimReduceCluster(sce, reducedDimName = reducedDimName, labelClusters = TRUE)
+plotDimReduceCluster(
+  sce,
+  reducedDimName = reducedDimName,
+  altExpName = altExpName,
+  labelClusters = TRUE
+)
 ```
 
 ### Sample Labels
@@ -148,7 +167,7 @@ if (!is.null(cellAnnotFinal)) {
         altExp(sce, altExpName),
         colorBy = cellAnnotFinal[i],
         conditionClass = conditionClass,
-        reducedDim = reducedDimName,
+        reducedDimName = reducedDimName,
         labelClusters = plotLabels[i],
         dotSize = 0.5
       )
@@ -177,6 +196,8 @@ Use the tabs to select one of the `r L` modules. Module probabilities on the 2-D
 ```{r celda_module_heatmaps, results = "asis", fig.height = 15, fig.width = 10}
 p2 <- moduleHeatmap(
   sce,
+  useAssay = useAssay,
+  altExpName = altExpName,
   topCells = NULL,
   displayName = displayName,
   moduleLabel = "All cells",
@@ -185,6 +206,8 @@ p2 <- moduleHeatmap(
 )
 p3 <- moduleHeatmap(
   sce,
+  useAssay = useAssay,
+  altExpName = altExpName,
   topCells = 100,
   displayName = displayName,
   moduleLabel = "Top 100 cells",
@@ -281,7 +304,7 @@ if (!is.null(moduleFileName)) {
 <br><br>
 
 ## Expression of pre-selected markers {.tabset .tabset-fade}
-Relative expression profiles are shown for features that match: **`r features`**. The parameter `exactMatch` is set to  ```r exactMatch```. If this parameter was set to ```FALSE```, then  additional features that contain the name of any marker may also be shown.
+Relative expression profiles are shown for features that match: **`r features`**. The parameter `exactMatch` is set to  ```r exactMatch```. If this parameter was set to ```FALSE```, then the first feature that contains the name of each marker is shown.
 
 ```{r plot_markers, fig.height = markerHeight, fig.width = 12}
 if (!is.null(features)) {
@@ -296,9 +319,12 @@ if (!is.null(features)) {
     print(
       plotDimReduceFeature(
         sce,
-        reducedDimName = "celda_UMAP",
+        reducedDimName = reducedDimName,
         features = features,
         displayName = displayName,
+        useAssay = useAssay,
+        altExpName = altExpName,
+        exactMatch = exactMatch,
         colorHigh = "red",
         colorMid = "grey",
         colorLow = "blue",
@@ -322,7 +348,9 @@ Overview heatmaps can be used to visualize the relationship between modules and 
 ### Probability Map
 The probability matrix on the left contains the probability of each module within each cell subpopulation. This matrix can be used to gain insights into the absolute abundance of each module within a cell subpopulation. Modules with higher probability have a higher overall expression level compared to other modules within the same cell population. The relative probability heatmap on the right is produced by taking the z-score of the module probabilities across cell subpopulations. Examining the relative abundance can be useful for finding modules that exhibit specific patterns across cell populations even if they have an overall lower absolute probability compared to other modules.
 ```{r celda_probability_map, echo = TRUE, eval = TRUE, fig.height = 20, fig.width = 10}
-print(celdaProbabilityMap(sce))
+print(
+  celdaProbabilityMap(sce, useAssay = useAssay, altExpName = altExpName)
+)
 ```
 
 ## Session Information {.unnumbered}

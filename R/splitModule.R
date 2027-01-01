@@ -90,6 +90,7 @@ setMethod("splitModule", signature(x = "SingleCellExperiment"),
 
 
 .splitModule <- function(x, useAssay, module, n) {
+    .checkPositiveInteger(n, "n")
     counts <- SummarizedExperiment::assay(x, i = useAssay)
     counts <- .processCounts(counts)
     .validateCounts(counts)

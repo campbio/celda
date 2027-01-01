@@ -23,7 +23,8 @@ findMetaCells(
 object with raw counts in the \code{"counts"} assay.}
 
 \item{initK}{Integer. Smallest number of cell clusters to try in each
-sample. Default \code{5}.}
+sample, or the number of cells in samples with fewer cells. Default
+\code{5}.}
 
 \item{maxK}{Integer. Largest number of cell clusters to try. If NULL, it is
 set per sample to the square root of the number of cells, kept between

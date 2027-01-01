@@ -590,3 +590,98 @@ test_that("recursiveSplitModule ignores unused sample levels", {
   res <- splitModules(factor(sample, levels = c("A", "B", "C")))
   expect_identical(levels(sampleLabel(res)), c("B", "C"))
 })
+
+# GitHub issue #572: one spline was fitted across all values of L
+# A celdaList with one perplexity per model. The models themselves are empty.
+rpcList <- function(model, grid, perplexity) {
+  methods::new("celdaList",
+    runParams = data.frame(grid, mean_perplexity = perplexity),
+    resList = rep(list(methods::new(model)), nrow(grid)),
+    perplexity = matrix(perplexity, ncol = 1)
+  )
+}
+
+# The mean changes in perplexity and the line drawn for them
+rpcLine <- function(celdaList) {
+  line <- as.data.frame(plotRPC(celdaList)$layers[[2]]$data)
+  names(line)[grepl("^meanperpdiff", names(line))] <- "mean"
+  line
+}
+
+test_that("plotRPC draws a separate line for each L", {
+  # A different curve for each L
+  grid <- expand.grid(K = 2:12, L = 3:5)
+  perplexity <- 40 + 20 * exp(-(grid$K - 2) / 2) + sin(grid$K * grid$L) / 5
+  together <- rpcLine(rpcList("celda_CG", grid, perplexity))
+  for (L in 3:5) {
+    ix <- grid$L == L
+    alone <- rpcLine(rpcList("celda_CG", grid[ix, ], perplexity[ix]))
+    expect_equal(together$spline[together$L == L], alone$spline)
+    # As before for a single line
+    expect_identical(
+      alone$spline, stats::smooth.spline(diff(perplexity[ix]))$y
+    )
+  }
+
+  # Three values of K are too few to smooth
+  data(celdaCGGridSearchRes, envir = environment())
+  bundled <- rpcLine(celdaCGGridSearchRes)
+  expect_identical(nrow(bundled), 6L)
+  expect_equal(bundled$spline, bundled$mean)
+})
+
+test_that("plotRPC works with fewer than five values of K or L", {
+  for (last in 3:5) {
+    values <- 2:last
+    perplexity <- 20 / values
+    lists <- list(
+      rpcList("celda_C", data.frame(K = values), perplexity),
+      rpcList("celda_G", data.frame(L = values), perplexity),
+      rpcList("celda_CG", data.frame(K = values, L = 3), perplexity),
+      rpcList("celda_CG", data.frame(K = 3, L = values), perplexity)
+    )
+    for (celdaList in lists) {
+      line <- NULL
+      expect_no_error(line <- rpcLine(celdaList))
+      expect_equal(line$spline, diff(perplexity))
+    }
+  }
+})
+
+test_that("plotRPC stops when no perplexity difference can be calculated", {
+  message <- "No perplexity differences can be calculated"
+  for (perplexity in list(c(NA, 20), c(NA_real_, NA_real_))) {
+    lists <- list(
+      rpcList("celda_C", data.frame(K = 2:3), perplexity),
+      rpcList("celda_G", data.frame(L = 2:3), perplexity),
+      rpcList("celda_CG", data.frame(K = 2:3, L = 3), perplexity),
+      rpcList("celda_CG", data.frame(K = 3, L = 2:3), perplexity)
+    )
+    for (celdaList in lists) {
+      expect_error(plotRPC(celdaList), message)
+    }
+  }
+  # One missing value leaves the other differences
+  line <- rpcLine(rpcList("celda_C", data.frame(K = 2:5), c(9, NA, 5, 4)))
+  expect_equal(line$spline, -1)
+})
+
+test_that("plotRPC labels the x axis of small grids", {
+  labels <- function(model, grid, ...) {
+    celdaList <- rpcList(model, grid, 20 / seq_len(nrow(grid)))
+    built <- ggplot2::ggplot_build(plotRPC(celdaList, ...))
+    shown <- built$layout$panel_params[[1]]$x$get_labels()
+    shown[!is.na(shown)]
+  }
+  # 'sep' gives a label only for the first value, which isn't plotted
+  both <- expand.grid(K = 4:6, L = 2:3)
+  expect_identical(labels("celda_C", data.frame(K = 2:4)), c("3", "4"))
+  expect_identical(labels("celda_G", data.frame(L = 2:4)), c("3", "4"))
+  expect_identical(labels("celda_CG", data.frame(K = 2:4, L = 3)), c("3", "4"))
+  expect_identical(labels("celda_CG", data.frame(K = 3, L = 2:4)), c("3", "4"))
+  expect_identical(labels("celda_CG", both), c("5", "6"))
+
+  # Plots with at least one label keep them as they are
+  expect_identical(labels("celda_C", data.frame(K = 2:12)), c("7", "12"))
+  expect_identical(labels("celda_C", data.frame(K = 2:5), sep = 2), "4")
+})

@@ -7,7 +7,8 @@
 #'  \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment}
 #'  object with raw counts in the \code{"counts"} assay.
 #' @param initK Integer. Smallest number of cell clusters to try in each
-#'  sample. Default \code{5}.
+#'  sample, or the number of cells in samples with fewer cells. Default
+#'  \code{5}.
 #' @param maxK Integer. Largest number of cell clusters to try. If NULL, it is
 #'  set per sample to the square root of the number of cells, kept between
 #'  10 and 100. Default NULL.
@@ -76,7 +77,7 @@ findMetaCells <- function(
   if (isTRUE(initK == 0) || (!is.null(maxK) && isTRUE(maxK == 0))) {
     stop("Value of K cannot be zero.", call. = FALSE)
   }
-  if (!.isPositiveInteger(initK)) {
+  if (!.isPositiveInteger(initK) || is.infinite(initK)) {
     stop("'initK' must be a positive integer.", call. = FALSE)
   }
   if (!is.null(maxK)) {
@@ -87,9 +88,7 @@ findMetaCells <- function(
       stop("'maxK' must be at least 'initK'.", call. = FALSE)
     }
   }
-  validTempL <- !is.null(tempL) && is.numeric(tempL) &&
-    length(tempL) == 1 && tempL >= 1
-  if (!validTempL) {
+  if (!.isPositiveInteger(tempL) || is.infinite(tempL)) {
     stop("'tempL' must be a positive integer.", call. = FALSE)
   }
   # Same rules as other celda functions: one label per cell, NULL = one sample
@@ -175,8 +174,9 @@ findMetaCells <- function(
     # ------------------------------------
     # 1) recursive cell split to explore K
     # ------------------------------------
+    sampleInitK <- min(initK, nCells)
     .logMessages("running recursiveSplitCell from K = ",
-      initK, " to K = ", sampleMaxK,
+      sampleInitK, " to K = ", sampleMaxK,
       logfile = logfile,
       append = TRUE,
       verbose = verbose
@@ -186,7 +186,7 @@ findMetaCells <- function(
     rscLog <- if (is.null(logfile)) NULL else tempfile(fileext = ".log")
     sce <- recursiveSplitCell(
       sce,
-      initialK = initK,
+      initialK = sampleInitK,
       maxK = sampleMaxK,
       tempL = tempL,
       sampleLabel = rep(s, nCells),

@@ -20,8 +20,10 @@
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
-#' @param K Integer. Number of cell populations.
-#' @param L Integer. Number of feature modules.
+#' @param K Integer. Number of cell populations. Must be from 1 to the
+#'  number of cells.
+#' @param L Integer. Number of feature modules. Must be from 1 to the
+#'  number of features.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Default 1.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
@@ -35,9 +37,9 @@
 #'  especially for larger numbers of cells. However, more chains may be required
 #'  to ensure a good solution is found. Default 'EM'.
 #' @param stopIter Integer. Number of iterations without improvement in the log
-#'  likelihood to stop inference. Default 10.
+#'  likelihood to stop inference. Must be at least 0. Default 10.
 #' @param maxIter Integer. Maximum number of iterations of Gibbs sampling to
-#'  perform. Default 200.
+#'  perform. Must be at least 1. Default 200.
 #' @param splitOnIter Integer. On every \code{splitOnIter} iteration,
 #'  a heuristic
 #'  will be applied to determine if a cell population or feature module should
@@ -51,7 +53,8 @@
 #' @param seed Integer. Passed to \link[withr]{with_seed}. For reproducibility,
 #'  a default value of 12345 is used. If NULL, no calls to
 #'  \link[withr]{with_seed} are made.
-#' @param nchains Integer. Number of random cluster initializations. Default 3.
+#' @param nchains Integer. Number of random cluster initializations. Must be at
+#'  least 1. Default 3.
 #' @param zInitialize Chararacter. One of 'random', 'split', 'predefined', or
 #'  'fixed'. With 'random', cells are randomly assigned to a populations. With
 #'  'split', cells will be split into sqrt(K) populations and then each
@@ -67,9 +70,11 @@
 #'  features will be split into sqrt(L) modules and then each module will be
 #'  subsequently split into another sqrt(L) modules. With 'predefined', values
 #'  in \code{yInit} will be used to initialize \code{y}. Default 'split'.
-#' @param zInit Integer vector. Sets initial starting values of z. 'zInit'
+#' @param zInit Integer vector or factor. Sets initial starting values of z,
+#'  with one label for each cell. Must use every number from 1 to K. 'zInit'
 #'  is only used when `zInitialize = 'predfined'`. Default NULL.
-#' @param yInit Integer vector. Sets initial starting values of y.
+#' @param yInit Integer vector or factor. Sets initial starting values of y,
+#'  with one label for each feature. Must use every number from 1 to L.
 #'  'yInit' is only be used when `yInitialize = "predefined"`. Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the counts matrix.
 #'  Default NULL.
@@ -440,6 +445,10 @@ setMethod("celda_CG",
     stop("'yInit' needs to be specified when yInitialize = 'predefined'.")
   }
 
+  .checkRunSettings(maxIter, stopIter, nchains)
+  .checkClusterNumber(K, "K", ncol(counts), "cells")
+  .checkClusterNumber(L, "L", nrow(counts), "features")
+
   allChains <- seq(nchains)
 
   # Pre-compute lgamma values
@@ -472,6 +481,7 @@ setMethod("celda_CG",
       z <- .initializeCluster(K,
         ncol(counts),
         initial = zInit,
+        initialName = "zInit",
         fixed = NULL
       )
     } else if (zInitialize == "split") {
@@ -493,6 +503,7 @@ setMethod("celda_CG",
       y <- .initializeCluster(L,
         nrow(counts),
         initial = yInit,
+        initialName = "yInit",
         fixed = NULL
       )
     } else if (yInitialize == "split") {
@@ -913,6 +924,8 @@ setMethod("celda_CG",
 # @param L Integer. Number of feature modules.
 #' @importFrom Matrix colSums rowSums
 .cCGDecomposeCounts <- function(counts, s, z, y, K, L) {
+  .checkLabels(z, K, "K")
+  .checkLabels(y, L, "L")
   nS <- length(unique(s))
   mCPByS <- matrix(as.integer(table(factor(z, levels = seq(K)), s)),
     ncol = nS

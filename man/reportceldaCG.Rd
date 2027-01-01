@@ -63,8 +63,10 @@ ignored.}
 \item{altExpName}{The name for the \link[SingleCellExperiment]{altExp} slot to use. Default
 \code{"featureSubset"}.}
 
-\item{useAssay}{A string specifying which \link[SummarizedExperiment]{assay} slot to use. Default
-\code{"counts"}.}
+\item{useAssay}{A string specifying which
+\link[SummarizedExperiment]{assay} slot to use. If \code{features} is
+given, \code{sce} must have this assay as well as
+\code{altExp(sce, altExpName)}. Default \code{"counts"}.}
 
 \item{initialL}{Integer. Minimum number of modules to try. See
 \link{recursiveSplitModule} for more information. Defailt \code{10}.}
@@ -94,12 +96,15 @@ select the top variable features. Default \code{5000}.}
 
 \item{output_sce_prefix}{Character. The \code{sce} object with
 \code{celda_CG} results will be saved to an \code{.rds} file starting with
-this prefix. Default \code{celda_cg}.}
+this prefix. If \code{NULL}, then the object will not be saved. Default
+\code{celda_cg}.}
 
-\item{output_dir}{Character. Path to save the html file. Default \code{.}.}
+\item{output_dir}{Character. Path to save the html file. The folder will be
+created if it does not exist. Default \code{.}.}
 
 \item{pdf}{Boolean. Whether to create PDF versions of each plot in addition
-to PNGs. Default \code{FALSE}.}
+to PNGs. If \code{TRUE}, then the plots are kept in a folder named after
+\code{output_file}, ending in \code{_figures}. Default \code{FALSE}.}
 
 \item{showSession}{Boolean. Whether to show the session information at the
 end. Default \code{TRUE}.}
@@ -115,20 +120,22 @@ will be performed. Default \code{NULL}.}
 \item{displayName}{Character. The name to use for display in scatter plots
 and heatmaps. If \code{NULL}, then the rownames of the \code{sce} object
 will be used. This can also be set to the name of a column in the row data
-of \code{sce} or \code{altExp(sce, altExpName)}. Default \code{NULL}.}
+of \code{altExp(sce, altExpName)}. If \code{features} is given, the row
+data of \code{sce} must have this column too. Default \code{NULL}.}
 
 \item{cellAnnot}{Character vector. The cell-level annotations to display on
 the reduced dimensional plot. These variables should be present in the
-column data of the \code{sce} object. Default \code{NULL}.}
+column data of \code{altExp(sce, altExpName)}. Default \code{NULL}.}
 
 \item{cellAnnotLabel}{Character vector. Additional cell-level annotations
 to display on the reduced dimensional plot. Variables will be treated
 as categorial and labels for each group will be placed on the plot.
-These variables should be present in the column data of the \code{sce}
-object. Default \code{NULL}.}
+These variables should be present in the column data of
+\code{altExp(sce, altExpName)}. Default \code{NULL}.}
 
 \item{exactMatch}{Boolean. Whether to only identify exact matches or to
-identify partial matches using \code{\link{grep}}. Default \code{FALSE}.}
+identify partial matches using \code{\link{grep}}. With partial matching,
+the first match of each feature is displayed. Default \code{TRUE}.}
 
 \item{moduleFilePrefix}{Character. The features in each module will be
 written to a a csv file starting with this name. If \code{NULL}, then no
@@ -138,7 +145,9 @@ file will be written. Default \code{"module_features"}.}
 Default \code{TRUE}.}
 }
 \value{
-.html file
+Both functions create an .html file. \code{reportCeldaCGRun} returns
+  the \code{sce} object with the final \link{celda_CG} model invisibly.
+  \code{reportCeldaCGPlotResults} returns the path of the .html file.
 }
 \description{
 \code{reportCeldaCGRun} will run \link{recursiveSplitModule} and
@@ -147,8 +156,9 @@ Default \code{TRUE}.}
   be selected from \link{recursiveSplitCell}. After a \link{celda_CG} model
   has been fit, \code{reportCeldaCGPlotResults} can be used to create an HTML
   report for visualization and exploration of the \link{celda_CG} model
-  results. Some of the plotting and feature selection functions require the
-  installation of the Bioconductor package \code{singleCellTK}.
+  results. Both reports require the packages \code{singleCellTK},
+  \code{rmarkdown} and \code{knitr}, and \code{reportCeldaCGPlotResults}
+  also requires \code{kableExtra}.
 }
 \examples{
 data(sceCeldaCG)

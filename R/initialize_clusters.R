@@ -2,7 +2,8 @@
                                len,
                                z = NULL,
                                initial = NULL,
-                               fixed = NULL) {
+                               fixed = NULL,
+                               initialName = "initial") {
 
   # If initial values are given, then they will not be randomly initialized
   if (!is.null(initial)) {
@@ -10,11 +11,12 @@
     if (length(unique(initial)) != N || length(initial) != len ||
       !all(initValues %in% seq(N))) {
       stop(
-        "'initial' needs to be a vector of length 'len'",
-        " containing N unique values."
+        "'", initialName, "' must have ", len, " labels and use each whole ",
+        "number from 1 to ", N, "."
       )
     }
-    z <- as.integer(as.factor(initial))
+    # By label, not by the position of its factor level
+    z <- match(initial, seq(N))
   } else {
     z <- rep(NA, len)
   }
@@ -236,7 +238,7 @@
 
   # Initialize the model with KSubcluster clusters
   res <- .celda_G(counts,
-    L = LSubcluster,
+    L = min(LSubcluster, nrow(counts)),
     maxIter = 10,
     yInitialize = "random",
     beta = beta,
