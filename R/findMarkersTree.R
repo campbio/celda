@@ -102,7 +102,8 @@ utils::globalVariables(c("xend", "y", "label"))
 #'     doesn't change predictions.
 #'   }
 #'  \item dendro - A dendrogram object of the decision tree output. Plot with 
-#'  plotDendro()
+#'  plotDendro(). Clusters that no feature separates are leaves of one node.
+#'  Their cells are predicted as "MISSING".
 #'  \item classLabels - A vector of the class labels used in the model, i.e.
 #'   cell cluster labels.
 #'  \item metaclusterLabels - Optional. If metaclusters were used, a vector of
@@ -2213,6 +2214,16 @@ getDecisions <- function(rules, features) {
   
   # Unlist decision tree (one element for each split)
   DecTree <- unlist(tree, recursive = FALSE)
+
+  # Leave out splits that separate nothing, so that their classes are leaves
+  # of the same node
+  separates <- vapply(DecTree, function(split) {
+    length(split[[1]]$group1Consensus) > 0
+  }, FUN.VALUE = logical(1))
+  DecTree <- DecTree[separates]
+  if (length(DecTree) == 0) {
+    return(.singleNodeDendrogram(levels(droplevels(class))))
+  }
   
   if(is.null(splitNames)){
     # Name split by gene and threshold
@@ -2403,6 +2414,17 @@ getDecisions <- function(rules, features) {
   }
   class(dendro) <- "dendrogram"
   return(dendro)
+}
+
+# Make the dendrogram of one node with a leaf for each of `classes`
+.singleNodeDendrogram <- function(classes) {
+  dendro <- lapply(classes, function(leaf) {
+    structure(list(), members = 1, classLabels = leaf, height = 0,
+              label = leaf, leaf = TRUE, name = "1")
+  })
+  structure(dendro, members = length(classes), classLabels = classes,
+            height = 1, midpoint = (length(classes) - 1) / 2,
+            class = "dendrogram")
 }
 
 # Function to calculate the number of non-underscore characters in a string

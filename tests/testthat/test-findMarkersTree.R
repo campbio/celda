@@ -1849,3 +1849,64 @@ test_that("findMarkersTree does not need unique cell names", {
   expectSameTree(balanced, autoMetaclusters = FALSE)
   expectSameTree(oneoff, metaclusters = list(A = 1, B = 2:4))
 })
+
+# Clusters A and B each have a marker. f3 marks C and D, which have the same
+# values.
+.inseparableFixture <- function() {
+  class <- rep(c("A", "B", "C", "D"), each = 15)
+  features <- rbind(f1 = 10 * (class == "A"), f2 = 10 * (class == "B"),
+                    f3 = 10 * (class %in% c("C", "D")))
+  colnames(features) <- paste0("Cell_", seq_along(class))
+  list(features = features, class = class)
+}
+
+.leafLabels <- function(tree) {
+  dendextend::get_leaves_attr(tree$dendro, "label")
+}
+
+test_that("a metacluster that no feature can split is kept together", {
+  # Issue 584: this stopped with "argument is of length zero"
+  fixture <- .inseparableFixture()
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(fixture$features, fixture$class,
+                       metaclusters = list(M1 = "A", M2 = "B",
+                                           M3 = c("C", "D")))
+  )
+  leaves <- c("M1(A)", "M2(B)", "M3(C)", "M3(D)")
+  expect_identical(.leafLabels(tree), leaves)
+  expect_setequal(names(tree$rules), leaves)
+  expect_identical(unname(tree$prediction),
+                   rep(c("M1(A)", "M2(B)", "MISSING"), c(15, 15, 30)))
+  plot <- NULL
+  expect_no_error(plot <- plotDendro(tree))
+  expect_s3_class(plot, "ggplot")
+
+  # f3 marks neither M3 nor M4 alone, so they are merged
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(fixture$features, fixture$class,
+                       metaclusters = list(M1 = "A", M2 = "B", M3 = "C",
+                                           M4 = "D"))
+  )
+  expect_identical(.leafLabels(tree),
+                   c("M1(A)", "M2(B)", "M3+M4(C)", "M3+M4(D)"))
+})
+
+test_that("plotDendro works when no feature separates some clusters", {
+  # Issue 584: "replacement has length zero". t marks cluster 10, and nothing
+  # separates clusters 1 and 2.
+  class <- rep(c(1, 2, 10), each = 20)
+  constant <- matrix(0, nrow = 3, ncol = 60,
+                     dimnames = list(c("k", "j", "i"), paste0("c", 1:60)))
+  someSeparate <- rbind(t = 5 * (class == 10), constant)
+  leaves <- list(c("10", "1", "2"), c("1", "2", "10"))
+  inputs <- list(someSeparate, constant)
+  for (i in seq_along(inputs)) {
+    tree <- .quietTree(inputs[[i]], class, autoMetaclusters = FALSE)
+    plot <- NULL
+    expect_no_error(plot <- plotDendro(tree))
+    expect_s3_class(plot, "ggplot")
+    expect_identical(.leafLabels(tree), leaves[[i]])
+  }
+})

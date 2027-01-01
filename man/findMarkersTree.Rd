@@ -133,7 +133,8 @@ A named list with these elements:
     doesn't change predictions.
   }
  \item dendro - A dendrogram object of the decision tree output. Plot with 
- plotDendro()
+ plotDendro(). Clusters that no feature separates are leaves of one node.
+ Their cells are predicted as "MISSING".
  \item classLabels - A vector of the class labels used in the model, i.e.
   cell cluster labels.
  \item metaclusterLabels - Optional. If metaclusters were used, a vector of
