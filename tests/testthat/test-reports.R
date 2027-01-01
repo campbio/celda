@@ -343,3 +343,33 @@ test_that("The results report keeps PDFs (#571)", {
   figures <- list.files(file.path(folder, "CeldaCG_ResultReport_figures"))
   expect_true("celda_clusters-1.pdf" %in% figures)
 })
+
+test_that("The run report keeps features that failed the filter out (#573)", {
+  skip_if_not_installed("knitr")
+  code <- .templateCode("CeldaCG_Run.Rmd", documentation = 1)
+  start <- grep("^## ----feature_select", code)
+  end <- grep("^## ----", code)
+  chunk <- parse(text = code[seq(start, min(end[end > start]) - 1)])
+
+  # Genes 1 to 4 fail the filter, but are the most variable ones
+  counts <- matrix(5L, 10, 6, dimnames = list(paste0("G", 1:10), letters[1:6]))
+  counts[1:4, ] <- 0L
+  sce <- SingleCellExperiment::SingleCellExperiment(list(counts = counts))
+  env <- list2env(list(
+    sce = sce, minCount = 3, minCell = 3, altExpName = "featureSubset",
+    useAssay = "counts", maxFeatures = 3,
+    # Stand-ins for the singleCellTK functions
+    runSeuratFindHVG = function(inSCE, useAssay) {
+      SummarizedExperiment::rowData(inSCE)[[
+        "seurat_variableFeatures_vst_varianceStandardized"
+      ]] <- c(20:17, 1, 6, 2, 5, 3, 4)
+      inSCE
+    },
+    subsetSCERows = function(inSCE, index, returnAsAltExp) {
+      inSCE[sort(index), ]
+    }
+  ), parent = globalenv())
+  eval(chunk, env)
+  selected <- SingleCellExperiment::altExp(env$sce, "featureSubset")
+  expect_identical(rownames(selected), c("G6", "G8", "G10"))
+})
