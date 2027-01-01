@@ -1,4 +1,17 @@
 # celda (development version)
+* `recursiveSplitModule()` now uses `alpha`, `beta`, `delta` and `gamma` in all
+  of its models. Most were fitted with the default of 1, and the stored
+  log-likelihood could differ from the one from `logLikelihood()`. With `zInit`,
+  all models now use `sampleLabel`, and with `reorder = FALSE` the first model is
+  no longer reordered. Results change for calls with other priors, with `zInit`
+  and several samples, or with `reorder = FALSE` (#528).
+* `zInit` and `yInit` can no longer contain NA. Such cells and features got
+  random labels when NA stood for exactly one label. In `recursiveSplitModule()`
+  and `recursiveSplitCell()`, any NA also added a cluster or module (#587).
+* `celdaModel()`, and functions that use it, now give one clear error when the
+  object has no celda model or an unknown one (#474).
+* The sums of dense matrices no longer depend on the compiler for more than
+  2^31 - 1 values, where they could end the R session (#589).
 * `plotMarkerHeatmap()` now works for a branch point with one gene, and
   `plotHeatmap()` with one feature (#563).
 * `findMarkersTree()` now also gives gene-level rules and branch points for
