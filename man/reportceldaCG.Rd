@@ -96,12 +96,15 @@ select the top variable features. Default \code{5000}.}
 
 \item{output_sce_prefix}{Character. The \code{sce} object with
 \code{celda_CG} results will be saved to an \code{.rds} file starting with
-this prefix. Default \code{celda_cg}.}
+this prefix. If \code{NULL}, then the object will not be saved. Default
+\code{celda_cg}.}
 
-\item{output_dir}{Character. Path to save the html file. Default \code{.}.}
+\item{output_dir}{Character. Path to save the html file. The folder will be
+created if it does not exist. Default \code{.}.}
 
 \item{pdf}{Boolean. Whether to create PDF versions of each plot in addition
-to PNGs. Default \code{FALSE}.}
+to PNGs. If \code{TRUE}, then the plots are kept in a folder named after
+\code{output_file}, ending in \code{_figures}. Default \code{FALSE}.}
 
 \item{showSession}{Boolean. Whether to show the session information at the
 end. Default \code{TRUE}.}
@@ -142,7 +145,9 @@ file will be written. Default \code{"module_features"}.}
 Default \code{TRUE}.}
 }
 \value{
-.html file
+Both functions create an .html file. \code{reportCeldaCGRun} returns
+  the \code{sce} object with the final \link{celda_CG} model invisibly.
+  \code{reportCeldaCGPlotResults} returns the path of the .html file.
 }
 \description{
 \code{reportCeldaCGRun} will run \link{recursiveSplitModule} and

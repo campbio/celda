@@ -70,15 +70,20 @@
 #'   \code{"CeldaCG_ResultReport"}.
 #' @param output_sce_prefix Character. The \code{sce} object with
 #'   \code{celda_CG} results will be saved to an \code{.rds} file starting with
-#'   this prefix. Default \code{celda_cg}.
-#' @param output_dir Character. Path to save the html file. Default \code{.}.
+#'   this prefix. If \code{NULL}, then the object will not be saved. Default
+#'   \code{celda_cg}.
+#' @param output_dir Character. Path to save the html file. The folder will be
+#'   created if it does not exist. Default \code{.}.
 #' @param pdf Boolean. Whether to create PDF versions of each plot in addition
-#'   to PNGs. Default \code{FALSE}.
+#'   to PNGs. If \code{TRUE}, then the plots are kept in a folder named after
+#'   \code{output_file}, ending in \code{_figures}. Default \code{FALSE}.
 #' @param showSetup Boolean. Whether to show the setup code at the beginning.
 #'   Default \code{TRUE}.
 #' @param showSession Boolean. Whether to show the session information at the
 #'   end. Default \code{TRUE}.
-#' @return .html file
+#' @return Both functions create an .html file. \code{reportCeldaCGRun} returns
+#'   the \code{sce} object with the final \link{celda_CG} model invisibly.
+#'   \code{reportCeldaCGPlotResults} returns the path of the .html file.
 #' @rdname reportceldaCG
 #' @examples
 #' data(sceCeldaCG)
@@ -120,9 +125,13 @@ reportCeldaCGRun <-
            showSession = TRUE) {
     .requireReportPackages(c("rmarkdown", "knitr", "singleCellTK"))
 
-    sceFile <-
-      file.path(normalizePath(output_dir),
-                paste0(output_sce_prefix, ".rds"))
+    folder <- .reportFolder(output_dir)
+    sceFile <- NULL
+    if (!is.null(output_sce_prefix)) {
+      sceFile <- file.path(folder, paste0(output_sce_prefix, ".rds"))
+    }
+    # The template leaves the final object here
+    renderEnv <- new.env(parent = globalenv())
 
     rmarkdown::render(
       system.file("rmarkdown/CeldaCG_Run.Rmd", package = "celda"),
@@ -142,15 +151,19 @@ reportCeldaCGRun <-
         maxFeatures = maxFeatures,
         sceFile = sceFile,
         pdf = isTRUE(pdf),
+        figPath = .reportFigPath(folder, output_file, "CeldaCG_Run"),
         showSession = isTRUE(showSession)
       ),
       output_file = output_file,
-      output_dir = output_dir,
-      intermediates_dir = output_dir,
-      knit_root_dir = output_dir
+      output_dir = folder,
+      intermediates_dir = folder,
+      knit_root_dir = folder,
+      envir = renderEnv
     )
 
-    if (!is.null(output_sce_prefix)) {
+    if (is.null(output_sce_prefix)) {
+      invisible(renderEnv$sce)
+    } else {
       if (file.exists(sceFile)) {
         sce <- readRDS(sceFile)
         invisible(sce)
@@ -189,11 +202,11 @@ reportCeldaCGPlotResults <-
       c("rmarkdown", "knitr", "singleCellTK", "kableExtra")
     )
 
+    folder <- .reportFolder(output_dir)
     moduleFileName <- NULL
     if (!is.null(moduleFilePrefix)) {
       moduleFileName <-
-        file.path(normalizePath(output_dir),
-                  paste0(moduleFilePrefix, ".csv"))
+        file.path(folder, paste0(moduleFilePrefix, ".csv"))
     }
 
     rmarkdown::render(
@@ -210,13 +223,14 @@ reportCeldaCGPlotResults <-
         exactMatch = isTRUE(exactMatch),
         moduleFileName = moduleFileName,
         pdf = isTRUE(pdf),
+        figPath = .reportFigPath(folder, output_file, "CeldaCG_PlotResults"),
         showSetup = isTRUE(showSetup),
         showSession = isTRUE(showSession)
       ),
       output_file = output_file,
-      output_dir = output_dir,
-      intermediates_dir = output_dir,
-      knit_root_dir = output_dir
+      output_dir = folder,
+      intermediates_dir = folder,
+      knit_root_dir = folder
     )
   }
 
@@ -231,4 +245,25 @@ reportCeldaCGPlotResults <-
          call. = FALSE)
   }
   invisible(TRUE)
+}
+
+
+# Create the output folder if needed, and return its absolute path.
+.reportFolder <- function(folder) {
+  if (!dir.exists(folder)) {
+    dir.create(folder, recursive = TRUE)
+  }
+  normalizePath(folder, mustWork = TRUE)
+}
+
+
+# Folder in which a report keeps its figures when PDFs are requested. It has
+# the name of the report file without .html. Without a name, render() uses the
+# one of the template.
+.reportFigPath <- function(folder, reportFile, template) {
+  if (is.null(reportFile)) {
+    reportFile <- template
+  }
+  name <- sub("[.]html?$", "", basename(reportFile), ignore.case = TRUE)
+  file.path(folder, paste0(name, "_figures"), "")
 }

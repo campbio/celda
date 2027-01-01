@@ -13,6 +13,7 @@ params:
   exactMatch: exactMatch
   moduleFileName: moduleFileName
   pdf: pdf
+  figPath: figPath
   showSetup: showSetup
   showSession: showSession
 output: 
@@ -104,7 +105,7 @@ if (!is.null(features)) {
   markerHeight <- max(9, 3 * (length(features) / 3))
 }
 
-dev <- ifelse(isTRUE(pdf), c("png", "pdf"), c("png"))
+dev <- if (isTRUE(pdf)) c("png", "pdf") else "png"
 opts_chunk$set(
   echo = TRUE,
   cache = FALSE,
@@ -114,6 +115,10 @@ opts_chunk$set(
   fig.keep = "all",
   dev = dev
 )
+if (isTRUE(pdf)) {
+  # Figures in the default folder are deleted after rendering
+  opts_chunk$set(fig.path = params$figPath)
+}
 ```
 
 

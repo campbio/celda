@@ -246,3 +246,100 @@ test_that("The run report renders with names that aren't defaults (#469)", {
   )
   expect_identical(as.character(fitted$celda_sample_label), sce$batch)
 })
+
+test_that("The reports use absolute paths for a relative folder (#571)", {
+  skip_if_not_installed("rmarkdown")
+  withr::local_dir(withr::local_tempdir())
+  dir.create("reports")
+  folder <- normalizePath("reports")
+  used <- NULL
+  local_mocked_bindings(.requireReportPackages = function(...) TRUE)
+  local_mocked_bindings(
+    render = function(input, params, ...) {
+      used <<- c(
+        list(...)[c("output_dir", "knit_root_dir")],
+        list(figPath = params$figPath)
+      )
+    },
+    .package = "rmarkdown"
+  )
+  plotReport <- function(file) {
+    reportCeldaCGPlotResults(
+      sceCeldaCG,
+      reducedDimName = "celda_UMAP",
+      output_file = file,
+      output_dir = "reports"
+    )
+    used
+  }
+  runReport <- function(file) {
+    reportCeldaCGRun(
+      sceCeldaCG,
+      L = 10,
+      K = 5,
+      output_file = file,
+      output_sce_prefix = NULL,
+      output_dir = "reports"
+    )
+    used
+  }
+  expected <- function(figures) {
+    list(
+      output_dir = folder,
+      knit_root_dir = folder,
+      figPath = file.path(folder, figures, "")
+    )
+  }
+
+  expect_identical(plotReport("rep.html"), expected("rep_figures"))
+  expect_identical(runReport("rep.html"), expected("rep_figures"))
+  # Only an HTML extension is removed, as render() keeps the rest of the name
+  expect_identical(plotReport("rep_v1.1"), expected("rep_v1.1_figures"))
+  expect_identical(runReport("rep_v1.1.HTML"), expected("rep_v1.1_figures"))
+  # Without a name, render() uses the one of the template
+  expect_identical(plotReport(NULL), expected("CeldaCG_PlotResults_figures"))
+  expect_identical(runReport(NULL), expected("CeldaCG_Run_figures"))
+})
+
+test_that("The run report keeps PDFs and can skip saving the object (#571)", {
+  .skipIfNoRender()
+  withr::local_dir(withr::local_tempdir())
+  sce <- .namedSce()
+  res <- NULL
+
+  # The output folder doesn't exist yet
+  expect_no_error(res <- .quietly(reportCeldaCGRun(
+    sce,
+    L = 4,
+    K = 3,
+    altExpName = "subset",
+    useAssay = "raw",
+    initialL = 3,
+    maxL = 8,
+    initialK = 2,
+    maxK = 7,
+    output_sce_prefix = NULL,
+    output_dir = file.path("new", "reports"),
+    pdf = TRUE
+  )))
+  files <- list.files("new", all.files = TRUE, recursive = TRUE)
+  expect_true(any(grepl("_figures/.*[.]pdf$", files)))
+  expect_false(any(grepl("[.]rds$", files)))
+  expect_s4_class(res, "SingleCellExperiment")
+  expect_identical(celdaModel(res, altExpName = "subset"), "celda_CG")
+})
+
+test_that("The results report keeps PDFs (#571)", {
+  .skipIfNoRender("kableExtra")
+  folder <- withr::local_tempdir()
+  sce <- celdaUmap(sceCeldaCG)
+
+  .quietly(reportCeldaCGPlotResults(
+    sce,
+    reducedDimName = "celda_UMAP",
+    output_dir = folder,
+    pdf = TRUE
+  ))
+  figures <- list.files(file.path(folder, "CeldaCG_ResultReport_figures"))
+  expect_true("celda_clusters-1.pdf" %in% figures)
+})
