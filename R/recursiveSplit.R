@@ -209,7 +209,8 @@
 #'  and tend to produce better cell populations. This number should be larger
 #'  than the number of true modules expected in the dataset. Default
 #'  \code{NULL.}
-#' @param yInit Integer vector. Module labels for features. Cells will be
+#' @param yInit Integer vector or factor. Module labels, one for each feature,
+#'  using every number from 1 to the number of modules. Cells will be
 #'  clustered using the \link{celda_CG} model based on the modules specified in
 #'  \code{yInit} rather than the counts of individual features. While the
 #'  features will be initialized to the module labels in \code{yInit}, the
@@ -639,7 +640,10 @@ setMethod("recursiveSplitCell",
       verbose = verbose,
       logfile = logfile
     )
-    overallY <- .initializeCluster(L, nrow(counts), initial = yInit)
+    overallY <- .initializeCluster(L, nrow(counts),
+      initial = yInit,
+      initialName = "yInit"
+    )
     countsY <- .rowSumByGroup(counts, overallY, L)
 
     # Create initial model with initialK and predifined y labels
@@ -1499,6 +1503,8 @@ setMethod("recursiveSplitModule",
       )
     }
     # Labels can be any type, e.g. meta-cell names from findMetaCells()
+    # Number them by label, without gaps
+    zInit <- .labelsToIntegers(droplevels(as.factor(zInit)))
     zInit <- as.integer(factor(zInit))
     # With useMetaCells, z stays as given; otherwise it is only a start
     zMode <- if (isTRUE(useMetaCells)) "fixed" else "predefined"
@@ -1517,7 +1523,8 @@ setMethod("recursiveSplitModule",
     overallZ <- .initializeCluster(
       N = K,
       len = ncol(counts),
-      initial = zInit
+      initial = zInit,
+      initialName = "zInit"
     )
     countsZ <- .colSumByGroup(counts, overallZ, K)
 

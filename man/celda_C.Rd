@@ -139,7 +139,8 @@ values in `zInit` will be used to initialize `z`. Default 'split'.}
 \item{countChecksum}{Character. An MD5 checksum for the `counts` matrix.
 Default NULL.}
 
-\item{zInit}{Integer vector. Sets initial starting values of z. 'zInit'
+\item{zInit}{Integer vector or factor. Sets initial starting values of z,
+with one label for each cell. Must use every number from 1 to K. 'zInit'
 is only used when `zInitialize = 'predfined'`. Default NULL.}
 
 \item{logfile}{Character. Messages will be redirected to a file named

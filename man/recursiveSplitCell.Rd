@@ -108,7 +108,8 @@ and tend to produce better cell populations. This number should be larger
 than the number of true modules expected in the dataset. Default
 \code{NULL.}}
 
-\item{yInit}{Integer vector. Module labels for features. Cells will be
+\item{yInit}{Integer vector or factor. Module labels, one for each feature,
+using every number from 1 to the number of modules. Cells will be
 clustered using the \link{celda_CG} model based on the modules specified in
 \code{yInit} rather than the counts of individual features. While the
 features will be initialized to the module labels in \code{yInit}, the

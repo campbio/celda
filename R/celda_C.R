@@ -54,7 +54,8 @@
 #'  cells will be split into sqrt(K) populations and then each population will
 #'  be subsequently split into another sqrt(K) populations. With 'predefined',
 #'  values in `zInit` will be used to initialize `z`. Default 'split'.
-#' @param zInit Integer vector. Sets initial starting values of z. 'zInit'
+#' @param zInit Integer vector or factor. Sets initial starting values of z,
+#'  with one label for each cell. Must use every number from 1 to K. 'zInit'
 #'  is only used when `zInitialize = 'predfined'`. Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the `counts` matrix.
 #'  Default NULL.
@@ -387,6 +388,7 @@ setMethod("celda_C",
       z <- .initializeCluster(K,
         ncol(counts),
         initial = zInit,
+        initialName = "zInit",
         fixed = NULL
       )
     } else if (zInitialize == "split") {

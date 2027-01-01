@@ -472,3 +472,83 @@ test_that("recursiveSplitModule works with empty first modules (#529)", {
   expect_identical(fitted, 2:7)
   expect_identical(changed, 2)
 })
+
+test_that("starting labels are read by label, not by level (#570)", {
+  labels <- rep(1:12, 2)
+  # as.character() puts the levels in text order: 1, 10, 11, 12, 2, ...
+  textOrder <- factor(as.character(labels))
+  unusedZero <- factor(labels, levels = 0:12)
+  expect_identical(.initializeCluster(12, 24, initial = labels), labels)
+  expect_identical(.initializeCluster(12, 24, initial = textOrder), labels)
+  expect_identical(.initializeCluster(12, 24, initial = unusedZero), labels)
+})
+
+test_that("celda_G gives the same fit for labels as factor or number (#570)", {
+  yInit <- rep(1:12, length.out = nrow(checkSim))
+  fit <- function(yInit) {
+    res <- runModels$celda_G(
+      L = 12, maxIter = 5, yInitialize = "predefined", yInit = yInit
+    )
+    list(y = as.integer(celdaModules(res)), ll = bestLogLikelihood(res))
+  }
+  numeric <- fit(yInit)
+  expect_identical(fit(as.character(yInit)), numeric)
+  expect_identical(fit(factor(as.character(yInit))), numeric)
+  expect_identical(fit(factor(yInit, levels = 12:1)), numeric)
+  expect_no_error(unusedZero <- fit(factor(yInit, levels = 0:12)))
+  expect_identical(unusedZero, numeric)
+})
+
+test_that("recursiveSplitModule keeps the numbers in zInit (#570)", {
+  zInit <- rep(1:12, length.out = ncol(checkSim))
+  # With useMetaCells and no reordering, the first model has the labels given
+  firstZ <- function(zInit) {
+    res <- recursiveSplitModule(checkSim,
+      initialL = 2, maxL = 3, zInit = zInit, useMetaCells = TRUE,
+      reorder = FALSE, verbose = FALSE
+    )
+    as.integer(celdaClusters(resList(res)[[1]])$z)
+  }
+  expect_identical(firstZ(zInit), zInit)
+  expect_identical(firstZ(factor(as.character(zInit))), zInit)
+  textZero <- factor(zInit, levels = sort(as.character(0:12)))
+  expect_identical(firstZ(textZero), zInit)
+  # Other labels are numbered in level order, and gaps are closed
+  expect_identical(firstZ(factor(letters[zInit], levels = letters)), zInit)
+  expect_identical(firstZ(zInit * 2L), zInit)
+})
+
+test_that("an error about starting labels names the argument (#570)", {
+  message <- function(name, size, n) {
+    paste0(
+      "'", name, "' must have ", size, " labels and use each whole number ",
+      "from 1 to ", n, "."
+    )
+  }
+  nCells <- ncol(checkSim)
+  nFeatures <- nrow(checkSim)
+  zGap <- rep(c(1, 2, 4), length.out = nCells)
+  yGap <- rep(c(1, 2, 3, 4, 6), length.out = nFeatures)
+  zShort <- rep(1:3, length.out = nCells - 1)
+  yShort <- rep(1:5, length.out = nFeatures - 1)
+  for (z in list(zGap, zShort)) {
+    for (model in runModels[c("celda_C", "celda_CG")]) {
+      expect_error(model(zInitialize = "predefined", zInit = z),
+        regexp = message("zInit", nCells, 3), fixed = TRUE
+      )
+    }
+  }
+  for (y in list(yGap, yShort)) {
+    for (model in runModels[c("celda_G", "celda_CG")]) {
+      expect_error(model(yInitialize = "predefined", yInit = y),
+        regexp = message("yInit", nFeatures, 5), fixed = TRUE
+      )
+    }
+  }
+  expect_error(splitModules(zInit = zShort),
+    regexp = message("zInit", nCells, 3), fixed = TRUE
+  )
+  expect_error(splitCells(yInit = yShort),
+    regexp = message("yInit", nFeatures, 5), fixed = TRUE
+  )
+})

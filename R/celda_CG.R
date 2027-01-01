@@ -70,9 +70,11 @@
 #'  features will be split into sqrt(L) modules and then each module will be
 #'  subsequently split into another sqrt(L) modules. With 'predefined', values
 #'  in \code{yInit} will be used to initialize \code{y}. Default 'split'.
-#' @param zInit Integer vector. Sets initial starting values of z. 'zInit'
+#' @param zInit Integer vector or factor. Sets initial starting values of z,
+#'  with one label for each cell. Must use every number from 1 to K. 'zInit'
 #'  is only used when `zInitialize = 'predfined'`. Default NULL.
-#' @param yInit Integer vector. Sets initial starting values of y.
+#' @param yInit Integer vector or factor. Sets initial starting values of y,
+#'  with one label for each feature. Must use every number from 1 to L.
 #'  'yInit' is only be used when `yInitialize = "predefined"`. Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the counts matrix.
 #'  Default NULL.
@@ -479,6 +481,7 @@ setMethod("celda_CG",
       z <- .initializeCluster(K,
         ncol(counts),
         initial = zInit,
+        initialName = "zInit",
         fixed = NULL
       )
     } else if (zInitialize == "split") {
@@ -500,6 +503,7 @@ setMethod("celda_CG",
       y <- .initializeCluster(L,
         nrow(counts),
         initial = yInit,
+        initialName = "yInit",
         fixed = NULL
       )
     } else if (yInitialize == "split") {

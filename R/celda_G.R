@@ -48,7 +48,8 @@
 #'  features will be split into sqrt(L) modules and then each module will be
 #'  subsequently split into another sqrt(L) modules. With 'predefined', values
 #'  in `yInit` will be used to initialize `y`. Default 'split'.
-#' @param yInit Integer vector. Sets initial starting values of y.
+#' @param yInit Integer vector or factor. Sets initial starting values of y,
+#'  with one label for each feature. Must use every number from 1 to L.
 #'  `yInit` can only be used when `yInitialize = 'predefined'`. Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the `counts` matrix.
 #'  Default NULL.
@@ -357,6 +358,7 @@ setMethod("celda_G",
       y <- .initializeCluster(L,
         nrow(counts),
         initial = yInit,
+        initialName = "yInit",
         fixed = NULL
       )
     } else if (yInitialize == "split") {
