@@ -8,11 +8,13 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  Splits are determined by one of two metrics at each split: a one-off metric
 #'  to determine rules for identifying clusters by a single feature, and a
 #'  balanced metric to determine rules for identifying sets of similar clusters.
-#' @param features features-by-samples numeric matrix, e.g. counts matrix.
+#' @param features features-by-samples numeric matrix, e.g. counts matrix. Leave
+#'  it out if \code{celda} or \code{seurat} is given.
 #' @param class Vector of cell cluster labels: integer, character or factor.
 #'  Labels that are all numbers are listed in numeric order. Otherwise, a
 #'  factor keeps the order of its levels and other labels are sorted. Unused
-#'  factor levels are ignored.
+#'  factor levels are ignored. Leave it out if \code{celda} or \code{seurat}
+#'  is given.
 #' @param oneoffMetric A character string. What one-off metric to run, either
 #'  `modified F1` or `pairwise AUC`. Default is 'modified F1'.
 #' @param metaclusters List where each element is a metacluster (e.g. known
@@ -25,12 +27,14 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  does each gene belong to? Useful when using clusters of features
 #'  (e.g. gene modules or Seurat PCs) and user wishes to expand tree results
 #'  to individual features (e.g. score individual genes within marker gene modules).
-#'  Must have one label for each row of \code{counts}. Default is NULL.
+#'  Must have one label for each row of \code{counts}. Leave it out if
+#'  \code{celda} or \code{seurat} is given. Default is NULL.
 #' @param counts Numeric counts matrix. Useful when using clusters
 #'  of features (e.g. gene modules) and user wishes to expand tree results to
 #'  individual features (e.g. score individual genes within marker gene
 #'  modules). Must have the individual feature names as row names, and the same
-#'  cells as \code{features}. Default is NULL.
+#'  cells as \code{features}. Leave it out if \code{seurat} is given. Default is
+#'  NULL.
 #' @param celda A \emph{celda_CG} model. Its modules are used as features and
 #'  its cell clusters as classes. Counts matrix has to be provided as well.
 #'  For other clusterings, use \code{features} and \code{class}. It can't be
@@ -182,6 +186,18 @@ findMarkersTree <- function(features,
   
   if (!is.null(celda) && !is.null(seurat)) {
     stop("Give either 'celda' or 'seurat', not both.")
+  }
+
+  # The celda or Seurat object gives these, so they can't be given too
+  if (!is.null(celda) || !is.null(seurat)) {
+    given <- c(
+      features = !missing(features) && !is.null(features),
+      class = !missing(class) && !is.null(class),
+      featureLabels = !is.null(featureLabels),
+      counts = !is.null(seurat) && !is.null(counts)
+    )
+    .checkNoneGiven(names(given)[given],
+                    if (is.null(celda)) "seurat" else "celda")
   }
 
   # A list without clusters is the same as no metaclusters
@@ -702,6 +718,22 @@ findMarkersTree <- function(features,
     # Final return
     return(tree)
   }
+}
+
+# Stop if any arguments, named in `given`, are given together with `object`,
+# "celda" or "seurat", which replaces them
+.checkNoneGiven <- function(given, object) {
+  n <- length(given)
+  if (n == 0) {
+    return(invisible())
+  }
+  arguments <- paste0("'", given, "'")
+  if (n > 1) {
+    arguments <- paste(paste(arguments[-n], collapse = ", "), "and",
+                       arguments[n])
+  }
+  stop(arguments, " can't be combined with '", object, "', which provides ",
+       if (n > 1) "them" else "it", ".", call. = FALSE)
 }
 
 # Get the features (the proportion of each module in each cell), the cell

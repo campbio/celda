@@ -23,12 +23,14 @@ findMarkersTree(
 )
 }
 \arguments{
-\item{features}{features-by-samples numeric matrix, e.g. counts matrix.}
+\item{features}{features-by-samples numeric matrix, e.g. counts matrix. Leave
+it out if \code{celda} or \code{seurat} is given.}
 
 \item{class}{Vector of cell cluster labels: integer, character or factor.
 Labels that are all numbers are listed in numeric order. Otherwise, a
 factor keeps the order of its levels and other labels are sorted. Unused
-factor levels are ignored.}
+factor levels are ignored. Leave it out if \code{celda} or \code{seurat}
+is given.}
 
 \item{oneoffMetric}{A character string. What one-off metric to run, either
 `modified F1` or `pairwise AUC`. Default is 'modified F1'.}
@@ -44,13 +46,15 @@ identified.}
 does each gene belong to? Useful when using clusters of features
 (e.g. gene modules or Seurat PCs) and user wishes to expand tree results
 to individual features (e.g. score individual genes within marker gene modules).
-Must have one label for each row of \code{counts}. Default is NULL.}
+Must have one label for each row of \code{counts}. Leave it out if
+\code{celda} or \code{seurat} is given. Default is NULL.}
 
 \item{counts}{Numeric counts matrix. Useful when using clusters
 of features (e.g. gene modules) and user wishes to expand tree results to
 individual features (e.g. score individual genes within marker gene
 modules). Must have the individual feature names as row names, and the same
-cells as \code{features}. Default is NULL.}
+cells as \code{features}. Leave it out if \code{seurat} is given. Default is
+NULL.}
 
 \item{celda}{A \emph{celda_CG} model. Its modules are used as features and
 its cell clusters as classes. Counts matrix has to be provided as well.

@@ -2111,3 +2111,51 @@ test_that("empty and repeated entries of metaclusters are ignored", {
     expect_identical(tree, expected)
   }
 })
+
+test_that("findMarkersTree stops for input that the object replaces", {
+  # Issue 583: these arguments were ignored without a message
+  data(celdaCGSim, celdaCGMod, package = "celda", envir = environment())
+  fixture <- .fourClassFixture()
+  counts <- celdaCGSim$counts
+  celdaTree <- function(...) {
+    .quietTree(..., celda = celdaCGMod, counts = counts,
+               autoMetaclusters = FALSE)
+  }
+  expect_error(
+    celdaTree(fixture$features, fixture$class),
+    "'features' and 'class' can't be combined with 'celda', which provides"
+  )
+  expect_error(celdaTree(features = fixture$features),
+               "'features' can't be combined with 'celda'")
+  expect_error(celdaTree(class = fixture$class),
+               "'class' can't be combined with 'celda'")
+  expect_error(celdaTree(featureLabels = rownames(counts)),
+               "'featureLabels' can't be combined with 'celda'")
+  # NULL counts as not given
+  tree <- NULL
+  expect_no_error(tree <- celdaTree(features = NULL, class = NULL,
+                                    featureLabels = NULL))
+  expect_identical(tree, celdaTree())
+})
+
+test_that("findMarkersTree stops for input that a Seurat object replaces", {
+  seurat <- .seuratFixture("v3")
+  seuratTree <- function(...) {
+    .quietTree(..., seurat = seurat, autoMetaclusters = FALSE)
+  }
+  counts <- matrix(1, nrow = 20, ncol = 60)
+  inputs <- list(features = counts, class = rep(1:3, each = 20),
+                 featureLabels = rep("a", 20), counts = counts)
+  for (input in names(inputs)) {
+    expect_error(do.call(seuratTree, inputs[input]),
+                 paste0("'", input, "' can't be combined with 'seurat'"))
+  }
+  expect_error(
+    do.call(seuratTree, inputs),
+    "'features', 'class', 'featureLabels' and 'counts' can't be combined"
+  )
+  tree <- NULL
+  expect_no_error(tree <- seuratTree(features = NULL, class = NULL,
+                                     featureLabels = NULL, counts = NULL))
+  expect_identical(tree, seuratTree())
+})
