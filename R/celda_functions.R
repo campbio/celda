@@ -859,3 +859,25 @@ retrieveFeatureIndex <- function(features,
   }
   return(featuresIndices)
 }
+
+
+# Find the rows with the same value in every cell, leaving out missing values
+.isConstantRow <- function(x) {
+  # Adding 0 makes logical values numbers, which rowRanges() needs
+  ranges <- matrixStats::rowRanges(x + 0, na.rm = TRUE)
+  ranges[, 1] == ranges[, 2]
+}
+
+
+# Scale each row to a mean of 0 and a standard deviation of 1. A row with the
+# same value in every cell becomes 0. Its standard deviation is 0, or almost 0
+# through rounding, which would give NaN or about 1 or -1. Missing values stay
+# missing.
+.zscoreRows <- function(x) {
+  x <- as.matrix(x)
+  res <- t(scale(t(x)))
+  attr(res, "scaled:center") <- NULL
+  attr(res, "scaled:scale") <- NULL
+  res[.isConstantRow(x) & !is.na(x)] <- 0
+  res
+}

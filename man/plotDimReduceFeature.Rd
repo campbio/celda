@@ -127,7 +127,8 @@ to use. Default "featureSubset".}
 Default \code{FALSE}.}
 
 \item{zscore}{Logical. Whether to scale each feature to have a mean 0
-and standard deviation of 1. Default \code{TRUE}.}
+and standard deviation of 1. A feature with the same value in every cell
+is set to 0. Default \code{TRUE}.}
 
 \item{exactMatch}{Logical. Whether an exact match or a partial match using
 \code{grep()} is used to look up the feature in the rownames of the counts

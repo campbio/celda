@@ -51,6 +51,9 @@ One of
 Select the chain with the best log likelihood for each
  combination of tested parameters from a \code{SCE} object gererated by
  \link{celdaGridSearch} or from a \code{celdaList} object.
+ \code{recursiveSplitModule} and \code{recursiveSplitCell} fit one model for
+ each L or K, so all of their models are kept. To choose K or L, use
+ \link{subsetCeldaList}.
 }
 \examples{
 data(sceCeldaCGGridSearch)

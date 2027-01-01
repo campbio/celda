@@ -99,6 +99,55 @@ test_that("plotDimReduceFeature falls back to displayName if exactMatch FALSE", 
   expect_equal(.facetLabels(g), c("symA", "symC"))
 })
 
+# Number of colors in each panel
+.panelColors <- function(g) {
+  points <- ggplot2::ggplot_build(g)$data[[1]]
+  vapply(split(points$colour, points$PANEL),
+         function(colors) length(unique(colors)), integer(1))
+}
+
+test_that("plotDimReduceFeature shows constant features at 0 (#557)", {
+  # 0.1 has a tiny standard deviation instead of 0, through rounding
+  x <- rbind(zero = rep(0, 10),
+             tenth = rep(0.1, 10),
+             zeroMissing = c(NA, rep(0, 9)),
+             tenthMissing = c(NA, rep(0.1, 9)),
+             varies = 1:10)
+  .plot <- function(...) {
+    plotDimReduceFeature(x, features = rownames(x), dim1 = dim1, dim2 = dim2,
+                         decreasing = NULL, ...)
+  }
+  data <- .plot()$data
+  shown <- split(data$Expression, data$facet)
+  expect_equal(shown$zero, rep(0, 10))
+  expect_equal(shown$tenth, rep(0, 10))
+  # Missing values stay missing
+  expect_equal(shown$zeroMissing, c(NA, rep(0, 9)))
+  expect_equal(shown$tenthMissing, c(NA, rep(0, 9)))
+  expect_equal(shown$varies, as.numeric(scale(1:10)))
+
+  # The midpoint is a mean of all features
+  expect_gt(.panelColors(.plot(midpoint = NULL))[[5]], 1)
+})
+
+test_that("plotDimReduceFeature finds a midpoint with missing values (#557)", {
+  x <- rbind(A = c(NA, 1:9), B = 1:10)
+  g <- plotDimReduceFeature(x, features = c("A", "B"), dim1 = dim1,
+                            dim2 = dim2, midpoint = NULL)
+  expect_true(all(.panelColors(g) > 2))
+})
+
+test_that("plotDimReduceFeature scales logical values (#557)", {
+  for (detected in list(countsMat > 4, Matrix::Matrix(countsMat > 4))) {
+    g <- NULL
+    expect_no_error(
+      g <- plotDimReduceFeature(detected, features = "A", dim1 = dim1,
+                                dim2 = dim2, decreasing = NULL)
+    )
+    expect_equal(g$data$Expression, as.numeric(scale(countsMat["A", ] > 4)))
+  }
+})
+
 # plotDimReduceModule
 # Module probabilities by cell; module 2 has the same value in every cell
 moduleProbability <- matrix(c(0.1, 0.2, 0.3, 0.4,

@@ -72,11 +72,12 @@ moduleHeatmap(
 )
 }
 \arguments{
-\item{x}{A numeric \link{matrix} of counts or a
+\item{x}{A
 \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment}
 with the matrix located in the assay slot under \code{useAssay}.
-Rows represent features and columns represent cells. Celda
-results must be present under \code{metadata(altExp(x, altExpName))}.}
+Rows represent features and columns represent cells. Results of
+\link{celda_G} or \link{celda_CG} must be present under
+\code{metadata(altExp(x, altExpName))}.}
 
 \item{useAssay}{A string specifying which \link[SummarizedExperiment]{assay}
 slot to use if \code{x} is a
@@ -163,14 +164,14 @@ then the size will automatically be determined. Default \code{NULL}.}
 legend for expression levels.}
 
 \item{showTopAnnotationLegend}{Passed to
-\link[ComplexHeatmap]{HeatmapAnnotation}. Show legend for cell annotation.}
+\link[ComplexHeatmap]{HeatmapAnnotation}. Show legend for cell annotation.
+Like the next two arguments, it has no effect without cell clusters.}
 
 \item{showTopAnnotationName}{Passed to
 \link[ComplexHeatmap]{HeatmapAnnotation}. Show heatmap top annotation name.}
 
 \item{topAnnotationHeight}{Passed to
-\link[ComplexHeatmap]{HeatmapAnnotation}. Column annotation height.
-\link[ComplexHeatmap]{rowAnnotation}. Show legend for module annotation.}
+\link[ComplexHeatmap]{HeatmapAnnotation}. Column annotation height.}
 
 \item{showModuleLabel}{Show left side module labels.}
 
@@ -205,16 +206,18 @@ displayed using the \link[grid]{grid.draw} function. Default \code{FALSE}.}
 \item{...}{Additional parameters passed to \link[ComplexHeatmap]{Heatmap}.}
 }
 \value{
-A list object if plotting
- more than one module heatmaps. Otherwise a
- \link[ComplexHeatmap]{HeatmapList} object is returned.
+For one module, a \link[ComplexHeatmap]{Heatmap} object, also if
+ \code{returnAsList} is \code{TRUE}. For more than one module, a multi-panel
+ figure, or a list of plots if \code{returnAsList} is \code{TRUE}.
 }
 \description{
 Renders a heatmap for selected \code{featureModule}. Cells are
  ordered from those with the lowest probability of the module on the left to
  the highest probability on the right. Features are ordered from those
  with the highest probability in the module
- on the top to the lowest probability on the bottom.
+ on the top to the lowest probability on the bottom. Each heatmap orders the
+ cells by its own module. A color bar above the heatmap shows the cell
+ clusters, if there are any. \link{celda_G} models have none.
 }
 \examples{
 data(sceCeldaCG)
