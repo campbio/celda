@@ -233,7 +233,6 @@ RcppExport SEXP _colSumByGroup(SEXP, SEXP);
 RcppExport SEXP _colSumByGroup_numeric(SEXP, SEXP);
 RcppExport SEXP _colSumByGroupChange(SEXP, SEXP, SEXP, SEXP);
 RcppExport SEXP _colSumByGroupChange_numeric(SEXP, SEXP, SEXP, SEXP);
-RcppExport SEXP _perplexityG(SEXP, SEXP, SEXP, SEXP);
 RcppExport SEXP _rowSumByGroup(SEXP, SEXP);
 RcppExport SEXP _rowSumByGroup_numeric(SEXP, SEXP);
 RcppExport SEXP _rowSumByGroupChange(SEXP, SEXP, SEXP, SEXP);
@@ -258,7 +257,6 @@ static const R_CallMethodDef CallEntries[] = {
     {"_colSumByGroup_numeric",       (DL_FUNC) &_colSumByGroup_numeric,       2},
     {"_colSumByGroupChange",         (DL_FUNC) &_colSumByGroupChange,         4},
     {"_colSumByGroupChange_numeric", (DL_FUNC) &_colSumByGroupChange_numeric, 4},
-    {"_perplexityG",                 (DL_FUNC) &_perplexityG,                 4},
     {"_rowSumByGroup",               (DL_FUNC) &_rowSumByGroup,               2},
     {"_rowSumByGroup_numeric",       (DL_FUNC) &_rowSumByGroup_numeric,       2},
     {"_rowSumByGroupChange",         (DL_FUNC) &_rowSumByGroupChange,         4},
