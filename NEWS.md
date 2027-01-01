@@ -4,8 +4,9 @@
   log-likelihood could differ from the one from `logLikelihood()`. With `zInit`,
   all models now use `sampleLabel`, and with `reorder = FALSE` the first model is
   no longer reordered. With a small `beta`, such as 0.1, splitting can now stop
-  before `maxL`, when no module can be split further. Results change for calls with other priors, with `zInit`
-  and several samples, or with `reorder = FALSE` (#528).
+  before `maxL`, when no module can be split further. Results change for calls
+  with other priors, with `zInit` and several samples, or with
+  `reorder = FALSE` (#528).
 * `zInit` and `yInit` can no longer contain NA. Such cells and features got
   random labels when NA stood for exactly one label. In `recursiveSplitModule()`
   and `recursiveSplitCell()`, any NA also added a cluster or module (#587).
