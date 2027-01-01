@@ -580,6 +580,11 @@ setMethod("recursiveSplitCell",
   if (!.isPositiveInteger(minCell)) {
     stop("'minCell' must be a positive integer.")
   }
+  .checkPositiveInteger(initialK, "initialK")
+  .checkPositiveInteger(maxK, "maxK", allowInf = TRUE)
+  if (!is.null(tempL)) {
+    .checkPositiveInteger(tempL, "tempL")
+  }
 
   .logMessages(paste(rep("=", 50), collapse = ""),
     logfile = logfile,
@@ -1427,6 +1432,11 @@ setMethod("recursiveSplitModule",
   # A 2-way split needs at least 2 features, so minFeature must be at least 1
   if (!.isPositiveInteger(minFeature)) {
     stop("'minFeature' must be a positive integer.")
+  }
+  .checkPositiveInteger(initialL, "initialL")
+  .checkPositiveInteger(maxL, "maxL", allowInf = TRUE)
+  if (!is.null(tempK)) {
+    .checkPositiveInteger(tempK, "tempK", allowInf = TRUE)
   }
 
   .logMessages(paste(rep("=", 50), collapse = ""),

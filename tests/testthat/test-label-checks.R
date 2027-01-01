@@ -144,3 +144,151 @@ test_that("bad labels don't crash R (#473)", {
     )
   }
 })
+
+checkSim <- simulateCells("celda_CG",
+  K = 3, L = 5, C = 40, G = 60, S = 1, seed = 1
+)
+checkSim <- selectFeatures(checkSim, minCount = 0, minCell = 0)
+
+# One short fit for each model. Gibbs, as celda_C ignores stopIter with EM
+runModels <- list(
+  celda_C = function(...) {
+    args <- utils::modifyList(
+      list(
+        x = checkSim, K = 3, algorithm = "Gibbs", maxIter = 1, nchains = 1,
+        verbose = FALSE
+      ),
+      list(...)
+    )
+    do.call(celda_C, args)
+  },
+  celda_G = function(...) {
+    args <- utils::modifyList(
+      list(x = checkSim, L = 5, maxIter = 1, nchains = 1, verbose = FALSE),
+      list(...)
+    )
+    do.call(celda_G, args)
+  },
+  celda_CG = function(...) {
+    args <- utils::modifyList(
+      list(
+        x = checkSim, K = 3, L = 5, maxIter = 1, nchains = 1, verbose = FALSE
+      ),
+      list(...)
+    )
+    do.call(celda_CG, args)
+  }
+)
+notPositive <- list(0, -1, NA, 2.5, c(1, 2), "3")
+
+test_that("the models name a run setting they can't use (#519)", {
+  for (run in runModels) {
+    for (bad in notPositive) {
+      expect_error(run(maxIter = bad),
+        regexp = "'maxIter' must be a positive integer.", fixed = TRUE
+      )
+      expect_error(run(nchains = bad),
+        regexp = "'nchains' must be a positive integer.", fixed = TRUE
+      )
+    }
+    for (bad in notPositive[-1]) {
+      expect_error(run(stopIter = bad),
+        regexp = "'stopIter' must be 0 or a positive integer.", fixed = TRUE
+      )
+    }
+    expect_error(run(nchains = Inf), regexp = "'nchains' must be")
+  }
+  for (bad in c(notPositive, Inf)) {
+    expect_error(runModels$celda_C(K = bad), regexp = "'K' must be")
+    expect_error(runModels$celda_G(L = bad), regexp = "'L' must be")
+    expect_error(runModels$celda_CG(K = bad), regexp = "'K' must be")
+    expect_error(runModels$celda_CG(L = bad), regexp = "'L' must be")
+  }
+})
+
+test_that("run settings that work still do (#519)", {
+  for (run in runModels) {
+    expect_no_error(run(stopIter = 0))
+    expect_no_error(run(maxIter = Inf, stopIter = 1))
+    expect_no_error(run(maxIter = 2, stopIter = Inf))
+  }
+  # EM doesn't use the stopIter given
+  expect_no_error(runModels$celda_C(algorithm = "EM", stopIter = -1))
+})
+
+test_that("celdaGridSearch names a run setting it can't use (#519)", {
+  search <- function(maxIter = 1, nchains = 1) {
+    celdaGridSearch(checkSim,
+      model = "celda_C", paramsTest = list(K = 2), maxIter = maxIter,
+      nchains = nchains, cores = 1, verbose = FALSE
+    )
+  }
+  for (bad in notPositive) {
+    expect_error(search(maxIter = bad), regexp = "^'maxIter' must be")
+    expect_error(search(nchains = bad), regexp = "^'nchains' must be")
+  }
+})
+
+# Fits two models at most, if no argument is changed
+splitCells <- function(...) {
+  args <- list(x = checkSim, initialK = 2, maxK = 3, verbose = FALSE)
+  # Not modifyList(), which drops NULL
+  new <- list(...)
+  args[names(new)] <- new
+  do.call(recursiveSplitCell, args)
+}
+splitModules <- function(...) {
+  args <- list(x = checkSim, initialL = 2, maxL = 3, verbose = FALSE)
+  new <- list(...)
+  args[names(new)] <- new
+  do.call(recursiveSplitModule, args)
+}
+
+test_that("the recursiveSplit functions name a setting (#519)", {
+  for (bad in notPositive) {
+    for (setting in c("initialK", "maxK", "tempL")) {
+      expect_error(do.call(splitCells, stats::setNames(list(bad), setting)),
+        regexp = paste0("'", setting, "' must be a positive integer."),
+        fixed = TRUE
+      )
+    }
+    for (setting in c("initialL", "maxL", "tempK")) {
+      expect_error(do.call(splitModules, stats::setNames(list(bad), setting)),
+        regexp = paste0("'", setting, "' must be a positive integer."),
+        fixed = TRUE
+      )
+    }
+  }
+  expect_error(splitCells(initialK = Inf), regexp = "'initialK' must be")
+  expect_error(splitCells(tempL = Inf), regexp = "'tempL' must be")
+  expect_error(splitModules(initialL = Inf), regexp = "'initialL' must be")
+})
+
+test_that("findMetaCells and splitModule name a setting (#519)", {
+  logfile <- tempfile(fileext = ".log")
+  writeLines("earlier log", logfile)
+  data(sceCeldaCG, package = "celda", envir = environment())
+  for (bad in c(notPositive, Inf)) {
+    expect_error(findMetaCells(checkSim, tempL = bad, logfile = logfile),
+      regexp = "'tempL' must be a positive integer.", fixed = TRUE
+    )
+    expect_error(splitModule(sceCeldaCG, module = 5, n = bad),
+      regexp = "'n' must be a positive integer.", fixed = TRUE
+    )
+  }
+  # Checked before the log of an earlier run is deleted
+  expect_identical(readLines(logfile), "earlier log")
+  expect_no_error(splitModule(sceCeldaCG, module = 5, n = 3))
+})
+
+test_that("recursiveSplit settings that work still do (#519)", {
+  fittedK <- function(res) runParams(res)$K
+  fittedL <- function(res) runParams(res)$L
+  expect_identical(fittedK(splitCells(tempL = 10)), 2:3)
+  expect_identical(fittedK(splitCells(maxK = 1)), 2L)
+  # Stops when no population or module is large enough to split
+  expect_identical(fittedK(splitCells(maxK = Inf, minCell = 1000)), 2L)
+  expect_identical(fittedL(splitModules(maxL = Inf, minFeature = 1000)), 2L)
+  expect_identical(fittedL(splitModules(tempK = Inf)), 2:3)
+  expect_identical(fittedL(splitModules(tempK = NULL)), 2:3)
+})

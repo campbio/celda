@@ -87,9 +87,7 @@ findMetaCells <- function(
       stop("'maxK' must be at least 'initK'.", call. = FALSE)
     }
   }
-  validTempL <- !is.null(tempL) && is.numeric(tempL) &&
-    length(tempL) == 1 && tempL >= 1
-  if (!validTempL) {
+  if (!.isPositiveInteger(tempL) || is.infinite(tempL)) {
     stop("'tempL' must be a positive integer.", call. = FALSE)
   }
   # Same rules as other celda functions: one label per cell, NULL = one sample

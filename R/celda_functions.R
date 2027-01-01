@@ -182,6 +182,29 @@ normalizeCounts <- function(counts,
 }
 
 
+# Stop unless 'value' is a positive integer, or 0 with 'allowZero'. 'name' is
+# the argument to name in the message. 'allowInf' is for limits, where Inf means
+# no limit.
+.checkPositiveInteger <- function(value, name, allowZero = FALSE,
+                                  allowInf = FALSE) {
+  valid <- .isPositiveInteger(value) ||
+    (allowZero && is.numeric(value) && isTRUE(value == 0))
+  if (!valid || (is.infinite(value) && !allowInf)) {
+    stop("'", name, "' must be ", if (allowZero) "0 or ", "a positive integer.")
+  }
+}
+
+
+# The settings that control how long a model runs
+.checkRunSettings <- function(maxIter, stopIter, nchains) {
+  .checkPositiveInteger(maxIter, "maxIter", allowInf = TRUE)
+  .checkPositiveInteger(
+    stopIter, "stopIter", allowZero = TRUE, allowInf = TRUE
+  )
+  .checkPositiveInteger(nchains, "nchains")
+}
+
+
 # The labels in use, in the order of .labelsToIntegers(). Plots give each of
 # them a color in this order.
 .usedLabels <- function(labels) {

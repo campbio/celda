@@ -84,7 +84,7 @@ Counts must be whole numbers of at least 0, with no NA values.}
 \item{altExpName}{The name for the \link[SingleCellExperiment]{altExp} slot
 to use. Default "featureSubset".}
 
-\item{L}{Integer. Number of feature modules.}
+\item{L}{Integer. Number of feature modules. Must be at least 1.}
 
 \item{beta}{Numeric. Concentration parameter for Phi. Adds a pseudocount to
 each feature module in each cell. Default 1.}
@@ -96,10 +96,10 @@ each feature in each module. Default 1.}
 the number of features in each module. Default 1.}
 
 \item{stopIter}{Integer. Number of iterations without improvement in the
-log likelihood to stop inference. Default 10.}
+log likelihood to stop inference. Must be at least 0. Default 10.}
 
 \item{maxIter}{Integer. Maximum number of iterations of Gibbs sampling to
-perform. Default 200.}
+perform. Must be at least 1. Default 200.}
 
 \item{splitOnIter}{Integer. On every `splitOnIter` iteration, a heuristic
 will be applied to determine if a feature module should be reassigned and
@@ -116,7 +116,8 @@ Default TRUE.}
 a default value of 12345 is used. If NULL, no calls to
 \link[withr]{with_seed} are made.}
 
-\item{nchains}{Integer. Number of random cluster initializations. Default 3.}
+\item{nchains}{Integer. Number of random cluster initializations. Must be at
+least 1. Default 3.}
 
 \item{yInitialize}{Chararacter. One of 'random', 'split', or 'predefined'.
 With 'random', features are randomly assigned to a modules. With 'split',

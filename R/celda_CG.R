@@ -20,8 +20,8 @@
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
-#' @param K Integer. Number of cell populations.
-#' @param L Integer. Number of feature modules.
+#' @param K Integer. Number of cell populations. Must be at least 1.
+#' @param L Integer. Number of feature modules. Must be at least 1.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Default 1.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
@@ -35,9 +35,9 @@
 #'  especially for larger numbers of cells. However, more chains may be required
 #'  to ensure a good solution is found. Default 'EM'.
 #' @param stopIter Integer. Number of iterations without improvement in the log
-#'  likelihood to stop inference. Default 10.
+#'  likelihood to stop inference. Must be at least 0. Default 10.
 #' @param maxIter Integer. Maximum number of iterations of Gibbs sampling to
-#'  perform. Default 200.
+#'  perform. Must be at least 1. Default 200.
 #' @param splitOnIter Integer. On every \code{splitOnIter} iteration,
 #'  a heuristic
 #'  will be applied to determine if a cell population or feature module should
@@ -51,7 +51,8 @@
 #' @param seed Integer. Passed to \link[withr]{with_seed}. For reproducibility,
 #'  a default value of 12345 is used. If NULL, no calls to
 #'  \link[withr]{with_seed} are made.
-#' @param nchains Integer. Number of random cluster initializations. Default 3.
+#' @param nchains Integer. Number of random cluster initializations. Must be at
+#'  least 1. Default 3.
 #' @param zInitialize Chararacter. One of 'random', 'split', 'predefined', or
 #'  'fixed'. With 'random', cells are randomly assigned to a populations. With
 #'  'split', cells will be split into sqrt(K) populations and then each
@@ -439,6 +440,10 @@ setMethod("celda_CG",
   if (yInitialize == "predefined" && is.null(yInit)) {
     stop("'yInit' needs to be specified when yInitialize = 'predefined'.")
   }
+
+  .checkRunSettings(maxIter, stopIter, nchains)
+  .checkPositiveInteger(K, "K")
+  .checkPositiveInteger(L, "L")
 
   allChains <- seq(nchains)
 

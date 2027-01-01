@@ -17,7 +17,7 @@
 #'  \link[SummarizedExperiment]{assay} slot to use. Default "counts".
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
-#' @param L Integer. Number of feature modules.
+#' @param L Integer. Number of feature modules. Must be at least 1.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
 #'  each feature module in each cell. Default 1.
 #' @param delta Numeric. Concentration parameter for Psi. Adds a pseudocount to
@@ -25,9 +25,9 @@
 #' @param gamma Numeric. Concentration parameter for Eta. Adds a pseudocount to
 #'  the number of features in each module. Default 1.
 #' @param stopIter Integer. Number of iterations without improvement in the
-#'  log likelihood to stop inference. Default 10.
+#'  log likelihood to stop inference. Must be at least 0. Default 10.
 #' @param maxIter Integer. Maximum number of iterations of Gibbs sampling to
-#'  perform. Default 200.
+#'  perform. Must be at least 1. Default 200.
 #' @param splitOnIter Integer. On every `splitOnIter` iteration, a heuristic
 #'  will be applied to determine if a feature module should be reassigned and
 #'  another feature module should be split into two clusters. To disable
@@ -40,7 +40,8 @@
 #' @param seed Integer. Passed to \link[withr]{with_seed}. For reproducibility,
 #'  a default value of 12345 is used. If NULL, no calls to
 #'  \link[withr]{with_seed} are made.
-#' @param nchains Integer. Number of random cluster initializations. Default 3.
+#' @param nchains Integer. Number of random cluster initializations. Must be at
+#'  least 1. Default 3.
 #' @param yInitialize Chararacter. One of 'random', 'split', or 'predefined'.
 #'  With 'random', features are randomly assigned to a modules. With 'split',
 #'  features will be split into sqrt(L) modules and then each module will be
@@ -323,6 +324,8 @@ setMethod("celda_G",
     countChecksum <- .createCountChecksum(counts)
   }
   yInitialize <- match.arg(yInitialize)
+  .checkRunSettings(maxIter, stopIter, nchains)
+  .checkPositiveInteger(L, "L")
 
   allChains <- seq(nchains)
 

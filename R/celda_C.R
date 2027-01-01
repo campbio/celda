@@ -20,7 +20,7 @@
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
-#' @param K Integer. Number of cell populations.
+#' @param K Integer. Number of cell populations. Must be at least 1.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Default 1.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
@@ -31,9 +31,9 @@
 #'  solution is found. If 'EM' is selected, then 'stopIter' will be
 #'  automatically set to 1. Default 'EM'.
 #' @param stopIter Integer. Number of iterations without improvement in the
-#'  log likelihood to stop inference. Default 10.
+#'  log likelihood to stop inference. Must be at least 0. Default 10.
 #' @param maxIter Integer. Maximum number of iterations of Gibbs sampling or
-#'  EM to perform. Default 200.
+#'  EM to perform. Must be at least 1. Default 200.
 #' @param splitOnIter Integer. On every `splitOnIter` iteration, a heuristic
 #'  will be applied to determine if a cell population should be reassigned and
 #'  another cell population should be split into two clusters. To disable
@@ -46,7 +46,8 @@
 #' @param seed Integer. Passed to \link[withr]{with_seed}. For reproducibility,
 #'  a default value of 12345 is used. If NULL, no calls to
 #'  \link[withr]{with_seed} are made.
-#' @param nchains Integer. Number of random cluster initializations. Default 3.
+#' @param nchains Integer. Number of random cluster initializations. Must be at
+#'  least 1. Default 3.
 #' @param zInitialize Character. One of 'random', 'split', or 'predefined'.
 #'  With 'random', cells are randomly assigned to a populations. With 'split',
 #'  cells will be split into sqrt(K) populations and then each population will
@@ -353,6 +354,8 @@ setMethod("celda_C",
     if (algorithm == "EM") {
       stopIter <- 1
     }
+    .checkRunSettings(maxIter, stopIter, nchains)
+    .checkPositiveInteger(K, "K")
 
     algorithmFun <- ifelse(algorithm == "Gibbs",
       ".cCCalcGibbsProbZ",

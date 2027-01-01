@@ -106,9 +106,9 @@ to use. Default "featureSubset".}
 (column) in the count matrix. Can't contain NA. Unused factor
 levels are ignored.}
 
-\item{K}{Integer. Number of cell populations.}
+\item{K}{Integer. Number of cell populations. Must be at least 1.}
 
-\item{L}{Integer. Number of feature modules.}
+\item{L}{Integer. Number of feature modules. Must be at least 1.}
 
 \item{alpha}{Numeric. Concentration parameter for Theta. Adds a pseudocount
 to each cell population in each sample. Default 1.}
@@ -128,10 +128,10 @@ especially for larger numbers of cells. However, more chains may be required
 to ensure a good solution is found. Default 'EM'.}
 
 \item{stopIter}{Integer. Number of iterations without improvement in the log
-likelihood to stop inference. Default 10.}
+likelihood to stop inference. Must be at least 0. Default 10.}
 
 \item{maxIter}{Integer. Maximum number of iterations of Gibbs sampling to
-perform. Default 200.}
+perform. Must be at least 1. Default 200.}
 
 \item{splitOnIter}{Integer. On every \code{splitOnIter} iteration,
 a heuristic
@@ -149,7 +149,8 @@ occurs, then 'stopIter' will be reset. Default TRUE.}
 a default value of 12345 is used. If NULL, no calls to
 \link[withr]{with_seed} are made.}
 
-\item{nchains}{Integer. Number of random cluster initializations. Default 3.}
+\item{nchains}{Integer. Number of random cluster initializations. Must be at
+least 1. Default 3.}
 
 \item{zInitialize}{Chararacter. One of 'random', 'split', 'predefined', or
 'fixed'. With 'random', cells are randomly assigned to a populations. With

@@ -25,8 +25,9 @@
 #' @param paramsFixed List. A list denoting additional parameters to use in
 #'  each celda model. Default NULL.
 #' @param maxIter Integer. Maximum number of iterations of sampling to
-#'  perform. Default 200.
-#' @param nchains Integer. Number of random cluster initializations. Default 3.
+#'  perform. Must be at least 1. Default 200.
+#' @param nchains Integer. Number of random cluster initializations. Must be at
+#'  least 1. Default 3.
 #' @param cores Integer. The number of cores to use for parallel estimation of
 #'  chains. With more than one core, the chains run in separate R processes,
 #'  which use the installed version of celda. Default 1.
@@ -229,6 +230,8 @@ setMethod("celdaGridSearch",
 
   ## Check parameters
   .validateCounts(counts)
+  .checkPositiveInteger(maxIter, "maxIter", allowInf = TRUE)
+  .checkPositiveInteger(nchains, "nchains")
 
   modelParams <- as.list(formals(model))
   if (!all(names(paramsTest) %in% names(modelParams))) {

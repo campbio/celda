@@ -82,9 +82,10 @@ will run all combinations of K from 5 to 10 and L from 15 to 20 in model
 each celda model. Default NULL.}
 
 \item{maxIter}{Integer. Maximum number of iterations of sampling to
-perform. Default 200.}
+perform. Must be at least 1. Default 200.}
 
-\item{nchains}{Integer. Number of random cluster initializations. Default 3.}
+\item{nchains}{Integer. Number of random cluster initializations. Must be at
+least 1. Default 3.}
 
 \item{cores}{Integer. The number of cores to use for parallel estimation of
 chains. With more than one core, the chains run in separate R processes,
