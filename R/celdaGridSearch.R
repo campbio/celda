@@ -21,11 +21,15 @@
 #'  run in a celda model. For example,
 #'  \code{list(K = seq(5, 10), L = seq(15, 20))}
 #'  will run all combinations of K from 5 to 10 and L from 15 to 20 in model
-#'  \link{celda_CG}.
+#'  \link{celda_CG}. Other settings of the model that are a single value, such
+#'  as \code{stopIter}, can be tested too. \code{zInit}, \code{yInit} and
+#'  \code{sampleLabel} can only be given in \code{paramsFixed}.
 #' @param paramsFixed List. A list denoting additional parameters to use in
-#'  each celda model. Default NULL.
+#'  each celda model. Can't contain \code{maxIter}, \code{nchains} or
+#'  \code{verbose}, which are arguments of this function. Default NULL.
 #' @param maxIter Integer. Maximum number of iterations of sampling to
-#'  perform. Default 200.
+#'  perform. Not used if \code{paramsTest} contains \code{maxIter}. Default
+#'  200.
 #' @param nchains Integer. Number of random cluster initializations. Default 3.
 #' @param cores Integer. The number of cores to use for parallel estimation of
 #'  chains. With more than one core, the chains run in separate R processes,
@@ -143,7 +147,7 @@ setMethod("celdaGridSearch",
             model = model,
             paramsTest = paramsTest,
             paramsFixed = paramsFixed,
-            maxIter = maxIter,
+            maxIter = .recordedMaxIter(maxIter, paramsTest),
             seed = seed,
             nchains = nchains,
             cores = cores,
@@ -201,7 +205,7 @@ setMethod("celdaGridSearch",
             model = model,
             paramsTest = paramsTest,
             paramsFixed = paramsFixed,
-            maxIter = maxIter,
+            maxIter = .recordedMaxIter(maxIter, paramsTest),
             seed = seed,
             nchains = nchains,
             cores = cores,
@@ -275,20 +279,7 @@ setMethod("celdaGridSearch",
     )
   }
 
-  if (any(c("z.init", "y.init", "sampleLabel") %in% names(paramsTest))) {
-    stop(
-      "Setting parameters such as 'z.init', 'y.init', and 'sampleLabel'",
-      " in 'paramsTest' is not currently supported."
-    )
-  }
-
-  if (any(c("nchains") %in% names(paramsTest))) {
-    warning(
-      "Parameter 'nchains' should not be used within the paramsTest",
-      " list"
-    )
-    paramsTest[["nchains"]] <- NULL
-  }
+  .checkGridSettings(names(paramsTest), names(paramsFixed))
 
   # Pre-generate a set of random seeds to be used for each chain
   if (is.null(seed)) {
@@ -376,7 +367,9 @@ setMethod("celdaGridSearch",
       chainParams[[j]] <- current.run[[j]]
     }
     chainParams$counts <- counts
-    chainParams$maxIter <- maxIter
+    if (!"maxIter" %in% names(paramsTest)) {
+      chainParams$maxIter <- maxIter
+    }
     chainParams$nchains <- 1
     chainParams$countChecksum <- countChecksum
     chainParams$verbose <- verbose
@@ -448,6 +441,44 @@ setMethod("celdaGridSearch",
   )
 
   return(celdaRes)
+}
+
+
+# Stop on settings that celdaGridSearch() would ignore or can't vary
+.checkGridSettings <- function(tested, fixed) {
+  vectors <- intersect(c("zInit", "yInit", "sampleLabel"), tested)
+  if (length(vectors) > 0) {
+    stop(
+      "Setting parameters such as 'z.init', 'y.init', and 'sampleLabel'",
+      " in 'paramsTest' is not currently supported. Use 'paramsFixed' for: ",
+      paste(vectors, collapse = ", "), "."
+    )
+  }
+
+  # celdaGridSearch() gives these to every model itself
+  own <- c("counts", "countChecksum", "nchains", "verbose", "logfile")
+  settings <- list(
+    paramsTest = intersect(own, tested),
+    paramsFixed = intersect(c("maxIter", own), fixed)
+  )
+  for (i in names(settings)) {
+    if (length(settings[[i]]) > 0) {
+      stop(
+        "'", i, "' can't contain ", paste(settings[[i]], collapse = ", "),
+        ". celdaGridSearch() sets this for every model from its own ",
+        "arguments: 'x', 'maxIter', 'nchains', 'verbose' and ",
+        "'logfilePrefix'."
+      )
+    }
+  }
+
+  repeated <- unique(c(tested, fixed)[duplicated(c(tested, fixed))])
+  if (length(repeated) > 0) {
+    stop(
+      "Each setting can be given only once in 'paramsTest' and ",
+      "'paramsFixed'. Repeated: ", paste(repeated, collapse = ", "), "."
+    )
+  }
 }
 
 
@@ -707,6 +738,15 @@ setMethod("selectBestModel", signature(x = "celdaList"),
 }
 
 
+# The 'maxIter' that a new search records. NA marks a setting that differs
+# between the models. Not part of .createSCEceldaGridSearch(), because
+# celdatosce() calls that with lists from older versions, whose models all used
+# the recorded argument (#553).
+.recordedMaxIter <- function(maxIter, paramsTest) {
+  if ("maxIter" %in% names(paramsTest)) NA else maxIter
+}
+
+
 .createSCEceldaGridSearch <- function(celdaList,
     sce,
     xClass,
@@ -755,6 +795,9 @@ setMethod("selectBestModel", signature(x = "celdaList"),
   # never recorded, so the defaults may not be what was used.
   if (!"chain" %in% colnames(runs) || is.null(settings$maxIter)) {
     return(settings)
+  }
+  if (anyNA(settings$maxIter) && "maxIter" %in% colnames(runs)) {
+    settings$maxIter <- runs[ix, "maxIter"]
   }
   defaults <- formals(paste0(".", settings$model))
   fixed <- settings$paramsFixed

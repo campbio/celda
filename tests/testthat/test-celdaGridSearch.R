@@ -520,3 +520,59 @@ test_that("appendCeldaList warns when recursiveSplit settings differ", {
     appendCeldaList(biclusters, splitCells(yInit = pmin(modules, 2)))
   })
 })
+
+# GitHub issue #553
+test_that("celdaGridSearch uses maxIter from paramsTest", {
+  # Splits and the stopping rule would change the number of iterations
+  sce <- quickGrid(
+    paramsTest = list(K = 3, maxIter = 1:2),
+    paramsFixed = list(stopIter = 20, splitOnLast = FALSE),
+    maxIter = 5
+  )
+  iterations <- vapply(resList(sce), function(mod) {
+    length(mod@completeLogLik) - 1
+  }, 0)
+  expect_equal(iterations, runParams(sce)$maxIter)
+  selected <- subsetCeldaList(sce, list(maxIter = 2))
+  expect_equal(modelSettings(selected)$maxIter, 2)
+
+  # Older versions recorded and used the argument, whatever the row says
+  S4Vectors::metadata(altExp(sce))$celda_grid_search@
+    celdaGridSearchParameters$maxIter <- 5
+  converted <- celdatosce(gridList(sce), as.matrix(counts(altExp(gsSim))))
+  for (older in list(sce, converted)) {
+    selected <- subsetCeldaList(older, list(maxIter = 2))
+    expect_equal(modelSettings(selected)$maxIter, 5)
+  }
+})
+
+test_that("celdaGridSearch stops on settings it can't use", {
+  for (i in c("nchains", "verbose", "logfile", "countChecksum", "counts")) {
+    setting <- stats::setNames(list(1), i)
+    expect_error(
+      quickGrid(paramsTest = c(list(K = 3), setting)),
+      paste0("'paramsTest' can't contain ", i, "\\.")
+    )
+    expect_error(
+      quickGrid(paramsFixed = setting),
+      paste0("'paramsFixed' can't contain ", i, "\\.")
+    )
+  }
+  expect_error(
+    quickGrid(paramsFixed = list(maxIter = 2)),
+    "'paramsFixed' can't contain maxIter\\."
+  )
+  for (i in c("zInit", "sampleLabel")) {
+    setting <- stats::setNames(list(1:3), i)
+    expect_error(
+      quickGrid(paramsTest = c(list(K = 3), setting)),
+      paste0("Use 'paramsFixed' for: ", i, "\\.")
+    )
+  }
+  expect_error(
+    quickGrid(model = "celda_G", paramsTest = list(L = 3, yInit = 1:3)),
+    "Use 'paramsFixed' for: yInit\\."
+  )
+  expect_error(quickGrid(paramsFixed = list(K = 4)), "Repeated: K\\.")
+  expect_error(quickGrid(paramsTest = list(K = 3, K = 4)), "Repeated: K\\.")
+})
