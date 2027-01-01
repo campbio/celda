@@ -118,3 +118,23 @@ test_that("starting labels can't contain NA (#587)", {
     yMessage, fixed = TRUE
   )
 })
+
+test_that("every function that takes an altExp names a missing one (#471)", {
+  calls <- list(
+    function(...) celda_C(..., K = 2), function(...) celda_G(..., L = 2),
+    function(...) celda_CG(..., K = 2, L = 2),
+    function(...) celdaGridSearch(..., model = "celda_C",
+      paramsTest = list(K = 2)),
+    recursiveSplitCell, recursiveSplitModule
+  )
+  for (call in calls) {
+    expect_error(call(miSim, altExpName = "none"),
+      "'none' is not in altExpNames(x). Run selectFeatures(x) first.",
+      fixed = TRUE
+    )
+  }
+  expect_error(celdaModel(miSim, altExpName = "none"),
+    "'none' is not in altExpNames(sce). Run selectFeatures(sce) first.",
+    fixed = TRUE
+  )
+})

@@ -210,6 +210,16 @@ normalizeCounts <- function(counts,
 }
 
 
+# Stop unless 'altExpName' is an altExp of 'x'. 'name' is the argument that 'x'
+# was given as, to name in the message.
+.checkAltExpName <- function(x, altExpName, name = "x") {
+  if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
+    stop("'", altExpName, "' is not in altExpNames(", name, "). Run ",
+      "selectFeatures(", name, ") first.", call. = FALSE)
+  }
+}
+
+
 # Stop if a starting label is NA. 'name' is the argument to name in the message.
 # anyNA() also finds NaN, and as.character() an NA that is a factor level, as by
 # addNA().
