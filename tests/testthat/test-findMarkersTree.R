@@ -1910,3 +1910,38 @@ test_that("plotDendro works when no feature separates some clusters", {
     expect_identical(.leafLabels(tree), leaves[[i]])
   }
 })
+
+test_that("findMarkersTree ends when no feature separates two clusters", {
+  # Issue 586: with reuseFeatures, classes 1 and 2 were split forever. Without
+  # it, they were split again with every feature that was left.
+  class <- rep(seq_len(5), each = 20)
+  noise <- rep(seq_len(20), 5) / 100
+  features <- rbind(t = 5 * (class > 2) + noise, k = 5 * (class == 3) + noise,
+                    j = 5 * (class == 4) + noise, n1 = noise, n2 = noise,
+                    n3 = noise, n4 = noise)
+  colnames(features) <- paste0("Cell_", seq_along(class))
+
+  for (reuseFeatures in c(TRUE, FALSE)) {
+    tree <- NULL
+    expect_no_error(tree <- .withTimeLimit(
+      .quietTree(features, class, autoMetaclusters = FALSE,
+                 reuseFeatures = reuseFeatures),
+      seconds = 20
+    ))
+    # Level 1 marks classes 3 and 4, level 2 splits off class 5, and level 3
+    # separates nothing
+    rules <- tree$rules[["1"]]
+    expect_identical(unique(rules$level), 1:3)
+    expect_identical(unique(rules$level[is.na(rules$cutoff)]), 3L)
+  }
+
+  # In a metacluster's subtree
+  tree <- NULL
+  expect_no_error(tree <- .withTimeLimit(
+    .quietTree(features, class, reuseFeatures = TRUE,
+               metaclusters = list(A = c(1, 2, 5), B = 3, C = 4)),
+    seconds = 20
+  ))
+  expect_setequal(names(tree$rules),
+                  c("A(1)", "A(2)", "A(5)", "B(3)", "C(4)"))
+})

@@ -1060,8 +1060,10 @@ findMarkersTree <- function(features,
         tryOneoff <- FALSE
       }
       
-      # If length(split == 4) than this split is binary node
-      if (length(split) == 4 & length(split[[1]]$group1Consensus) > 1) {
+      # If length(split == 4) than this split is binary node. If all classes
+      # are on one side, no feature separates them and the branch ends.
+      if (length(split) == 4 && length(split[[1]]$group2Consensus) > 0 &&
+          length(split[[1]]$group1Consensus) > 1) {
         
         # Create branch from this split.
         branch1 <- .wrapBranchHybrid(
@@ -1090,7 +1092,8 @@ findMarkersTree <- function(features,
       }
       
       # If length(split == 4) than this split is binary node
-      if (length(split) == 4 & length(split[[1]]$group2Consensus) > 1) {
+      if (length(split) == 4 && length(split[[1]]$group1Consensus) > 0 &&
+          length(split[[1]]$group2Consensus) > 1) {
         
         # Create branch from this split
         branch2 <- .wrapBranchHybrid(
