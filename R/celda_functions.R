@@ -156,6 +156,24 @@ normalizeCounts <- function(counts,
 }
 
 
+# Stop if a label is above 'n', the number of cell clusters, K, or feature
+# modules, L. The functions that decompose the counts call this, so every fit,
+# factorization and log-likelihood is covered.
+.checkLabels <- function(labels, n, type = c("K", "L")) {
+  type <- match.arg(type)
+  if (type == "K") {
+    label <- "A cell cluster label"
+    number <- "the number of cell clusters, K."
+  } else {
+    label <- "A feature module label"
+    number <- "the number of feature modules, L."
+  }
+  if (any(labels > n)) {
+    stop(label, " is greater than ", number)
+  }
+}
+
+
 # The labels in use, in the order of .labelsToIntegers(). Plots give each of
 # them a color in this order.
 .usedLabels <- function(labels) {

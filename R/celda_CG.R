@@ -913,6 +913,8 @@ setMethod("celda_CG",
 # @param L Integer. Number of feature modules.
 #' @importFrom Matrix colSums rowSums
 .cCGDecomposeCounts <- function(counts, s, z, y, K, L) {
+  .checkLabels(z, K, "K")
+  .checkLabels(y, L, "L")
   nS <- length(unique(s))
   mCPByS <- matrix(as.integer(table(factor(z, levels = seq(K)), s)),
     ncol = nS

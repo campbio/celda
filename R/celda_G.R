@@ -711,10 +711,7 @@ setMethod("celda_G",
 # @param L Integer. Number of feature modules.
 #' @importFrom Matrix rowSums
 .cGDecomposeCounts <- function(counts, y, L) {
-  if (any(y > L)) {
-    stop("A feature module label is greater than the number",
-         " of feature modules, L.")
-  }
+  .checkLabels(y, L, "L")
 
   nTSByC <- .rowSumByGroup(counts, group = y, L = L)
   nByG <- rowSums(counts)

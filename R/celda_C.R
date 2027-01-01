@@ -800,6 +800,7 @@ setMethod("celda_C",
 # @param K Integer. Number of cell populations.
 #' @importFrom Matrix colSums
 .cCDecomposeCounts <- function(counts, s, z, K) {
+  .checkLabels(z, K, "K")
   nS <- length(unique(s))
   nG <- nrow(counts)
   nM <- ncol(counts)
