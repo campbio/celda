@@ -150,6 +150,9 @@
   for (i in yToSplit) {
     clustLabel <- .celda_G(counts[y == i, , drop = FALSE],
       L = 2,
+      beta = beta,
+      delta = delta,
+      gamma = gamma,
       yInitialize = "random",
       splitOnIter = -1,
       splitOnLast = FALSE,
@@ -1571,8 +1574,13 @@ setMethod("recursiveSplitModule",
       }
       tempModel <- .celda_CG(
         counts,
+        sampleLabel = sampleLabel,
         L = currentL,
         K = K,
+        alpha = alpha,
+        beta = beta,
+        delta = delta,
+        gamma = gamma,
         stopIter = 5,
         splitOnIter = -1,
         splitOnLast = FALSE,
@@ -1646,8 +1654,12 @@ setMethod("recursiveSplitModule",
     modelInitial <- .celda_G(
       countsZ,
       L = initialL,
+      beta = beta,
+      delta = delta,
+      gamma = gamma,
       nchains = 1,
-      verbose = FALSE
+      verbose = FALSE,
+      reorder = reorder
     )
     # Number the modules in use without gaps, so that none is above currentL
     overallY <- as.integer(factor(celdaClusters(modelInitial)$y))
@@ -1687,6 +1699,9 @@ setMethod("recursiveSplitModule",
       tempModel <- .celda_G(
         countsZ,
         L = currentL,
+        beta = beta,
+        delta = delta,
+        gamma = gamma,
         stopIter = 5,
         splitOnIter = -1,
         splitOnLast = FALSE,
@@ -1774,9 +1789,13 @@ setMethod("recursiveSplitModule",
     modelInitial <- .celda_G(
       counts,
       L = initialL,
+      beta = beta,
+      delta = delta,
+      gamma = gamma,
       maxIter = 20,
       nchains = 1,
-      verbose = FALSE
+      verbose = FALSE,
+      reorder = reorder
     )
     overallY <- as.integer(celdaClusters(modelInitial)$y)
     currentL <- length(unique(overallY)) + 1
@@ -1801,6 +1820,9 @@ setMethod("recursiveSplitModule",
       tempModel <- .celda_G(
         counts,
         L = currentL,
+        beta = beta,
+        delta = delta,
+        gamma = gamma,
         stopIter = 5,
         splitOnIter = -1,
         splitOnLast = FALSE,
