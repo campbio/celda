@@ -23,11 +23,12 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  does each gene belong to? Useful when using clusters of features
 #'  (e.g. gene modules or Seurat PCs) and user wishes to expand tree results
 #'  to individual features (e.g. score individual genes within marker gene modules).
-#'  Default is NULL.
+#'  Must have one label for each row of \code{counts}. Default is NULL.
 #' @param counts Numeric counts matrix. Useful when using clusters
 #'  of features (e.g. gene modules) and user wishes to expand tree results to
 #'  individual features (e.g. score individual genes within marker gene
-#'  modules). Row names should be individual feature names. Default is NULL.
+#'  modules). Must have the individual feature names as row names, and the same
+#'  cells as \code{features}. Default is NULL.
 #' @param celda A \emph{celda_CG} model. Its modules are used as features and
 #'  its cell clusters as classes. Counts matrix has to be provided as well.
 #'  For other clusterings, use \code{features} and \code{class}. It can't be
@@ -93,11 +94,12 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  \code{altSplit}. These rules are not used for prediction.
 #'    \item metacluster - Optional. If metaclusters were used, the metacluster
 #'     this rule is applied to.
-#'    \item gene, geneAUC - Optional. If metaclusters were used and there are
-#'     feature labels and counts, each rule has one row for every gene with
-#'     that feature label, with the gene's name and its AUC. The level 1 rules
-#'     with direction -1 are then left out for a metacluster that has one with
-#'     direction 1. This doesn't change predictions.
+#'    \item gene, geneAUC - Optional. If there are feature labels and counts,
+#'     each rule has one row for every gene with that feature label, with the
+#'     gene's name and its AUC. The AUC is NA if no feature can separate the
+#'     clusters. With metaclusters, the level 1 rules with direction -1 are
+#'     then left out for a metacluster that has one with direction 1. This
+#'     doesn't change predictions.
 #'   }
 #'  \item dendro - A dendrogram object of the decision tree output. Plot with 
 #'  plotDendro()
@@ -226,7 +228,7 @@ findMarkersTree <- function(features,
   if (is.null(metaclusters) && !autoMetaclusters) {
     .findMarkersTreeFlat(features, class, oneoffMetric, threshold,
                          reuseFeatures, altSplit, consecutiveOneoff,
-                         altSplitThreshold)
+                         altSplitThreshold, featureLabels, counts)
   } else {
     # If metaclusters are provided or to be identified
     
@@ -327,7 +329,8 @@ findMarkersTree <- function(features,
     if (is.null(top)) {
       return(.findMarkersTreeFlat(features, class, oneoffMetric, threshold,
                                   reuseFeatures, altSplit,
-                                  consecutiveOneoff, altSplitThreshold))
+                                  consecutiveOneoff, altSplitThreshold,
+                                  featureLabels, counts))
     }
     metaclusterLabels <- top$metaclusterLabels
     metaclusters <- top$metaclusters
@@ -893,7 +896,19 @@ findMarkersTree <- function(features,
                          metaclusterLabels, featureLabels, counts) {
   message("Computing scores for individual genes...")
 
-  # Make sure feature labels match those in the tree
+  # Make sure the counts and feature labels match each other and the tree
+  if (is.data.frame(counts)) {
+    counts <- as.matrix(counts)
+  }
+  if (is.null(rownames(counts))) {
+    stop("'counts' must have row names, the names of the individual features.")
+  }
+  if (length(featureLabels) != nrow(counts)) {
+    stop("'featureLabels' must have one label for each row of 'counts'.")
+  }
+  if (ncol(counts) != length(subtypeLabels)) {
+    stop("'counts' must have the same number of columns as 'features'.")
+  }
   treeFeatures <- unlist(lapply(tree$rules, function(rules) rules$feature))
   if (!all(treeFeatures %in% featureLabels)) {
     stop("Provided feature labels don't match those in count matrix.")
@@ -945,11 +960,12 @@ findMarkersTree <- function(features,
   
   #subset counts matrix
   if(table$level[1] > 1){
-    subCounts <- counts[,which(subtypeLabels %in% c(upClass, downClasses))]
+    subCounts <- counts[, which(subtypeLabels %in% c(upClass, downClasses)),
+                        drop = FALSE]
   }
   else{
-    subCounts <- counts[,which(metaclusterLabels %in%
-                                 c(upClass, downClasses))]
+    subCounts <- counts[, which(metaclusterLabels %in%
+                                  c(upClass, downClasses)), drop = FALSE]
   }
   
   #subset class labels
@@ -970,13 +986,17 @@ findMarkersTree <- function(features,
   
   #get one-vs-all AUC for each gene
   auc <- unlist(lapply(markers, function(markerGene){
+    # A node that no feature can split has no up-regulated class
+    if (length(upClass) == 0) {
+      return(NA_real_)
+    }
     as.numeric(pROC::auc(pROC::roc(subLabels, subCounts[markerGene,],
                                    direction = "<", quiet = TRUE)))
   }))
   names(auc) <- markers
   
   #sort by AUC
-  auc <- sort(auc, decreasing = TRUE)
+  auc <- sort(auc, decreasing = TRUE, na.last = TRUE)
   
   #create table for this marker
   featTable <- table[table$feature == marker,]
@@ -1924,10 +1944,12 @@ findMarkersTree <- function(features,
 }
 
 # Build the tree for the clusters `class` without metaclusters. `features`
-# is samples by features.
+# is samples by features. The rules are expanded to genes if `featureLabels`
+# and `counts` aren't NULL.
 .findMarkersTreeFlat <- function(features, class, oneoffMetric, threshold,
                                  reuseFeatures, altSplit,
-                                 consecutiveOneoff, altSplitThreshold) {
+                                 consecutiveOneoff, altSplitThreshold,
+                                 featureLabels, counts) {
   message("Building tree...")
 
   # Set class to factor
@@ -1954,6 +1976,13 @@ findMarkersTree <- function(features,
 
   # Generate table for each branch point in the tree
   treeSummary$branchPoints <- .createBranchPoints(treeSummary$rules)
+
+  # Expand the rules to the genes of each feature
+  if (!is.null(featureLabels) && !is.null(counts)) {
+    labels <- as.character(class)
+    treeSummary <- .addGeneRows(treeSummary, treeSummary$branchPoints,
+                                labels, labels, featureLabels, counts)
+  }
 
   # Add class labels to output
   treeSummary$classLabels <- class
@@ -2818,14 +2847,18 @@ plotDendro <- function(tree,
 #' @param counts Numeric matrix. Gene-by-cell counts matrix.
 #' @param branchPoint Character. Name of branch point to plot heatmap for.
 #' Name should match those in \emph{tree$branchPoints}.
-#' @param featureLabels List of feature cluster assignments. Length should
+#' @param featureLabels Vector of feature cluster assignments. Length should
 #' be equal to number of rows in counts matrix, and formatting should match
 #' that used in \emph{findMarkersTree()}. Required when using clusters
-#' of features and not previously provided to \emph{findMarkersTree()}. Not
-#' needed when the tree's features are rows of the counts matrix, e.g. genes.
-#' @param topFeatures Integer. Number of genes to plot per marker module.
-#' Genes are sorted based on their AUC for their respective cluster. 
-#' Default is 10.
+#' of features, unless they were provided to \emph{findMarkersTree()} and the
+#' counts matrix has at least one gene, with the same name, of every marker at
+#' the branch point. The labels are then taken from the tree. Not needed when
+#' the tree's features are rows of the counts matrix, e.g. genes.
+#' @param topFeatures Integer. Number of genes to plot for each cluster or
+#' metacluster, or for the marker of a balanced split. Genes are sorted based
+#' on their AUC for their respective cluster. Only used if the tree has
+#' gene-level rules and the counts matrix has genes of every marker. Otherwise
+#' all rows of the markers are plotted. Default is 10.
 #' @param silent Deprecated. This argument has no effect. Use \code{plot()}
 #' to draw the returned heatmap.
 #' @return A \code{gtable} object with a heatmap of the counts matrix for the
@@ -2867,26 +2900,48 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
   #convert counts matrix to matrix (e.g. from dgCMatrix)
   counts <- as.matrix(counts)
   
-  #get marker features
-  marker <- unique(branch$feature)
-  
-  # Use the tree's feature labels if it has them. If none are given, the
-  # features can still be the rows of the counts matrix.
-  if (!is.null(tree$featureLabels)) {
-    featureLabels <- tree$featureLabels
-  } else if (missing(featureLabels) || is.null(featureLabels)) {
-    if (!all(marker %in% rownames(counts))) {
-      stop("Please provide feature labels, i.e. gene cluster labels")
+  # A balanced split is plotted without the marker forced by altSplit, if any
+  if (branchPoint != "top_level" && branch$statUsed[1] == "Split") {
+    branch <- branch[branch$feature == branch$feature[1], ]
+  }
+
+  # Without metaclusters, keep the clusters in the order of the rules. Rows with
+  # genes are sorted by marker, which would change the order in the heatmap.
+  if (is.null(tree$metaclusterLabels)) {
+    branch <- branch[order(match(branch$class, names(tree$rules))), ]
+  }
+
+  # Use the gene-level rows if every marker has a gene in the counts matrix.
+  # They also have the label of every gene that is plotted.
+  genes <- rownames(counts)
+  inCounts <- branch$gene %in% genes
+  if (all(branch$feature %in% branch$feature[inCounts])) {
+    branch <- branch[inCounts, ]
+    featureLabels <- branch$feature[match(genes, branch$gene)]
+
+    # A factor sets the order and the colors of the labels
+    if (is.factor(tree$featureLabels)) {
+      featureLabels <- factor(
+        featureLabels, levels = levels(droplevels(tree$featureLabels))
+      )
     }
-    featureLabels <- rownames(counts)
-  }
-  
-  #make sure feature labels match the table
-  if(!all(branch$feature %in% featureLabels)){
-    stop("Provided feature labels don't match those in the tree.
+  } else {
+    # Plot all rows of the markers, e.g. in a matrix of modules
+    branch <- unique(branch[setdiff(names(branch), c("gene", "geneAUC"))])
+
+    # If no labels are given, the features can still be rows of the matrix
+    if (missing(featureLabels) || is.null(featureLabels)) {
+      if (!all(branch$feature %in% rownames(counts))) {
+        stop("Please provide feature labels, i.e. gene cluster labels")
+      }
+      featureLabels <- rownames(counts)
+    }
+    if (!all(branch$feature %in% featureLabels)) {
+      stop("Provided feature labels don't match those in the tree.
              Please check the feature names in the tree's rules' table.")
+    }
   }
-  
+
   #if top-level in metaclusters tree
   if(branchPoint == "top_level"){
     #get unique metaclusters
@@ -2979,10 +3034,6 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
   
   #if balanced split
   if(branch$statUsed[1] == "Split"){
-    #keep entries for balanced split only (in case of alt. split)
-    split <- branch$feature[1]
-    branch <- branch[branch$feature == split,]
-    
     #get up-regulated and down-regulated classes
     upClasses <- unique(branch[branch$direction==1, "class"])
     downClasses <- unique(branch[branch$direction==(-1), "class"])
@@ -3062,6 +3113,9 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
       
       #if we have gene-level info in the tree
       if(("gene" %in% names(branch))){
+        #sort by gene AUC score
+        curClass <- curClass[order(curClass$geneAUC, decreasing = TRUE), ]
+
         #get genes
         genes <- unique(curClass$gene)
         

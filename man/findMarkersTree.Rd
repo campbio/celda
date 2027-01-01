@@ -42,12 +42,13 @@ identified.}
 does each gene belong to? Useful when using clusters of features
 (e.g. gene modules or Seurat PCs) and user wishes to expand tree results
 to individual features (e.g. score individual genes within marker gene modules).
-Default is NULL.}
+Must have one label for each row of \code{counts}. Default is NULL.}
 
 \item{counts}{Numeric counts matrix. Useful when using clusters
 of features (e.g. gene modules) and user wishes to expand tree results to
 individual features (e.g. score individual genes within marker gene
-modules). Row names should be individual feature names. Default is NULL.}
+modules). Must have the individual feature names as row names, and the same
+cells as \code{features}. Default is NULL.}
 
 \item{celda}{A \emph{celda_CG} model. Its modules are used as features and
 its cell clusters as classes. Counts matrix has to be provided as well.
@@ -124,11 +125,12 @@ A named list with these elements:
  \code{altSplit}. These rules are not used for prediction.
    \item metacluster - Optional. If metaclusters were used, the metacluster
     this rule is applied to.
-   \item gene, geneAUC - Optional. If metaclusters were used and there are
-    feature labels and counts, each rule has one row for every gene with
-    that feature label, with the gene's name and its AUC. The level 1 rules
-    with direction -1 are then left out for a metacluster that has one with
-    direction 1. This doesn't change predictions.
+   \item gene, geneAUC - Optional. If there are feature labels and counts,
+    each rule has one row for every gene with that feature label, with the
+    gene's name and its AUC. The AUC is NA if no feature can separate the
+    clusters. With metaclusters, the level 1 rules with direction -1 are
+    then left out for a metacluster that has one with direction 1. This
+    doesn't change predictions.
   }
  \item dendro - A dendrogram object of the decision tree output. Plot with 
  plotDendro()

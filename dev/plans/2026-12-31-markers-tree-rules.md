@@ -103,8 +103,10 @@ have the same fault. Two smaller changes come with it:
 - **Forced markers** of a balanced split stay with their split. Now they are
   separate only if the level has other nodes: `level_3_split_B` (split) and
   `level_3_split_A` (its forced marker) become one `level_3_split_A`. The
-  letters of other splits on that level can move. The alternative was a table
-  for each forced marker, but that isn't a node of the tree.
+  letters of other splits on that level can move. The heatmap of that branch
+  point shows only the split's own marker, not the forced one.
+  The alternative was a table for each forced marker, but that isn't a node of
+  the tree.
 - **Dots in metacluster names** are kept: `CD4_T_level_1` becomes
   `CD4.T_level_1`. The current code replaces the last dot of every name.
 
@@ -126,8 +128,9 @@ Costs:
 - Time and size: 20 clusters, 50 modules, 5,000 genes and 4,000 cells took 17 s
   instead of 8 s, and 11 MB instead of 0.5 MB. Leaving out `counts` or
   `featureLabels` avoids it, except with `celda` and `seurat`.
-- `featureLabels` that don't match the features now stop, as they do with
-  metaclusters. They were ignored.
+- `featureLabels` and `counts` that don't fit the features or cells now stop, and
+  so do `counts` without row names, also with `celda`. They were ignored for
+  these trees.
 - **Two existing tests change** (approved), because they compare a call with gene
   input to one without. No assertion is removed or weakened:
   - "sums only the genes of each Seurat PC": the `expected` tree is built with
@@ -213,10 +216,31 @@ These rules keep all their down rows, as in metacluster subtrees.
     rows, which the default would drop.
   - `drop = FALSE` (985, 988) for a counts matrix with one row, which already stops
     with metaclusters ("incorrect number of dimensions").
+- **Added after the code review**, as calls that work on devel stopped or gave
+  wrong output:
+  - `.addGeneRows()` stops if `counts` has no row names, or if the sizes of
+    `featureLabels`, `counts` and `features` don't match. Without row names there
+    were no rules. A data frame is converted.
+  - One-off heatmaps choose the top genes by `geneAUC`, as the top level does.
+    The genes of the first marker came first, and could fill every place.
+  - `plotMarkerHeatmap()` uses the gene rows if every marker has a gene in `counts`,
+    and takes the labels from these rows, by gene name. Otherwise, for example for
+    a module matrix, it works as for a tree without genes. A balanced split is
+    first reduced to its own marker, so its forced marker needn't be in `counts`.
+  - Factor labels keep their order and colors in the heatmap, without unused levels.
+  - Without metaclusters, the clusters in the heatmap keep the order they had.
+    Gene rows are sorted by marker, which changed it.
+  - Known limit: if `counts` has other names for some genes of a marker, only the
+    genes found by name are shown, as in a subset of the genes.
 - **Test:** rules and branch points have the gene columns, and match the rules
   without genes once these are removed; a node that can't be split keeps all its
-  gene rows, with NA; one-row counts work with and without metaclusters.
-- **Output changes:** decision 5.
+  gene rows, with NA; one-row counts work with and without metaclusters; input
+  that doesn't fit stops; the best genes of two markers are shown; module, partial,
+  reordered and renamed matrices give the right rows and labels, also if a module
+  has a gene's name; list and factor labels; the order of the clusters.
+- **Output changes:** decision 5. Heatmaps of one-off branch points in metacluster
+  subtrees can also change, if a cluster has several markers and more than
+  `topFeatures` genes.
 
 ## #563 `plotMarkerHeatmap()` with one gene
 
@@ -259,12 +283,17 @@ These rules keep all their down rows, as in metacluster subtrees.
   on the same level that shared a marker were mixed, which also changed their gene
   AUCs. Some branch point names change, so check `names(tree$branchPoints)` after
   building a tree again. Names no longer become NA after 26 branch points, and keep
-  dots in metacluster names (#511).
+  dots in metacluster names. A forced marker of a balanced split is now in that
+  split's branch point (#511).
 - `findMarkersTree()` no longer returns a `level_1` branch point that repeats
   `top_level` (#468).
 - The `class` column of gene-level rules is now always the cluster (#466).
 - `findMarkersTree()` now also gives gene-level rules without metaclusters.
   `plotMarkerHeatmap()` then shows only the `topFeatures` genes (#559).
+- `findMarkersTree()` now stops when `featureLabels` or `counts` don't fit the
+  features or cells. They were ignored without metaclusters (#559).
+- `plotMarkerHeatmap()` now chooses the genes of a cluster with several markers by
+  AUC, and accepts other matrices for gene-level trees (#559).
 - `findMarkersTree()` now treats `NULL` arguments as not given, and stops when both
   `celda` and `seurat` are given (#560).
 - `plotMarkerHeatmap()` and `plotHeatmap()` now work with one gene (#563).

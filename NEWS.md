@@ -1,4 +1,19 @@
 # celda (development version)
+* `findMarkersTree()` now also gives gene-level rules and branch points for
+  trees without metaclusters, when `featureLabels` and `counts`, `celda` or
+  `seurat` are given. `plotMarkerHeatmap()` then needs no `featureLabels` for
+  these trees, and shows only the top `topFeatures` genes (#559).
+* `findMarkersTree()` now stops with a clear error when `counts` has no row
+  names, or when `featureLabels` or `counts` don't fit the features or cells.
+  This was ignored for trees without metaclusters. With metaclusters, it could
+  give rules without rows or with missing genes. `counts` can now be a data
+  frame (#559).
+* `plotMarkerHeatmap()` now chooses the `topFeatures` genes of a cluster with
+  several markers by their AUC, also below the top level. It took those of the
+  first marker first, so these heatmaps can change for trees with gene-level
+  rules. For such trees it now takes the labels of the genes from the tree, so
+  genes in another order get the right labels, and some of the genes are
+  enough. It also accepts a matrix of the features, such as modules (#559).
 * The `class` column of gene-level rules from `findMarkersTree()` is now always
   the cluster. For the top-level rules of a metacluster with several clusters,
   it was the metacluster (#466).

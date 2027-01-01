@@ -1153,7 +1153,9 @@ test_that("findMarkersTree sums only the genes of each Seurat PC", {
                     PC_3 = colSums(counts[6:9, ]))
   features <- sweep(features, 2, colSums(features), "/")
   expected <- .quietTree(features, rep(0:2, each = 20),
-                         autoMetaclusters = FALSE)
+                         autoMetaclusters = FALSE, counts = counts,
+                         featureLabels = rep(c("PC_1", "PC_2", "PC_3", NA),
+                                             c(4, 1, 4, 11)))
   tree <- .quietTree(seurat = seurat, autoMetaclusters = FALSE)
   expect_equal(tree$rules, expected$rules)
   expect_equal(tree$prediction, expected$prediction)
@@ -1325,7 +1327,10 @@ test_that("findMarkersTree works with only one metacluster", {
                     counts = features, featureLabels = rownames(features))
   ))
   expect_match(messages, "All clusters are in one metacluster", all = FALSE)
-  expect_identical(explicit, flat)
+  flatWithGenes <- .quietTree(features, class, autoMetaclusters = FALSE,
+                              counts = features,
+                              featureLabels = rownames(features))
+  expect_identical(explicit, flatWithGenes)
 
   # One listed metacluster can be enough, as unlisted clusters keep their
   # own labels
@@ -1480,4 +1485,291 @@ test_that("gene-level rules keep their class and give the same predictions", {
   votes <- getDecisions(tree$rules, fixture$features)
   votes[is.na(votes)] <- "MISSING"
   expect_identical(unname(votes), unname(tree$prediction))
+})
+
+test_that("trees without metaclusters have gene-level rules", {
+  # Issue 559: feature labels and counts were ignored without metaclusters
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  counts <- rbind(features, features + 1)
+  rownames(counts) <- paste0(rownames(features), rep(c("A", "B"), each = 6))
+  labels <- rep(rownames(features), 2)
+  flat <- .quietTree(features, fixture$class, autoMetaclusters = FALSE)
+  tree <- .quietTree(features, fixture$class, autoMetaclusters = FALSE,
+                     featureLabels = labels, counts = counts)
+  expect_identical(tree$featureLabels, labels)
+  expect_identical(tree$prediction, flat$prediction)
+
+  # Every rule has a row for both of its genes, and is otherwise the same
+  for (element in c("rules", "branchPoints")) {
+    expect_named(tree[[element]], names(flat[[element]]))
+    for (name in names(flat[[element]])) {
+      genes <- tree[[element]][[name]]
+      expected <- flat[[element]][[name]]
+      expect_identical(genes$gene, paste0(genes$feature, c("A", "B")))
+      expect_true(all(genes$geneAUC >= 0.5))
+      withoutGenes <- unique(genes[names(expected)])
+      key <- function(rows) sort(do.call(paste, rows))
+      expect_identical(key(withoutGenes), key(expected))
+    }
+  }
+})
+
+test_that("gene-level rules keep nodes that no feature can split", {
+  # t marks class 3, and nothing separates classes 1 and 2, so that node has
+  # no up-regulated class and its genes have no AUC
+  class <- rep(seq_len(3), each = 20)
+  features <- rbind(t = ifelse(class == 3, 5, 0) + rep(seq_len(20), 3) / 100,
+                    k = 0, j = 0)
+  colnames(features) <- paste0("Cell_", seq_along(class))
+  counts <- rbind(features, features)
+  rownames(counts) <- paste0(rownames(features), rep(1:2, each = 3))
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(features, class, autoMetaclusters = FALSE,
+                       featureLabels = rep(rownames(features), 2),
+                       counts = counts)
+  )
+  levelTwo <- tree$rules[["1"]][tree$rules[["1"]]$level == 2, ]
+  expect_identical(levelTwo$gene, c("k1", "k2"))
+  expect_identical(levelTwo$geneAUC, c(NA_real_, NA_real_))
+})
+
+test_that("gene-level rules work with a single gene", {
+  class <- rep(1:2, each = 20)
+  counts <- matrix(5 * (class == 2) + rep(seq_len(20), 2) / 100, nrow = 1,
+                   dimnames = list("a", paste0("Cell_", seq_along(class))))
+  for (arguments in list(list(autoMetaclusters = FALSE),
+                         list(metaclusters = list(A = 1, B = 2)))) {
+    arguments <- c(list(counts, class, featureLabels = "a", counts = counts),
+                   arguments)
+    tree <- NULL
+    expect_no_error(tree <- do.call(.quietTree, arguments))
+    expect_identical(unique(tree$rules[[1]]$gene), "a")
+  }
+})
+
+test_that("gene-level rules need counts that fit the features and labels", {
+  # These were ignored, gave no rows or dropped genes without a message
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  labels <- rownames(features)
+  fewerCells <- features[, -1]
+  message <- c(rows = "'featureLabels' must have one label for each row",
+               cells = "'counts' must have the same number of columns",
+               names = "'counts' must have row names")
+  for (arguments in list(list(autoMetaclusters = FALSE),
+                         list(metaclusters = list(A = 1:2, B = 3:4)))) {
+    geneTree <- function(labels, counts) {
+      do.call(.quietTree, c(list(features, fixture$class, counts = counts,
+                                 featureLabels = labels), arguments))
+    }
+    expect_error(geneTree(labels[-1], features), message["rows"])
+    expect_error(geneTree(c(labels, "a"), features), message["rows"])
+    expect_error(geneTree(labels, fewerCells), message["cells"])
+    expect_error(geneTree(labels, cbind(features, features)),
+                 message["cells"])
+    expect_error(geneTree(labels, unname(features)), message["names"])
+
+    # A data frame gives the same tree as a matrix
+    tree <- NULL
+    expect_no_error(tree <- geneTree(labels, as.data.frame(features)))
+    expect_identical(tree, geneTree(labels, features))
+  }
+
+  # celda_CG models don't need row names, but the gene-level rules do
+  data(celdaCGSim, celdaCGMod, package = "celda", envir = environment())
+  counts <- celdaCGSim$counts
+  rownames(counts) <- NULL
+  expect_error(.quietTree(celda = celdaCGMod, counts = counts,
+                          autoMetaclusters = FALSE), message["names"])
+})
+
+# The rows that plotMarkerHeatmap() shows, with their feature labels
+.plottedRows <- function(...) {
+  showRows <- function(counts, y, featureIx, ...) {
+    testthat::expect_length(y, nrow(counts))
+    data.frame(gene = rownames(counts), feature = y)[featureIx, ]
+  }
+  testthat::local_mocked_bindings(plotHeatmap = showRows)
+  plotMarkerHeatmap(...)
+}
+
+test_that("plotMarkerHeatmap shows the genes with the highest AUC", {
+  # Modules u and v both mark class 1. Gene i is high in all but i of its 30
+  # cells, so the best ten genes are the first five of each module.
+  class <- rep(seq_len(3), each = 30)
+  high <- rbind(
+    outer(seq_len(24), seq_along(class), function(i, cell) cell <= 30 - i),
+    w1 = class == 2, w2 = class == 2
+  )
+  counts <- 5 * high + rep(seq_len(30), each = nrow(high)) / 100
+  labels <- c(rep(c("u", "v"), 12), "w", "w")
+  dimnames(counts) <- list(c(paste0("g", seq_len(24)), "w1", "w2"),
+                           paste0("Cell_", seq_along(class)))
+  features <- rowsum(counts, labels) / as.vector(table(labels))
+  tree <- .quietTree(features, class, autoMetaclusters = FALSE,
+                     featureLabels = labels, counts = counts)
+  branch <- tree$branchPoints$level_1
+  expect_setequal(branch$feature[branch$class == 1 & branch$direction == 1],
+                  c("u", "v"))
+  rows <- .plottedRows(tree, counts, "level_1")
+  expect_setequal(rows$gene, c(paste0("g", seq_len(10)), "w1", "w2"))
+})
+
+test_that("plotMarkerHeatmap accepts other matrices than the tree's counts", {
+  # Gene-level trees have one-off, balanced and top-level branch points here
+  four <- .fourClassFixture()
+  three <- .balancedSplitFixture()
+  settings <- list(
+    list(four, list(autoMetaclusters = FALSE)),
+    list(three, list(autoMetaclusters = FALSE)),
+    list(four, list(metaclusters = list(A = 1:2, B = 3:4)))
+  )
+  byGene <- function(rows) {
+    rows <- rows[order(rows$gene), ]
+    rownames(rows) <- NULL
+    rows
+  }
+  types <- NULL
+  for (setting in settings) {
+    features <- setting[[1]]$features
+    counts <- rbind(features, features + 1)
+    labels <- rep(rownames(features), 2)
+    rownames(counts) <- paste0(labels, rep(c("A", "B"), each = nrow(features)))
+    input <- c(list(features, setting[[1]]$class), setting[[2]])
+    plain <- do.call(.quietTree, input)
+    tree <- do.call(.quietTree, c(input, list(featureLabels = labels,
+                                              counts = counts)))
+    reordered <- rev(seq_along(labels))
+    renamed <- counts
+    rownames(renamed) <- paste0("gene", seq_along(labels))
+
+    for (branchPoint in names(tree$branchPoints)) {
+      types <- c(types, tree$branchPoints[[branchPoint]]$statUsed[1])
+      rows <- .plottedRows(tree, counts, branchPoint)
+      expect_identical(rows$feature, sub("[AB]$", "", rows$gene))
+      expect_identical(.plottedRows(tree, counts, branchPoint, labels), rows)
+
+      # Rows in another order, or only some of them, keep their own label
+      for (given in list(NULL, labels[reordered], labels)) {
+        other <- .plottedRows(tree, counts[reordered, ], branchPoint, given)
+        expect_identical(byGene(other), byGene(rows))
+      }
+      onlyA <- seq_len(nrow(features))
+      for (given in list(NULL, labels[onlyA])) {
+        other <- .plottedRows(tree, counts[onlyA, ], branchPoint, given)
+        expect_identical(byGene(other), byGene(rows[grep("A$", rows$gene), ]))
+      }
+
+      # A matrix without the tree's genes is plotted by its feature labels
+      expect_identical(.plottedRows(tree, features, branchPoint),
+                       .plottedRows(plain, features, branchPoint))
+      expect_identical(.plottedRows(tree, renamed, branchPoint, labels),
+                       .plottedRows(plain, renamed, branchPoint, labels))
+      expect_error(plotMarkerHeatmap(tree, renamed, branchPoint),
+                   "Please provide feature labels")
+    }
+  }
+  expect_setequal(types, c("One-off", "Split"))
+})
+
+test_that("plotMarkerHeatmap keeps modules when only some genes are found", {
+  # Module "a" has the name of its first gene, so it is a row of both matrices
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  counts <- rbind(features, features + 1)
+  labels <- rep(rownames(features), 2)
+  rownames(counts) <- c("a", paste0("gene", 2:12))
+  plain <- .quietTree(features, fixture$class, autoMetaclusters = FALSE)
+  tree <- .quietTree(features, fixture$class, autoMetaclusters = FALSE,
+                     featureLabels = labels, counts = counts)
+  rows <- NULL
+  expect_no_error(rows <- .plottedRows(tree, features, "level_1"))
+  expect_identical(rows, .plottedRows(plain, features, "level_1"))
+  expect_identical(
+    .plottedRows(tree, features, "level_1", rownames(features)), rows
+  )
+
+  # Every gene but the first has another name
+  rownames(counts)[-1] <- paste0("renamed", 2:12)
+  expect_identical(.plottedRows(tree, counts, "level_1", labels),
+                   .plottedRows(plain, counts, "level_1", labels))
+})
+
+test_that("plotMarkerHeatmap works if the tree's labels are not characters", {
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  counts <- rbind(features, features + 1)
+  labels <- rep(rownames(features), 2)
+  rownames(counts) <- paste0(labels, rep(c("A", "B"), each = nrow(features)))
+  geneTree <- function(labels) {
+    .quietTree(features, fixture$class, autoMetaclusters = FALSE,
+               featureLabels = labels, counts = counts)
+  }
+  withr::local_pdf(NULL)
+  tree <- geneTree(as.list(labels))
+  expect_no_error(plotMarkerHeatmap(tree, counts, "level_1"))
+  expect_no_error(plotMarkerHeatmap(tree, counts, "level_1", labels))
+
+  # A factor keeps its order, without the unused levels
+  levels <- rev(rownames(features))
+  tree <- geneTree(factor(labels, levels = c("unused", levels)))
+  rows <- .plottedRows(tree, counts, "level_1")
+  expect_identical(levels(rows$feature), levels)
+  expect_identical(as.character(rows$feature), sub("[AB]$", "", rows$gene))
+})
+
+test_that("gene-level rules keep the order of clusters in the heatmap", {
+  # With the features in reverse, the first marker is not that of cluster 1
+  fixture <- .fourClassFixture()
+  features <- fixture$features[6:1, ]
+  plain <- .quietTree(features, fixture$class, autoMetaclusters = FALSE)
+  tree <- .quietTree(features, fixture$class, autoMetaclusters = FALSE,
+                     featureLabels = rownames(features), counts = features)
+  local_mocked_bindings(plotHeatmap = function(colGroupOrder, ...) {
+    as.character(colGroupOrder$groupName)
+  })
+  clusters <- plotMarkerHeatmap(plain, features, "level_1")
+  expect_identical(clusters, as.character(1:4))
+  expect_identical(plotMarkerHeatmap(tree, features, "level_1"), clusters)
+})
+
+test_that("plotMarkerHeatmap labels genes with spaces in their names", {
+  # Pasted together, gene "A B" of "C" looks like gene "A" of "B C"
+  class <- rep(1:2, each = 20)
+  noise <- rep(seq_len(20), 2) / 100
+  features <- rbind(C = 5 * (class == 1) + noise,
+                    "B C" = 5 * (class == 2) + noise)
+  colnames(features) <- paste0("Cell_", seq_along(class))
+  counts <- features[c(1, 2, 1, 2), ]
+  rownames(counts) <- c("A B", "A", "x", "y")
+  tree <- .quietTree(features, class, autoMetaclusters = FALSE,
+                     featureLabels = rep(rownames(features), 2),
+                     counts = counts)
+  rows <- .plottedRows(tree, counts[c(1, 2, 4), ], "level_1",
+                       c("C", "wrong", "B C"))
+  expect_identical(rows$feature[rows$gene == "A"], "B C")
+})
+
+test_that("plotMarkerHeatmap of a split does not need its forced marker", {
+  # f2 splits the two classes, and g is forced as a marker of class 1
+  f2 <- .balancedSplitFixture()$features["f2", 1:40]
+  features <- rbind(f2 = f2, g = replace(rev(f2), 1:3, 0))
+  colnames(features) <- names(f2)
+  counts <- rbind(features, features + 1)
+  labels <- rep(rownames(features), 2)
+  rownames(counts) <- c("f2A", "gA", "f2B", "gB")
+  tree <- .quietTree(features, rep(1:2, each = 20), autoMetaclusters = FALSE,
+                     featureLabels = labels, counts = counts)
+  branch <- tree$branchPoints$level_1
+  expect_identical(branch$statUsed[1], "Split")
+  expect_identical(unique(branch$feature[branch$alternative]), "g")
+  for (given in list(NULL, c("f2", "f2"))) {
+    rows <- NULL
+    expect_no_error(
+      rows <- .plottedRows(tree, counts[c(1, 3), ], "level_1", given)
+    )
+    expect_identical(rows$gene, c("f2A", "f2B"))
+  }
 })

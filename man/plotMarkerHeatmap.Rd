@@ -21,15 +21,19 @@ plotMarkerHeatmap(
 \item{branchPoint}{Character. Name of branch point to plot heatmap for.
 Name should match those in \emph{tree$branchPoints}.}
 
-\item{featureLabels}{List of feature cluster assignments. Length should
+\item{featureLabels}{Vector of feature cluster assignments. Length should
 be equal to number of rows in counts matrix, and formatting should match
 that used in \emph{findMarkersTree()}. Required when using clusters
-of features and not previously provided to \emph{findMarkersTree()}. Not
-needed when the tree's features are rows of the counts matrix, e.g. genes.}
+of features, unless they were provided to \emph{findMarkersTree()} and the
+counts matrix has at least one gene, with the same name, of every marker at
+the branch point. The labels are then taken from the tree. Not needed when
+the tree's features are rows of the counts matrix, e.g. genes.}
 
-\item{topFeatures}{Integer. Number of genes to plot per marker module.
-Genes are sorted based on their AUC for their respective cluster. 
-Default is 10.}
+\item{topFeatures}{Integer. Number of genes to plot for each cluster or
+metacluster, or for the marker of a balanced split. Genes are sorted based
+on their AUC for their respective cluster. Only used if the tree has
+gene-level rules and the counts matrix has genes of every marker. Otherwise
+all rows of the markers are plotted. Default is 10.}
 
 \item{silent}{Deprecated. This argument has no effect. Use \code{plot()}
 to draw the returned heatmap.}
