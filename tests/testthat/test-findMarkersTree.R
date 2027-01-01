@@ -1773,3 +1773,32 @@ test_that("plotMarkerHeatmap of a split does not need its forced marker", {
     expect_identical(rows$gene, c("f2A", "f2B"))
   }
 })
+
+test_that("plotMarkerHeatmap works for a branch point with one gene", {
+  # Issue 563: a single row can't be clustered. The first level is a one-off
+  # split and the second a balanced one, each with one marker.
+  fixture <- .balancedSplitFixture()
+  tree <- .quietTree(fixture$features, fixture$class,
+                     autoMetaclusters = FALSE)
+  statUsed <- vapply(tree$branchPoints, function(br) br$statUsed[1],
+                     FUN.VALUE = character(1))
+  expect_setequal(statUsed, c("One-off", "Split"))
+
+  # A counts matrix with one row
+  class <- rep(1:2, each = 20)
+  counts <- fixture$features["f1", seq_along(class), drop = FALSE]
+  counts[] <- 5 * (class == 1) + seq_along(class) / 100
+  oneRow <- .quietTree(counts, class, autoMetaclusters = FALSE)
+
+  withr::local_pdf(NULL)
+  for (branchPoint in names(tree$branchPoints)) {
+    heatmap <- NULL
+    expect_no_error(
+      heatmap <- plotMarkerHeatmap(tree, fixture$features, branchPoint)
+    )
+    expect_s3_class(heatmap, "gtable")
+  }
+  heatmap <- NULL
+  expect_no_error(heatmap <- plotMarkerHeatmap(oneRow, counts, "level_1"))
+  expect_s3_class(heatmap, "gtable")
+})

@@ -1786,8 +1786,8 @@ semiPheatmap <- function(mat,
     }
   }
 
-  # Do clustering for rows
-  if (isTRUE(clusterRows)) {
+  # Do clustering for rows, unless there is only one
+  if (isTRUE(clusterRows) && nrow(mat) > 1) {
     if (is.null(rowLabel)) {
       rowLabel <- rep(1, nrow(mat))
     } else {
@@ -1824,8 +1824,8 @@ semiPheatmap <- function(mat,
   }
 
 
-  ## Do clustering for columns
-  if (isTRUE(clusterCols)) {
+  ## Do clustering for columns, unless there is only one
+  if (isTRUE(clusterCols) && ncol(mat) > 1) {
     if (is.null(colLabel)) {
       colLabel <- rep(1, ncol(mat))
     } else {

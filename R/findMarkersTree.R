@@ -3189,7 +3189,7 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
 #helper function to identify zero-variance genes in a counts matrix
 .removeZeroVariance <- function(counts, cells, markers){
   #subset counts matrix
-  counts <- counts[, cells]
+  counts <- counts[, cells, drop = FALSE]
   
   #scale rows
   counts <- t(scale(t(counts)))

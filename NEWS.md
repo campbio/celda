@@ -1,4 +1,6 @@
 # celda (development version)
+* `plotMarkerHeatmap()` now works for a branch point with one gene, and
+  `plotHeatmap()` with one feature (#563).
 * `findMarkersTree()` now also gives gene-level rules and branch points for
   trees without metaclusters, when `featureLabels` and `counts`, `celda` or
   `seurat` are given. `plotMarkerHeatmap()` then needs no `featureLabels` for
