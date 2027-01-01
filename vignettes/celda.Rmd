@@ -238,23 +238,26 @@ Once users have chosen the K/L parameters for further analysis, the `subsetCelda
 sce <- subsetCeldaList(cgs, params = list(K = 5, L = 10))
 ```
 
-If the "bestOnly" parameter is set to FALSE in the `celdaGridSearch`, then the `selectBestModel` function can be used to select the chains with the lowest log likelihoods within each combination of parameters. Alternatively, users can select a specific chain by specifying the index within the `subsetCeldaList` function.
+If `bestOnly` is set to `FALSE` in `celdaGridSearch`, the results of every chain are returned. The `selectBestModel` function can then be used to select the chain with the highest log likelihood within each combination of parameters. Alternatively, users can select a specific chain by specifying its `index` in the `subsetCeldaList` function.
 
-```{r best_only_cgs, eval = FALSE, message=FALSE}
-cgs <- celdaGridSearch(simsce,
-    paramsTest = list(K = seq(4, 6), L = seq(9, 11)),
+```{r best_only_cgs, message = FALSE}
+# Keep both chains for each value of K
+cgsAll <- celdaGridSearch(simsce,
+    paramsTest = list(K = seq(4, 6), L = 10),
     cores = 1,
     model = "celda_CG",
     nchains = 2,
     maxIter = 100,
     verbose = FALSE,
     bestOnly = FALSE)
+runParams(cgsAll)
 
-cgs <- resamplePerplexity(cgs, doResampling = TRUE, numResample = 2)
+# Select the best chain for each value of K
+cgsBest <- selectBestModel(cgsAll)
+runParams(cgsBest)
 
-cgsK5L10 <- subsetCeldaList(cgs, params = list(K = 5, L = 10))
-
-sce <- selectBestModel(cgsK5L10)
+# Select the final model
+sce <- subsetCeldaList(cgsBest, params = list(K = 5, L = 10))
 ```
 
 

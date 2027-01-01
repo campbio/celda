@@ -76,13 +76,18 @@ to use. Default "featureSubset".}
 run in a celda model. For example,
 \code{list(K = seq(5, 10), L = seq(15, 20))}
 will run all combinations of K from 5 to 10 and L from 15 to 20 in model
-\link{celda_CG}.}
+\link{celda_CG}. Other settings of the model that are a single value, such
+as \code{stopIter} or \code{algorithm}, can be tested too. \code{zInit},
+\code{yInit} and \code{sampleLabel} can only be given in
+\code{paramsFixed}.}
 
 \item{paramsFixed}{List. A list denoting additional parameters to use in
-each celda model. Default NULL.}
+each celda model. Can't contain \code{maxIter}, \code{nchains} or
+\code{verbose}, which are arguments of this function. Default NULL.}
 
 \item{maxIter}{Integer. Maximum number of iterations of sampling to
-perform. Default 200.}
+perform. Not used if \code{paramsTest} contains \code{maxIter}. Default
+200.}
 
 \item{nchains}{Integer. Number of random cluster initializations. Default 3.}
 

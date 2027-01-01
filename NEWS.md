@@ -1,4 +1,24 @@
 # celda (development version)
+* `plotRPC()` now draws the right lines for `celda_CG` grid searches with
+  several values of both K and L. One curve was fitted across all values of L,
+  so the lines didn't follow the points. The lines in the plots of such grids
+  change. It also works with fewer than five values of K or L, where it stopped
+  with an error, and labels the x axis of small grids, where `sep` left out
+  every label (#572).
+* `selectBestModel()` now works on `recursiveSplitCell()` and
+  `recursiveSplitModule()` results. It returned no models, with no message.
+  `appendCeldaList()` now warns when two such lists were run with different
+  priors or labels, as it does for different `paramsFixed` (#552).
+* `celdaGridSearch()` now uses `maxIter` from `paramsTest`. It was ignored, so
+  the `maxIter` column in `runParams()` of earlier results doesn't show what
+  was used; run those searches again. Settings that can't be used in
+  `paramsTest` or `paramsFixed`, such as `verbose` and `nchains`, and settings
+  that are given twice, now stop with a clear error (#553).
+* `celdaGridSearch()` now accepts text settings such as `algorithm` in
+  `paramsTest` (#561).
+* `plotGridSearchPerplexity()` and `plotRPC()` now say that perplexity is
+  missing for `celda_C` and `celda_CG` results (#554).
+* The vignette now shows how to select the best chain of a grid search (#555).
 * `celdaUmap()` and `celdaTsne()` now work for `celda_C()` results on sparse
   counts. They stopped with an error, but when there were as many features as
   cells, `celdaUmap()` could also give a wrong UMAP. Run it again for such
