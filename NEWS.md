@@ -1,4 +1,21 @@
 # celda (development version)
+* `geneSetEnrich()` no longer attaches the enrichR package, and now also works
+  for a matrix when enrichR isn't attached. Scripts that use enrichR functions
+  afterwards need `library(enrichR)`. A failed Enrichr query now gives a clear
+  error (#515).
+* `reportCeldaCGRun()` and `reportCeldaCGPlotResults()` now use `altExpName`,
+  `useAssay`, `reducedDimName` and `exactMatch` everywhere. Some plots used the
+  default names instead, so the reports stopped or could show another assay or
+  model. To plot `features`, `reportCeldaCGPlotResults()` now needs `useAssay`
+  in `sce` itself too, and stops with a clear error without it. It plotted
+  `counts` instead (#469).
+* `reportCeldaCGRun()` and `reportCeldaCGPlotResults()` now stop before
+  rendering when a package they need isn't installed, and name it. The results
+  report needs kableExtra, which is now in Suggests (#516).
+* In the same functions, `pdf = TRUE` now creates PDFs, in a folder next to the
+  report, and `output_dir` can be a relative path or a folder that doesn't
+  exist yet. `reportCeldaCGRun()` with `output_sce_prefix = NULL` now returns
+  the object without saving it (#571).
 * A missing (NA) cluster or module label now gives a clear error. Before,
   `factorizeMatrix()`, `perplexity()`, `clusterProbability()` and
   `celdaHeatmap()` could end the R session for dense counts stored as doubles,

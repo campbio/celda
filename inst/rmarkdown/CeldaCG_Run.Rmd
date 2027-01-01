@@ -25,6 +25,7 @@ params:
   sceFile: sceFile
   showSession: showSession
   pdf: pdf
+  figPath: figPath
 ---
 
 
@@ -45,7 +46,7 @@ require(ggplot2)
 sce <- params$sce
 L <- params$L
 K <- params$K
-sampleName <- params$sampleName
+sampleLabel <- params$sampleLabel
 altExpName <- params$altExpName
 useAssay <- params$useAssay
 initialL <- params$initialL
@@ -68,7 +69,7 @@ space <- "
 
 "
 
-dev <- ifelse(isTRUE(pdf), c("png"), c("png", "pdf"))
+dev <- if (isTRUE(pdf)) c("png", "pdf") else "png"
 knitr::opts_chunk$set(
   echo = TRUE,
   cache = FALSE,
@@ -79,6 +80,10 @@ knitr::opts_chunk$set(
   fig.keep = "all",
   dev = dev
 )
+if (isTRUE(pdf)) {
+  # Figures in the default folder are deleted after rendering
+  opts_chunk$set(fig.path = params$figPath)
+}
 ```
 
 
@@ -147,8 +152,8 @@ The ```recursiveSplitCell``` function fits different celda models for a range of
 ```{r cell_split}
 # Select number of gene modules
 moduleSplitSelect <-
-  subsetCeldaList(moduleSplit, params = list(L = L))
-initial.modules <- celdaModules(moduleSplitSelect)
+  subsetCeldaList(moduleSplit, params = list(L = L), altExpName = altExpName)
+initial.modules <- celdaModules(moduleSplitSelect, altExpName = altExpName)
 
 # Split cell modules
 cellSplit <-
@@ -171,8 +176,9 @@ p4 <- plotRPC(cellSplit, altExpName = altExpName, sep = 5) +
 grid.arrange(p3, p4,  ncol = 2)
 
 # Select the final model and reorder L/K values
-sce <- subsetCeldaList(cellSplit, params = list(K = K))
-sce <- reorderCelda(sce)
+sce <-
+  subsetCeldaList(cellSplit, params = list(K = K), altExpName = altExpName)
+sce <- reorderCelda(sce, useAssay = useAssay, altExpName = altExpName)
 ```
 
 
@@ -186,10 +192,11 @@ sce <- celdaTsne(sce, useAssay = useAssay, altExpName = altExpName)
 tsne <- reducedDim(altExp(sce, altExpName), "celda_tSNE")
 for (i in seq.int(initialK, maxK)) {
   cat(sprintf(tab4, paste0("K = ", i)))
-  sce.temp <- subsetCeldaList(cellSplit, params = list(K = i))
+  sce.temp <-
+    subsetCeldaList(cellSplit, params = list(K = i), altExpName = altExpName)
   print(
     plotDimReduceCluster(
-      celdaClusters(sce.temp),
+      celdaClusters(sce.temp, altExpName = altExpName),
       dim1 = tsne[, 1],
       dim2 = tsne[, 2],
       labelClusters = TRUE
@@ -206,10 +213,11 @@ sce <- celdaUmap(sce, useAssay = useAssay, altExpName = altExpName)
 umap <- reducedDim(altExp(sce, altExpName), "celda_UMAP")
 for (i in seq.int(initialK, maxK)) {
   cat(sprintf(tab4, paste0("K = ", i)))
-  sce.temp <- subsetCeldaList(cellSplit, params = list(K = i))
+  sce.temp <-
+    subsetCeldaList(cellSplit, params = list(K = i), altExpName = altExpName)
   print(
     plotDimReduceCluster(
-      celdaClusters(sce.temp),
+      celdaClusters(sce.temp, altExpName = altExpName),
       dim1 = umap[, 1],
       dim2 = umap[, 2],
       labelClusters = TRUE
@@ -221,7 +229,7 @@ for (i in seq.int(initialK, maxK)) {
 
 
 ## Save the final model
-The SCE object with the final celda model will be saved to the file: ```r basename(sceFile)```.
+`r if (!is.null(sceFile)) paste0("The SCE object with the final celda model will be saved to the file: <code>", basename(sceFile), "</code>.")`
 ```{r saving}
 if (!is.null(sceFile)) {
   saveRDS(sce, sceFile)

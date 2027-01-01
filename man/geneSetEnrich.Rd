@@ -42,7 +42,8 @@ slot to use if \code{x} is a
 to use. Default "featureSubset".}
 
 \item{databases}{Character vector. Name of reference database. Available
-databases can be viewed by \link[enrichR]{listEnrichrDbs}.}
+databases can be viewed by \link[enrichR]{listEnrichrDbs}, after loading
+enrichR with \code{library(enrichR)}.}
 
 \item{fdr}{False discovery rate (FDR). Numeric. Cutoff value for adjusted
 p-value, terms with FDR below this value are considered significantly
@@ -65,8 +66,11 @@ counts <- M3DExampleData::Mmus_example_list$data
 counts <- counts[seq(1501, 2000), ]
 # cluster genes into 10 modules for quick demo
 sce <- celda_G(x = as.matrix(counts), L = 10, verbose = FALSE)
+\dontshow{if (interactive()) withAutoprint(\{ # examplesIf}
+# query the Enrichr website
 gse <- geneSetEnrich(sce,
   databases = c("GO_Biological_Process_2018", "GO_Molecular_Function_2018"))
+\dontshow{\}) # examplesIf}
 }
 \author{
 Ahmed Youssef, Zhe Wang
