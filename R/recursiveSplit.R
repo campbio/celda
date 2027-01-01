@@ -1642,8 +1642,9 @@ setMethod("recursiveSplitModule",
       nchains = 1,
       verbose = FALSE
     )
-    currentL <- length(unique(as.integer(celdaClusters(modelInitial)$y))) + 1
-    overallY <- as.integer(celdaClusters(modelInitial)$y)
+    # Number the modules in use without gaps, so that none is above currentL
+    overallY <- as.integer(factor(celdaClusters(modelInitial)$y))
+    currentL <- max(overallY) + 1
     ll <- .logLikelihoodcelda_G(
       counts, overallY, params(modelInitial)$L, beta, delta, gamma
     )

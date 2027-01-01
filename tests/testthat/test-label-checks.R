@@ -437,3 +437,38 @@ test_that("findMetaCells works with fewer cells than initK (#550)", {
     regexp = "'initK' must be a positive integer.", fixed = TRUE
   )
 })
+
+test_that("recursiveSplitModule works with empty first modules (#529)", {
+  realG <- .celda_G
+  used <- NULL
+  changed <- 0
+  local_mocked_bindings(
+    .celda_G = function(...) {
+      res <- realG(...)
+      args <- list(...)
+      # The first model is the only one without starting labels
+      if (is.null(args$yInit) && is.null(args$yInitialize)) {
+        y <- as.integer(celdaClusters(res)$y)
+        y[!y %in% used] <- used[1]
+        res@clusters$y <- y
+        changed <<- changed + 1
+      }
+      res
+    }
+  )
+  fittedL <- function() {
+    res <- recursiveSplitModule(checkSim,
+      initialL = 5, maxL = 7, verbose = FALSE
+    )
+    as.integer(runParams(res)$L)
+  }
+  # Modules 2 and 4 are empty, so the highest label is two above the number used
+  used <- c(1, 3, 5)
+  expect_no_error(fitted <- fittedL())
+  expect_identical(fitted, 4:7)
+  # All features in the last module
+  used <- 5
+  expect_no_error(fitted <- fittedL())
+  expect_identical(fitted, 2:7)
+  expect_identical(changed, 2)
+})
