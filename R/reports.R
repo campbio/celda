@@ -6,8 +6,9 @@
 #'   be selected from \link{recursiveSplitCell}. After a \link{celda_CG} model
 #'   has been fit, \code{reportCeldaCGPlotResults} can be used to create an HTML
 #'   report for visualization and exploration of the \link{celda_CG} model
-#'   results. Some of the plotting and feature selection functions require the
-#'   installation of the Bioconductor package \code{singleCellTK}.
+#'   results. Both reports require the packages \code{singleCellTK},
+#'   \code{rmarkdown} and \code{knitr}, and \code{reportCeldaCGPlotResults}
+#'   also requires \code{kableExtra}.
 #' @param sce A \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} with the matrix located in
 #'   the assay slot under \code{useAssay}. Rows represent features and columns
 #'   represent cells.
@@ -113,6 +114,8 @@ reportCeldaCGRun <-
            output_dir = ".",
            pdf = FALSE,
            showSession = TRUE) {
+    .requireReportPackages(c("rmarkdown", "knitr", "singleCellTK"))
+
     sceFile <-
       file.path(normalizePath(output_dir),
                 paste0(output_sce_prefix, ".rds"))
@@ -178,6 +181,9 @@ reportCeldaCGPlotResults <-
            pdf = FALSE,
            showSetup = TRUE,
            showSession = TRUE) {
+    .requireReportPackages(
+      c("rmarkdown", "knitr", "singleCellTK", "kableExtra")
+    )
 
     moduleFileName <- NULL
     if (!is.null(moduleFilePrefix)) {
@@ -209,3 +215,16 @@ reportCeldaCGPlotResults <-
       knit_root_dir = output_dir
     )
   }
+
+
+# Stop before rendering when a package that the report uses is missing.
+.requireReportPackages <- function(packages) {
+  installed <- vapply(packages, requireNamespace, logical(1), quietly = TRUE)
+  if (!all(installed)) {
+    missing <- paste0("'", packages[!installed], "'", collapse = ", ")
+    stop("This report needs packages that are not installed: ", missing,
+         ". Install them with BiocManager::install(c(", missing, ")).",
+         call. = FALSE)
+  }
+  invisible(TRUE)
+}

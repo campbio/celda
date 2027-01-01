@@ -147,8 +147,9 @@ Default \code{TRUE}.}
   be selected from \link{recursiveSplitCell}. After a \link{celda_CG} model
   has been fit, \code{reportCeldaCGPlotResults} can be used to create an HTML
   report for visualization and exploration of the \link{celda_CG} model
-  results. Some of the plotting and feature selection functions require the
-  installation of the Bioconductor package \code{singleCellTK}.
+  results. Both reports require the packages \code{singleCellTK},
+  \code{rmarkdown} and \code{knitr}, and \code{reportCeldaCGPlotResults}
+  also requires \code{kableExtra}.
 }
 \examples{
 data(sceCeldaCG)
