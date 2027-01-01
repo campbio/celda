@@ -2026,3 +2026,37 @@ test_that("getDecisions puts a value equal to the cut-off below it", {
   features <- rbind(x = c(1, 2, 3))
   expect_identical(getDecisions(rules, features), c("down", "down", "up"))
 })
+
+test_that("each noise cluster gets its own metacluster", {
+  # Issue 558: dbscan labels noise 0, and these clusters were put together in
+  # a metacluster named M0
+  fixture <- .fourClassFixture()
+  class <- fixture$class
+  local_mocked_bindings(umap = .fixedUmap(class), .package = "uwot")
+  metaclusterLabels <- function(clusters) {
+    local_mocked_bindings(dbscan = function(...) list(cluster = clusters),
+                          .package = "dbscan")
+    tree <- .quietTree(fixture$features, class)
+    tree$metaclusterLabels
+  }
+  expect_identical(metaclusterLabels(c(1L, 2L, 0L, 0L)[class]),
+                   paste0("M", class))
+  # One noise cluster
+  expect_identical(metaclusterLabels(c(1L, 1L, 2L, 0L)[class]),
+                   c("M1", "M1", "M2", "M3")[class])
+  # No cluster has most of its cells in dbscan's cluster 2
+  expect_identical(metaclusterLabels(c(1L, 3L, 0L, 0L)[class]),
+                   c("M1", "M3", "M4", "M5")[class])
+})
+
+test_that("the tree has no metaclusters if every cluster is noise", {
+  fixture <- .fourClassFixture()
+  class <- fixture$class
+  local_mocked_bindings(umap = .fixedUmap(class), .package = "uwot")
+  local_mocked_bindings(dbscan = function(...) list(cluster = 0L * class),
+                        .package = "dbscan")
+  expect_identical(
+    .quietTree(fixture$features, class),
+    .quietTree(fixture$features, class, autoMetaclusters = FALSE)
+  )
+})

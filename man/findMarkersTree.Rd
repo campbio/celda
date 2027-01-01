@@ -91,7 +91,9 @@ consecutive brances. Default is FALSE.}
 \item{autoMetaclusters}{Logical. Whether to identify metaclusters prior to
 creating the tree based on the distance between clusters in a UMAP 
 dimensionality reduction projection. A metacluster is simply a large
-cluster that includes several clusters within it. Default is TRUE.}
+cluster that includes several clusters within it. Clusters whose cells are
+mostly outliers in the UMAP each get their own metacluster, unless this is
+so for every cluster. Default is TRUE.}
 
 \item{seed}{Numeric. Seed used to enable reproducible UMAP results
 for identifying metaclusters. Default is 12345.}

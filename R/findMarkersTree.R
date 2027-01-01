@@ -64,7 +64,9 @@ utils::globalVariables(c("xend", "y", "label"))
 #' @param autoMetaclusters Logical. Whether to identify metaclusters prior to
 #'  creating the tree based on the distance between clusters in a UMAP 
 #'  dimensionality reduction projection. A metacluster is simply a large
-#'  cluster that includes several clusters within it. Default is TRUE.
+#'  cluster that includes several clusters within it. Clusters whose cells are
+#'  mostly outliers in the UMAP each get their own metacluster, unless this is
+#'  so for every cluster. Default is TRUE.
 #' @param seed Numeric. Seed used to enable reproducible UMAP results
 #'  for identifying metaclusters. Default is 12345.
 #' @param altSplitThreshold Numeric between 0 and 1. The smallest statistic
@@ -281,6 +283,9 @@ findMarkersTree <- function(features,
                         return(names(sort(table(metaIndices),decreasing=TRUE)[1]))
                       }))
       
+      # dbscan labels noise 0, which isn't a group of cells
+      mapping <- .separateNoise(mapping)
+
       # create list which will contain subtypes of each metacluster
       metaclusters <- vector(mode = "list")
       
@@ -777,6 +782,18 @@ findMarkersTree <- function(features,
     featureLabels = featureLabels,
     counts = counts
   )
+}
+
+# Give each cluster in dbscan's noise group, "0", a metacluster of its own,
+# numbered after the others. If every cluster is noise, they stay together, as
+# no metacluster was found.
+.separateNoise <- function(mapping) {
+  isNoise <- mapping == "0"
+  if (any(isNoise) && !all(isNoise)) {
+    last <- max(as.integer(mapping))
+    mapping[isNoise] <- as.character(last + seq_len(sum(isNoise)))
+  }
+  mapping
 }
 
 # Convert cluster labels to a factor without unused levels. Levels are in
