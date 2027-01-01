@@ -1802,3 +1802,50 @@ test_that("plotMarkerHeatmap works for a branch point with one gene", {
   expect_no_error(heatmap <- plotMarkerHeatmap(oneRow, counts, "level_1"))
   expect_s3_class(heatmap, "gtable")
 })
+
+# Four classes of 20 cells. f1 splits classes 1 and 2 from 3 and 4, f2 marks
+# class 1 in the first pair and f3 marks class 3 in the second. Both have any
+# value in the other pair, so they can't be used first.
+.twoPairsFixture <- function() {
+  withr::with_seed(590, {
+    class <- rep(seq_len(4), each = 20)
+    f1 <- 10 * (class <= 2) + runif(80)
+    f2 <- ifelse(class <= 2, 7 * (class == 1), runif(80, 0, 10)) + runif(80)
+    f3 <- ifelse(class > 2, 7 * (class == 3), runif(80, 0, 10)) + runif(80)
+  })
+  features <- rbind(f1 = f1, f2 = f2, f3 = f3)
+  colnames(features) <- paste0("Cell_", seq_along(class))
+  list(features = features, class = class)
+}
+
+test_that("findMarkersTree does not need unique cell names", {
+  # Issue 590: the cells of a branch were looked up by name. The first tree
+  # starts with a one-off split and the second with a balanced one.
+  oneoff <- .markerTreeFixture()
+  # A branch with only one feature left isn't split
+  oneoff$features <- rbind(oneoff$features, k = 0)
+  balanced <- .twoPairsFixture()
+
+  expectSameTree <- function(fixture, ...) {
+    features <- fixture$features
+    expected <- .quietTree(features, fixture$class, ...)
+    expect_identical(expected$performance$accuracy, 1)
+    unnamed <- unname(features)
+    rownames(unnamed) <- rownames(features)
+    repeated <- features
+    colnames(repeated) <- rep(paste0("Cell_", seq_len(20)), 4)
+
+    for (input in list(unnamed, repeated)) {
+      tree <- NULL
+      expect_no_error(tree <- .quietTree(input, fixture$class, ...))
+      same <- c("rules", "dendro", "branchPoints", "performance")
+      expect_identical(tree[same], expected[same])
+      expect_identical(unname(tree$prediction), unname(expected$prediction))
+      expect_identical(names(tree$prediction), colnames(input))
+    }
+  }
+
+  expectSameTree(oneoff, autoMetaclusters = FALSE)
+  expectSameTree(balanced, autoMetaclusters = FALSE)
+  expectSameTree(oneoff, metaclusters = list(A = 1, B = 2:4))
+})

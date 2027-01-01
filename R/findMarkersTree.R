@@ -1064,7 +1064,7 @@ findMarkersTree <- function(features,
         
         # Create branch from this split.
         branch1 <- .wrapBranchHybrid(
-          split[[1]]$group1,
+          split[[1]]$group1Consensus,
           features, class,
           split$fUsed,
           threshold,
@@ -1093,7 +1093,7 @@ findMarkersTree <- function(features,
         
         # Create branch from this split
         branch2 <- .wrapBranchHybrid(
-          split[[1]]$group2,
+          split[[1]]$group2Consensus,
           features,
           class,
           split$fUsed,
@@ -1119,28 +1119,18 @@ findMarkersTree <- function(features,
         # In this case group 1 will always denote leaves.
       } else if (length(split) > 4) {
         
-        # Get samples that are never in group 1 in this split
-        group1Samples <- unique(unlist(lapply(
-          split[!names(split) %in% c("statUsed", "fUsed", "dirs")],
-          function(X) {
-            X$group1
-          })))
-        group2Samples <- unique(unlist(lapply(
-          split[!names(split) %in% c("statUsed", "fUsed", "dirs")],
-          function(X) {
-            X$group2
-          })))
-        group2Samples <- group2Samples[!group2Samples %in%
-                                         group1Samples]
-        
+        # Get classes that are never in group 1 in this split
+        nodes <- split[!names(split) %in% c("statUsed", "fUsed", "dirs")]
+        group1Classes <- unlist(lapply(nodes, function(X) X$group1Consensus))
+        group2Classes <- unlist(lapply(nodes, function(X) X$group2Consensus))
+        group2Classes <- setdiff(group2Classes, group1Classes)
+
         # Check that there is still more than one class
-        group2Classes <- levels(droplevels(
-          class[rownames(features) %in% group2Samples]))
         if (length(group2Classes) > 1) {
           
           # Create branch from this split
           branch2 <- .wrapBranchHybrid(
-            group2Samples,
+            group2Classes,
             features,
             class,
             split$fUsed,
@@ -1195,9 +1185,9 @@ findMarkersTree <- function(features,
 }
 
 
-# Wrapper to subset the feature and class set for each split
+# Wrapper to split the cells of `classes`, the classes of one branch
 .wrapBranchHybrid <- function(
-    groups,
+    classes,
     features,
     class,
     fUsed,
@@ -1207,7 +1197,7 @@ findMarkersTree <- function(features,
     tryOneoff) {
   
   # Subset for branch to run split
-  gKeep <- rownames(features) %in% groups
+  gKeep <- class %in% classes
   
   # Remove used features?
   if (reuseFeatures) {
@@ -1741,10 +1731,6 @@ findMarkersTree <- function(features,
   group1Consensus <- names(group1Prop)[group1Prop >= 0.5]
   group2Consensus <- names(group1Prop)[group1Prop < 0.5]
   
-  # Get group samples
-  group1 <- rownames(features)[class %in% group1Consensus]
-  group2 <- rownames(features)[class %in% group2Consensus]
-  
   # Get class vector
   group1Class <- droplevels(class[class %in% group1Consensus])
   group2Class <- droplevels(class[class %in% group2Consensus])
@@ -1754,12 +1740,10 @@ findMarkersTree <- function(features,
     value = splitVal,
     stat = stat,
     
-    group1 = group1,
     group1Class = group1Class,
     group1Consensus = group1Consensus,
     group1Prop = c(group1Prop),
     
-    group2 = group2,
     group2Class = group2Class,
     group2Consensus = group2Consensus,
     group2Prop = c(group2Prop)
