@@ -22,7 +22,9 @@
 #'  p-value, terms with FDR below this value are considered significantly
 #'  enriched.
 #' @return List of length 'L' where each member contains the significantly
-#'  enriched terms for the corresponding module.
+#'  enriched terms for the corresponding module. It is empty for a module
+#'  without genes. There is a warning for each database that returns no terms
+#'  for any module, for example because its name is misspelled.
 #' @importFrom enrichR enrichr
 #' @importFrom enrichR listEnrichrDbs
 #' @export
@@ -130,15 +132,32 @@ setMethod("geneSetEnrich",
     enrichR.quiet = TRUE
   )
 
-  lapply(seq_along(modules), function(i) {
-    table <- tryCatch(
+  # Enrichr gives a table without rows for a database that it doesn't have
+  hasTerms <- rep(FALSE, length(databases))
+  res <- lapply(seq_along(modules), function(i) {
+    if (length(modules[[i]]) == 0) {
+      return(character(0))
+    }
+    tables <- tryCatch(
       enrichR::enrichr(genes = modules[[i]], databases = databases),
       error = function(e) {
         stop("The Enrichr query for module ", i, " failed: ",
              conditionMessage(e), call. = FALSE)
       }
     )
-    table <- Reduce(f = rbind, x = table)
-    table[table$Adjusted.P.value < fdr, "Term"]
+    hasTerms <<- hasTerms | vapply(tables, nrow, integer(1)) > 0
+    table <- Reduce(f = rbind, x = tables)
+    as.character(table[table$Adjusted.P.value < fdr, "Term"])
   })
+
+  if (any(lengths(modules) > 0) && !all(hasTerms)) {
+    warning(
+      "Enrichr returned no terms for any module from: ",
+      paste0("'", unique(databases[!hasTerms]), "'", collapse = ", "),
+      ". Check the names in 'databases' with enrichR::listEnrichrDbs(), and ",
+      "that the row names of 'x' are gene symbols.",
+      call. = FALSE
+    )
+  }
+  res
 }

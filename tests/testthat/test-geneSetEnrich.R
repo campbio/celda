@@ -100,3 +100,55 @@ test_that("geneSetEnrich gives a clear error for a bad reply (#515)", {
     fixed = TRUE
   )
 })
+
+# .fakeEnrichr() that stops without genes and doesn't know the database "typo"
+.strictEnrichr <- function(genes, databases, ...) {
+  if (length(genes) < 1) {
+    stop("No genes have been given")
+  }
+  tables <- .fakeEnrichr(genes, databases)
+  tables[databases == "typo"] <- list(
+    data.frame(Term = logical(0), Adjusted.P.value = logical(0))
+  )
+  tables
+}
+
+test_that("geneSetEnrich skips a module without genes (#574)", {
+  .localEnrichR()
+  local_mocked_bindings(enrichr = .strictEnrichr, .package = "enrichR")
+  altExp <- SingleCellExperiment::altExp(sceCeldaCG)
+  rowData <- SummarizedExperiment::rowData(altExp)
+  modules <- as.integer(as.character(rowData$celda_feature_module))
+  modules[modules == 2] <- 1L
+  SummarizedExperiment::rowData(altExp)$celda_feature_module <-
+    factor(modules, levels = 1:10)
+  SingleCellExperiment::altExp(sceCeldaCG) <- altExp
+
+  res <- NULL
+  expect_no_error(res <- geneSetEnrich(sceCeldaCG, databases = "A"))
+  expect_length(res, 10)
+  expect_identical(res[[2]], character(0))
+  expect_identical(res[[3]], paste("low A", enrichrAddress))
+})
+
+test_that("geneSetEnrich warns about a database without terms (#574)", {
+  .localEnrichR()
+  local_mocked_bindings(enrichr = .strictEnrichr, .package = "enrichR")
+  expect_warning(
+    res <- geneSetEnrich(sceCeldaCG, databases = c("A", "typo")),
+    "Enrichr returned no terms for any module from: 'typo'.",
+    fixed = TRUE
+  )
+  expect_identical(res[[1]], paste("low A", enrichrAddress))
+  # A repeated name is given once
+  typos <- c("typo", "typo")
+  expect_warning(
+    res <- geneSetEnrich(celdaCGSim$counts, celdaCGMod, databases = typos),
+    "from: 'typo'. Check the names in 'databases'",
+    fixed = TRUE
+  )
+  expect_identical(res[[1]], character(0))
+  expect_no_warning(geneSetEnrich(sceCeldaCG, databases = "A"))
+  # Terms above the FDR cutoff aren't a problem with the name
+  expect_no_warning(geneSetEnrich(sceCeldaCG, databases = "A", fdr = 0))
+})

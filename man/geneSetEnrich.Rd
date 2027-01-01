@@ -51,7 +51,9 @@ enriched.}
 }
 \value{
 List of length 'L' where each member contains the significantly
- enriched terms for the corresponding module.
+ enriched terms for the corresponding module. It is empty for a module
+ without genes. There is a warning for each database that returns no terms
+ for any module, for example because its name is misspelled.
 }
 \description{
 Identify and return significantly-enriched terms for each gene
