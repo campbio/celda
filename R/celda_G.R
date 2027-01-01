@@ -49,8 +49,9 @@
 #'  subsequently split into another sqrt(L) modules. With 'predefined', values
 #'  in `yInit` will be used to initialize `y`. Default 'split'.
 #' @param yInit Integer vector or factor. Sets initial starting values of y,
-#'  with one label for each feature. Must use every number from 1 to L.
-#'  `yInit` can only be used when `yInitialize = 'predefined'`. Default NULL.
+#'  with one label for each feature. Must use every number from 1 to L. Can't
+#'  contain NA. `yInit` can only be used when `yInitialize = 'predefined'`.
+#'  Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the `counts` matrix.
 #'  Default NULL.
 #' @param logfile Character. Messages will be redirected to a file named
@@ -114,10 +115,7 @@ setMethod("celda_G",
 
         xClass <- "SingleCellExperiment"
 
-        if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop("'", altExpName, "' is not in altExpNames(x). Run ",
-                 "selectFeatures(x) first.")
-        }
+        .checkAltExpName(x, altExpName)
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)
 
@@ -751,6 +749,25 @@ setMethod("celda_G",
 }
 
 
+# Check the modules chosen for UMAP or t-SNE. NULL chooses all of them.
+.modulesToUse <- function(modules, L) {
+  if (is.null(modules)) {
+    modules <- seq_len(L)
+  }
+  if (!all(modules %in% seq_len(L))) {
+    stop("'modules' must be a vector of numbers between 1 and ", L, ".")
+  }
+  # Counts are divided by the total of the chosen modules, so a single module
+  # has the same value in every cell. Rtsne() can end the R session for that.
+  selected <- length(unique(modules))
+  if (selected < 2) {
+    stop("celdaUmap() and celdaTsne() need at least two feature modules. ",
+         "'modules' selects ", selected, " of the ", L, " in the model.")
+  }
+  modules
+}
+
+
 .prepareCountsForDimReductionCeldaG <- function(sce,
     useAssay,
     maxCells,
@@ -789,19 +806,10 @@ setMethod("celda_G",
         rNames = rNames,
         type = "counts")
 
-    modulesToUse <- seq(nrow(fm$counts$cell))
-    if (!is.null(modules)) {
-        if (!all(modules %in% modulesToUse)) {
-            stop(
-                "'modules' must be a vector of numbers between 1 and ",
-                modulesToUse,
-                "."
-            )
-        }
-        modulesToUse <- modules
-    }
+    modulesToUse <- .modulesToUse(modules, L)
 
-    norm <- t(normalizeCounts(fm$counts$cell[modulesToUse, cellIx],
+    moduleCounts <- fm$counts$cell[modulesToUse, cellIx, drop = FALSE]
+    norm <- t(normalizeCounts(moduleCounts,
         normalize = normalize,
         scaleFactor = scaleFactor,
         transformationFun = transformationFun))

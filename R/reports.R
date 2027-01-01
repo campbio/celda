@@ -39,8 +39,8 @@
 #'   \code{3}.
 #' @param maxFeatures Integer. Maximum number of features to include. If the
 #'   number of features after filtering for \code{minCell} and \code{minCount}
-#'   are greater than \code{maxFeature}, then Seurat's VST function is used to
-#'   select the top variable features. Default \code{5000}.
+#'   are greater than \code{maxFeatures}, then Seurat's VST function is used to
+#'   select the most variable of these features. Default \code{5000}.
 #' @param reducedDimName Character. Name of the reduced dimensional object to be
 #'   used in 2-D scatter plots throughout the report. Default \code{celda_UMAP}.
 #' @param features Character vector.  Expression of these features will be

@@ -127,3 +127,18 @@ test_that("moduleHeatmap works for celda_G models (#556)", {
   expect_s4_class(heatmap, "Heatmap")
   expect_false(.hasColorBar(heatmap))
 })
+
+test_that("moduleHeatmap uses byrow and top (#580)", {
+  .layout <- function(...) {
+    moduleHeatmap(sceCeldaCG, modules = 1:6, ncol = 3, ...)[[1]]
+  }
+  .rows <- function(page) page$layout$t[seq_len(6)]
+  expect_equal(.rows(.layout()), c(1, 1, 1, 2, 2, 2))
+  expect_equal(.rows(.layout(byrow = FALSE)), c(1, 2, 1, 2, 1, 2))
+
+  # Only a title adds a row and a text
+  expect_length(.layout()$grobs, 6)
+  titled <- .layout(top = "All modules")$grobs
+  expect_length(titled, 7)
+  expect_identical(titled[[length(titled)]]$label, "All modules")
+})

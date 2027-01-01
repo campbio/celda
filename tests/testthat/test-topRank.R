@@ -81,3 +81,29 @@ test_that("celdaHeatmap and featureModuleTable allow an empty module (#513)", {
     }
   }
 })
+
+test_that("featureModuleTable writes commas to a .csv file (#575)", {
+  data(sceCeldaCG, envir = environment())
+  altExp <- SingleCellExperiment::altExp(sceCeldaCG)
+  names <- paste0("a,", rownames(altExp), ' "x"')
+  SummarizedExperiment::rowData(altExp)$symbol <- names
+  SingleCellExperiment::altExp(sceCeldaCG) <- altExp
+  table <- featureModuleTable(sceCeldaCG, displayName = "symbol")
+  folder <- withr::local_tempdir()
+  for (name in c("modules.csv", "modules.CSV")) {
+    file <- file.path(folder, name)
+    featureModuleTable(sceCeldaCG, displayName = "symbol", outputFile = file)
+    shown <- NULL
+    expect_no_error(shown <- as.matrix(utils::read.csv(file)))
+    expect_equal(shown, table, ignore_attr = "dimnames")
+  }
+  # Other files are separated by tabs, as before
+  file <- file.path(folder, "modules.txt")
+  featureModuleTable(sceCeldaCG, outputFile = file)
+  expected <- featureModuleTable(sceCeldaCG)
+  expect_identical(
+    readLines(file),
+    c(paste(colnames(expected), collapse = "\t"),
+      apply(expected, 1, paste, collapse = "\t"))
+  )
+})

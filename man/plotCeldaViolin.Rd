@@ -43,7 +43,7 @@ plotCeldaViolin(
 with the matrix located in the assay slot under \code{useAssay}. Rows
 represent features and columns represent cells.}
 
-\item{celdaMod}{Celda object of class "celda_G" or "celda_CG". Used only if
+\item{celdaMod}{Celda object of class "celda_C" or "celda_CG". Used only if
 \code{x} is a matrix object.}
 
 \item{features}{Character vector. Uses these genes for plotting.}

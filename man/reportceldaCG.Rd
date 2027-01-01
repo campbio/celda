@@ -88,8 +88,8 @@ selection. See \link{selectFeatures} for more information. Default
 
 \item{maxFeatures}{Integer. Maximum number of features to include. If the
 number of features after filtering for \code{minCell} and \code{minCount}
-are greater than \code{maxFeature}, then Seurat's VST function is used to
-select the top variable features. Default \code{5000}.}
+are greater than \code{maxFeatures}, then Seurat's VST function is used to
+select the most variable of these features. Default \code{5000}.}
 
 \item{output_file}{Character. Prefix of the html file. Default
 \code{"CeldaCG_ResultReport"}.}

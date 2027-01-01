@@ -516,6 +516,7 @@ setMethod("resamplePerplexity",
 #'  to use. Default "featureSubset". Only works if \code{x} is a
 #'  \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object.
 #' @param sep Numeric. Breaks in the x axis of the resulting plot.
+#'  If this would label only the first value, all of them get a label.
 #' @param alpha Numeric. Passed to \link[ggplot2]{geom_jitter}. Opacity of the points.
 #'  Values of alpha range from 0 to 1, with lower values corresponding
 #'  to more transparent colors.
@@ -613,10 +614,8 @@ setMethod("plotGridSearchPerplexity",
                 )) +
                 ggplot2::ylab("Perplexity") +
                 ggplot2::xlab("K") +
-                ggplot2::scale_x_discrete(breaks = seq(
-                    min(runParams(celdaList)$K),
-                    max(runParams(celdaList)$K), sep
-                )) +
+                ggplot2::scale_x_discrete(
+                    breaks = .sepBreaks(runParams(celdaList)$K, sep)) +
                 ggplot2::theme_bw() +
                 ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                     panel.grid.minor = ggplot2::element_blank())
@@ -633,10 +632,8 @@ setMethod("plotGridSearchPerplexity",
                 )) +
                 ggplot2::ylab("Perplexity") +
                 ggplot2::xlab("K") +
-                ggplot2::scale_x_discrete(breaks = seq(
-                    min(runParams(celdaList)$K),
-                    max(runParams(celdaList)$K), sep
-                )) +
+                ggplot2::scale_x_discrete(
+                    breaks = .sepBreaks(runParams(celdaList)$K, sep)) +
                 ggplot2::theme_bw() +
                 ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                     panel.grid.minor = ggplot2::element_blank())
@@ -655,8 +652,8 @@ setMethod("plotGridSearchPerplexity",
             ggplot2::scale_color_manual(name = "K", values = "black") +
             ggplot2::ylab("Perplexity") +
             ggplot2::xlab("L") +
-            ggplot2::scale_x_discrete(breaks = seq(min(runParams(celdaList)$L),
-                max(runParams(celdaList)$L), sep)) +
+            ggplot2::scale_x_discrete(
+                breaks = .sepBreaks(runParams(celdaList)$L, sep)) +
             ggplot2::theme_bw() +
             ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
                 panel.grid.minor = ggplot2::element_blank())
@@ -702,10 +699,8 @@ setMethod("plotGridSearchPerplexity",
         ) +
         ggplot2::ylab("Perplexity") +
         ggplot2::xlab("K") +
-        ggplot2::scale_x_discrete(breaks = seq(
-            min(runParams(celdaList)$K),
-            max(runParams(celdaList)$K), sep
-        )) +
+        ggplot2::scale_x_discrete(
+            breaks = .sepBreaks(runParams(celdaList)$K, sep)) +
         ggplot2::theme_bw() +
         ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
             panel.grid.minor = ggplot2::element_blank())
@@ -751,10 +746,8 @@ setMethod("plotGridSearchPerplexity",
         ) +
         ggplot2::ylab("Perplexity") +
         ggplot2::xlab("L") +
-        ggplot2::scale_x_discrete(breaks = seq(
-            min(runParams(celdaList)$L),
-            max(runParams(celdaList)$L), sep
-        )) +
+        ggplot2::scale_x_discrete(
+            breaks = .sepBreaks(runParams(celdaList)$L, sep)) +
         ggplot2::theme_bw() +
         ggplot2::theme(panel.grid.major = ggplot2::element_blank(),
             panel.grid.minor = ggplot2::element_blank())
@@ -806,7 +799,8 @@ setMethod("plotGridSearchPerplexity",
 #' @details The points are the changes in perplexity, and each line is a smooth
 #'  curve through their means. For \code{celda_CG} models that differ in both K
 #'  and L, there is one line for each L. A line with fewer than four points
-#'  isn't smoothed.
+#'  isn't smoothed. If a combination of K and L is missing, the changes to and
+#'  from it are left out.
 #'
 #'  With \code{plotKnees = TRUE}, knee points are found on the mean
 #'  perplexity of the models with the kneedle method and drawn as dashed
@@ -972,22 +966,28 @@ setMethod("plotRPC",
   means <- means[stats::complete.cases(means), ]
   if (nrow(means) == 0) {
     stop(
-      "No perplexity differences can be calculated, because too many ",
-      "perplexity values are missing. Check celdaPerplexity()."
+      "No perplexity differences can be calculated, because no two ",
+      "neighboring models have a perplexity. Check celdaPerplexity()."
     )
   }
   means
 }
 
 
-# Values of K or L to label on the x axis of an RPC plot: every 'sep' from the
-# first value. That value has no change, so it isn't plotted. If no other value
-# would get a label, label all of the plotted ones.
+# Values of K or L to label on the x axis of a perplexity plot: every 'sep'
+# from the first value. If no plotted value after the first would get a label,
+# label all of the plotted ones.
+.sepBreaks <- function(values, sep, plotted = unique(values)) {
+  breaks <- seq(min(values), max(values), sep)
+  if (any(breaks[-1] %in% plotted)) breaks else plotted
+}
+
+
+# The same for an RPC plot, which doesn't show the first value, as it has no
+# change
 .rpcBreaks <- function(values, changes, sep) {
-  allValues <- as.integer(levels(values))
   plotted <- as.integer(levels(droplevels(values[!is.na(changes)])))
-  breaks <- seq(min(allValues), max(allValues), sep)
-  if (any(breaks %in% plotted)) breaks else plotted
+  .sepBreaks(as.integer(levels(values)), sep, plotted)
 }
 
 
@@ -1023,14 +1023,18 @@ setMethod("plotRPC",
     dt$L <- as.factor(dt$L)
 
     if (nlevels(dt$K) > 1) {
+        dt$perpdiffK <- NA_real_
         for (i in seq(nlevels(dt$L))) {
             for (j in seq(2, nlevels(dt$K))) {
                 p1 <- dt[K == levels(dt$K)[j - 1] & L == levels(dt$L)[i],
                     perplexity]
                 p2 <- dt[K == levels(dt$K)[j] & L == levels(dt$L)[i],
                     perplexity]
-                dt[K == levels(dt$K)[j] & L == levels(dt$L)[i],
-                    "perpdiffK"] <- p2 - p1
+                # No change without a model for the previous K and this L
+                if (length(p1) > 0) {
+                    dt[K == levels(dt$K)[j] & L == levels(dt$L)[i],
+                        "perpdiffK"] <- p2 - p1
+                }
             }
         }
 

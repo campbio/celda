@@ -116,10 +116,7 @@ setMethod("celdaGridSearch",
 
         xClass <- "SingleCellExperiment"
 
-        if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop("'", altExpName, "' is not in altExpNames(x). Run ",
-                 "selectFeatures(x) first.")
-        }
+        .checkAltExpName(x, altExpName)
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)
 

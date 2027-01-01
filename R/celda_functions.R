@@ -210,6 +210,29 @@ normalizeCounts <- function(counts,
 }
 
 
+# Stop unless 'altExpName' is an altExp of 'x'. 'name' is the argument that 'x'
+# was given as, to name in the message.
+.checkAltExpName <- function(x, altExpName, name = "x") {
+  if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
+    stop(
+      "'", altExpName, "' is not in altExpNames(", name, "). Run ",
+      "selectFeatures(", name, ") first.",
+      call. = FALSE
+    )
+  }
+}
+
+
+# Stop if a starting label is NA. 'name' is the argument to name in the message.
+# anyNA() also finds NaN. as.character() finds NA that is a factor level, such
+# as one made by addNA().
+.checkNoNALabels <- function(labels, name) {
+  if (anyNA(labels) || anyNA(as.character(labels))) {
+    stop("'", name, "' contains NA values.", call. = FALSE)
+  }
+}
+
+
 # The settings that control how long a model runs
 .checkRunSettings <- function(maxIter, stopIter, nchains) {
   .checkPositiveInteger(maxIter, "maxIter", allowInf = TRUE)
@@ -680,8 +703,9 @@ distinctColors <- function(n,
 #' @param displayName Character. The column name of
 #'  \code{rowData(sce)} that specifies the display names for
 #'  the features. Default \code{NULL}, which displays the row names.
-#' @param outputFile File name for feature module table. If NULL, file will
-#'  not be created. Default NULL.
+#' @param outputFile File name for feature module table. The values are
+#'  separated by commas if the name ends in \code{.csv}, and by tabs otherwise.
+#'  If NULL, file will not be created. Default NULL.
 #' @return Matrix. Contains a list of features per each column (feature module)
 #' @examples
 #' data(sceCeldaCG)
@@ -729,12 +753,15 @@ featureModuleTable <- function(sce,
   if (is.null(outputFile)) {
     return(res)
   } else {
+    # Names can have commas, so they are quoted in a .csv file
+    isCsv <- grepl("[.]csv$", outputFile, ignore.case = TRUE)
     utils::write.table(
       res,
       file = outputFile,
-      sep = "\t",
+      sep = if (isCsv) "," else "\t",
       row.names = FALSE,
-      quote = FALSE
+      quote = isCsv,
+      qmethod = "double"
     )
   }
 }

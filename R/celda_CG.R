@@ -71,11 +71,13 @@
 #'  subsequently split into another sqrt(L) modules. With 'predefined', values
 #'  in \code{yInit} will be used to initialize \code{y}. Default 'split'.
 #' @param zInit Integer vector or factor. Sets initial starting values of z,
-#'  with one label for each cell. Must use every number from 1 to K. 'zInit'
-#'  is only used when `zInitialize = 'predfined'`. Default NULL.
+#'  with one label for each cell. Must use every number from 1 to K. Can't
+#'  contain NA. 'zInit' is only used when `zInitialize = 'predfined'`.
+#'  Default NULL.
 #' @param yInit Integer vector or factor. Sets initial starting values of y,
-#'  with one label for each feature. Must use every number from 1 to L.
-#'  'yInit' is only be used when `yInitialize = "predefined"`. Default NULL.
+#'  with one label for each feature. Must use every number from 1 to L. Can't
+#'  contain NA. 'yInit' is only be used when `yInitialize = "predefined"`.
+#'  Default NULL.
 #' @param countChecksum Character. An MD5 checksum for the counts matrix.
 #'  Default NULL.
 #' @param logfile Character. Messages will be redirected to a file named
@@ -153,10 +155,7 @@ setMethod("celda_CG",
 
         xClass <- "SingleCellExperiment"
 
-        if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop("'", altExpName, "' is not in altExpNames(x). Run ",
-                 "selectFeatures(x) first.")
-        }
+        .checkAltExpName(x, altExpName)
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)
 
@@ -1019,15 +1018,7 @@ setMethod("celda_CG",
         cNames = cNames,
         rNames = rNames,
         type = "counts")
-    modulesToUse <- seq(nrow(fm$counts$cell))
-    if (!is.null(modules)) {
-        if (!all(modules %in% modulesToUse)) {
-            stop("'modules' must be a vector of numbers between 1 and ",
-                modulesToUse,
-                ".")
-        }
-        modulesToUse <- modules
-    }
+    modulesToUse <- .modulesToUse(modules, L)
 
     ## Select a subset of cells to sample if greater than 'maxCells'
     totalCellsToRemove <- ncol(counts) - maxCells
@@ -1057,7 +1048,8 @@ setMethod("celda_CG",
     }
     cellIx <- which(zInclude)
 
-    norm <- t(normalizeCounts(fm$counts$cell[modulesToUse, cellIx],
+    moduleCounts <- fm$counts$cell[modulesToUse, cellIx, drop = FALSE]
+    norm <- t(normalizeCounts(moduleCounts,
         normalize = normalize,
         scaleFactor = scaleFactor,
         transformationFun = transformationFun))
