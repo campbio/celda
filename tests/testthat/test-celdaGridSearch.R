@@ -434,3 +434,89 @@ test_that("appendCeldaList works on lists without recorded settings (#514)", {
     )
   }
 })
+
+# GitHub issue #552: these results name the column 'log_likelihood'
+test_that("selectBestModel works on recursiveSplit results", {
+  modules <- recursiveSplitModule(
+    gsSim,
+    initialL = 2, maxL = 4, verbose = FALSE
+  )
+  cells <- recursiveSplitCell(gsSim, initialK = 2, maxK = 4, verbose = FALSE)
+  biclusters <- recursiveSplitCell(
+    gsSim,
+    initialK = 2, maxK = 4, verbose = FALSE,
+    yInit = celdaModules(subsetCeldaList(modules, list(L = 3)))
+  )
+  for (sce in list(modules, cells, biclusters)) {
+    expect_gt(length(resList(sce)), 1)
+    # One model for each K or L, so all of them are kept
+    expect_equal(runParams(selectBestModel(sce)), runParams(sce))
+    bestList <- selectBestModel(gridList(sce))
+    expect_length(resList(bestList), length(resList(sce)))
+  }
+
+  # Two models for each K in a combined list: the better one is selected
+  worse <- gridList(cells)
+  worse@runParams$log_likelihood <- worse@runParams$log_likelihood - 1
+  best <- selectBestModel(appendCeldaList(worse, gridList(cells)))
+  expect_equal(
+    runParams(best)$log_likelihood, runParams(cells)$log_likelihood
+  )
+
+  unknown <- gridList(cells)
+  unknown@runParams$log_likelihood <- NULL
+  expect_error(selectBestModel(unknown), "needs a 'logLikelihood'")
+})
+
+test_that("appendCeldaList warns when recursiveSplit settings differ", {
+  splitCells <- function(...) {
+    gridList(recursiveSplitCell(
+      gsSim,
+      initialK = 2, maxK = 3, perplexity = FALSE, verbose = FALSE, ...
+    ))
+  }
+  splitModules <- function(...) {
+    gridList(recursiveSplitModule(
+      gsSim,
+      initialL = 2, maxL = 3, perplexity = FALSE, verbose = FALSE, ...
+    ))
+  }
+  samples <- rep(c("B", "A"), length.out = ncol(gsSim))
+  modules <- rep(1:3, length.out = nrow(altExp(gsSim)))
+  cells <- splitCells(sampleLabel = samples)
+  biclusters <- splitCells(yInit = modules)
+
+  different <- "different settings: "
+  expect_warning(
+    both <- appendCeldaList(cells, splitCells(sampleLabel = samples, beta = 5)),
+    paste0(different, "beta\\.")
+  )
+  expect_warning(
+    appendCeldaList(cells, splitCells(alpha = 2)),
+    paste0(different, "alpha, sampleLabel\\.")
+  )
+  expect_warning(
+    appendCeldaList(splitModules(), splitModules(gamma = 2)),
+    paste0(different, "gamma\\.")
+  )
+  expect_warning(
+    appendCeldaList(biclusters, splitCells(yInit = sort(modules))),
+    paste0(different, "yInit\\.")
+  )
+  # The list already has models with different values
+  expect_warning(appendCeldaList(both, cells), paste0(different, "beta\\."))
+
+  # These don't change how the models compare. 'delta' isn't used by celda_C,
+  # and another number of modules is shown as L.
+  expect_no_warning({
+    appendCeldaList(cells, splitCells(
+      sampleLabel = factor(samples, levels = c("C", "B", "A")),
+      beta = 1L, delta = 3, seed = 1, minCell = 4, reorder = FALSE
+    ))
+    oneSample <- rep("A", ncol(gsSim))
+    appendCeldaList(splitCells(), splitCells(sampleLabel = oneSample))
+    appendCeldaList(splitModules(), splitModules(alpha = 2, seed = 1))
+    appendCeldaList(biclusters, splitCells(yInit = 4 - modules))
+    appendCeldaList(biclusters, splitCells(yInit = pmin(modules, 2)))
+  })
+})

@@ -589,6 +589,9 @@ setMethod("subsetCeldaList",
 #' @description Select the chain with the best log likelihood for each
 #'  combination of tested parameters from a \code{SCE} object gererated by
 #'  \link{celdaGridSearch} or from a \code{celdaList} object.
+#'  \code{recursiveSplitModule} and \code{recursiveSplitCell} fit one model for
+#'  each L or K, so all of their models are kept. To choose K or L, use
+#'  \link{subsetCeldaList}.
 #' @param x Can be one of
 #' \itemize{
 #'  \item A \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object returned from
@@ -674,15 +677,20 @@ setMethod("selectBestModel", signature(x = "celdaList"),
 
 
 # Rows of 'runParams' with the best log likelihood for each combination of
-# parameters
+# parameters. The column is 'logLikelihood' in grid searches and
+# 'log_likelihood' in recursiveSplitCell() and recursiveSplitModule() results.
 .bestRunRows <- function(runParams) {
-  logLikelihood <- .I <- NULL # fix check note
+  .I <- .SD <- NULL # fix check note # nolint: object_name_linter.
+  logLik <- intersect(c("logLikelihood", "log_likelihood"), colnames(runParams))
+  if (length(logLik) != 1) {
+    stop("runParams(x) needs a 'logLikelihood' or 'log_likelihood' column.")
+  }
   group <- setdiff(
     colnames(runParams),
-    c("index", "chain", "logLikelihood", "mean_perplexity", "seed")
+    c("index", "chain", logLik, "mean_perplexity", "seed")
   )
   dt <- data.table::as.data.table(runParams)
-  dt[, .I[which.max(logLikelihood)], by = group]$V1
+  dt[, .I[which.max(.SD[[1]])], by = group, .SDcols = logLik]$V1
 }
 
 
