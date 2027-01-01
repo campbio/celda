@@ -39,7 +39,8 @@ reviewed this spec; what changed is listed at the end.
    as it changes the results of other functions.
 
    Found in the code review, after the approval: with a small `beta`, A can stop
-   the splitting before `maxL`. See #528 below.
+   the splitting before `maxL`. See #528 below. The maintainer confirmed on
+   2027-01-01 that it should stop early then.
 3. **#528: `reorder` in the first model.** The issue asks for it. It changes
    results with the default priors, but only for `reorder = FALSE`.
    - A. Pass it (recommended). The help page says that modules aren't reordered
