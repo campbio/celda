@@ -132,23 +132,24 @@ setMethod("geneSetEnrich",
     enrichR.quiet = TRUE
   )
 
-  # Enrichr gives a table without rows for a database that it doesn't have
-  hasTerms <- rep(FALSE, length(databases))
-  res <- lapply(seq_along(modules), function(i) {
+  results <- lapply(seq_along(modules), function(i) {
     if (length(modules[[i]]) == 0) {
-      return(character(0))
+      return(NULL)
     }
-    tables <- tryCatch(
+    tryCatch(
       enrichR::enrichr(genes = modules[[i]], databases = databases),
       error = function(e) {
         stop("The Enrichr query for module ", i, " failed: ",
              conditionMessage(e), call. = FALSE)
       }
     )
-    hasTerms <<- hasTerms | vapply(tables, nrow, integer(1)) > 0
-    table <- Reduce(f = rbind, x = tables)
-    as.character(table[table$Adjusted.P.value < fdr, "Term"])
   })
+
+  # Enrichr gives a table without rows for a database that it doesn't have
+  hasTerms <- rep(FALSE, length(databases))
+  for (tables in results[lengths(modules) > 0]) {
+    hasTerms <- hasTerms | vapply(tables, nrow, integer(1)) > 0
+  }
 
   if (any(lengths(modules) > 0) && !all(hasTerms)) {
     warning(
@@ -160,5 +161,9 @@ setMethod("geneSetEnrich",
       call. = FALSE
     )
   }
-  res
+
+  lapply(results, function(tables) {
+    table <- Reduce(f = rbind, x = tables)
+    as.character(table[table$Adjusted.P.value < fdr, "Term"])
+  })
 }
