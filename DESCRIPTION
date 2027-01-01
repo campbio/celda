@@ -27,7 +27,7 @@ Imports: plyr, foreach, ggplot2 (>= 4.0.0), RColorBrewer, grid, scales, gtable,
         circlize, dendextend, ggdendro, pROC (>= 1.16.0)
 Suggests: testthat, knitr, roxygen2, rmarkdown, biomaRt, covr,
         BiocManager, BiocStyle, TENxPBMCData, singleCellTK, M3DExampleData,
-        decontX, scater, Seurat
+        decontX, scater, Seurat, kableExtra
 LinkingTo: Rcpp, RcppEigen
 License: MIT + file LICENSE
 Encoding: UTF-8
