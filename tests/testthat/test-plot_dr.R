@@ -206,3 +206,19 @@ test_that("plotDimReduceModule rescales a constant module to 0 (#502)", {
     expect_equal(range(data$Expression[data$facet == "L3"]), c(0, 1))
   }
 })
+
+test_that("plotDimReduceGrid works with sparse counts (#576)", {
+  data(sceCeldaCG, envir = environment())
+  sce <- sceCeldaCG[1:3, ]
+  .grid <- function(counts) {
+    SummarizedExperiment::assay(sce, "counts") <- counts
+    plot <- NULL
+    cells <- seq_len(ncol(sce))
+    expect_no_error(plot <- plotDimReduceGrid(sce, dim1 = cells, dim2 = cells))
+    plot$data
+  }
+  counts <- SummarizedExperiment::assay(sce, "counts")
+  dense <- .grid(counts)
+  expect_identical(nrow(dense), length(counts))
+  expect_equal(.grid(methods::as(counts, "CsparseMatrix")), dense)
+})

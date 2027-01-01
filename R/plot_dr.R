@@ -200,8 +200,9 @@ setMethod("plotDimReduceGrid",
                                ncol,
                                headers,
                                decreasing) {
-  df <-
-    data.frame(dim1, dim2, t(as.data.frame(matrix)), check.names = FALSE)
+  # as.data.frame() doesn't accept a sparse matrix
+  matrix <- as.data.frame(as.matrix(matrix))
+  df <- data.frame(dim1, dim2, t(matrix), check.names = FALSE)
   naIx <- is.na(dim1) | is.na(dim2)
   df <- df[!naIx, ]
 
