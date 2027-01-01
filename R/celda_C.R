@@ -902,7 +902,8 @@ setMethod("celda_C",
     }
 
     cellIx <- which(zInclude)
-    norm <- t(normalizeCounts(counts[, cellIx],
+    # uwot::umap() and Rtsne::Rtsne() need a dense matrix
+    norm <- t(normalizeCounts(as.matrix(counts[, cellIx]),
         normalize = normalize,
         scaleFactor = scaleFactor,
         transformationFun = transformationFun))
