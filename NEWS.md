@@ -1,4 +1,19 @@
 # celda (development version)
+* `celdaUmap()` and `celdaTsne()` now work for `celda_C()` results on sparse
+  counts. They stopped with an error, but when there were as many features as
+  cells, `celdaUmap()` could also give a wrong UMAP. Run it again for such
+  objects (#551).
+* `moduleHeatmap()` now works for `celda_G()` results without cell clusters,
+  which gave an error. The color bar above the heatmap is shown only when the
+  object has cell clusters (#556).
+* `plotDimReduceFeature()` now shows a feature with the same value in every cell
+  in the middle color. It was shown as missing, or, for some values, as high or
+  low expression. With `midpoint = NULL`, such a feature or a missing value no
+  longer turns every panel grey (#557).
+* `plotHeatmap()` and `celdaHeatmap()` no longer stop when a feature has the
+  same value in every cell that is shown, also when all features do. Such
+  features now get the middle color, which changes some heatmaps that worked
+  before (#557).
 * Cluster and module labels now keep their number when a lower one is missing,
   for example after `droplevels()`, or after subsetting and recoding. Label 4
   was read as 3 when label 3 was missing, so `splitModule()` split the wrong
