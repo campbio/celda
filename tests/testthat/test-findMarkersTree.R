@@ -1945,3 +1945,60 @@ test_that("findMarkersTree ends when no feature separates two clusters", {
   expect_setequal(names(tree$rules),
                   c("A(1)", "A(2)", "A(5)", "B(3)", "C(4)"))
 })
+
+test_that("plotMarkerHeatmap shows markers constant in their own cluster", {
+  # Issue 585: f1 is 5 in all of class 1 and 0 in the others
+  fixture <- .fourClassFixture()
+  class <- fixture$class
+  features <- fixture$features[c("a", "b", "c", "d"), ]
+  features["a", ] <- 5 * (class == 1)
+  counts <- rbind(features, features)
+  rownames(counts) <- paste0(rownames(features), rep(1:2, each = 4))
+  labels <- rep(rownames(features), 2)
+
+  for (metaclusters in list(NULL, list(A = 1, B = 2, C = 3, D = 4))) {
+    branchPoint <- if (is.null(metaclusters)) "level_1" else "top_level"
+    tree <- .quietTree(features, class, metaclusters = metaclusters,
+                       autoMetaclusters = FALSE)
+    rows <- .plottedRows(tree, features, branchPoint)
+    expect_setequal(rows$gene, rownames(features))
+
+    withGenes <- .quietTree(features, class, metaclusters = metaclusters,
+                            autoMetaclusters = FALSE, counts = counts,
+                            featureLabels = labels)
+    rows <- .plottedRows(withGenes, counts, branchPoint)
+    expect_setequal(rows$gene, rownames(counts))
+  }
+
+  # It's the only gene to plot
+  one <- features["a", , drop = FALSE]
+  tree <- .quietTree(one, class == 1, autoMetaclusters = FALSE)
+  withr::local_pdf(NULL)
+  heatmap <- NULL
+  expect_no_error(heatmap <- plotMarkerHeatmap(tree, one, "level_1"))
+  expect_s3_class(heatmap, "gtable")
+})
+
+test_that("plotMarkerHeatmap works for clusters that can't be separated", {
+  # Issues 584 and 585: the gene of this balanced split is constant in all
+  # cells of the branch point
+  fixture <- .inseparableFixture()
+  features <- fixture$features
+  metaclusters <- list(M1 = "A", M2 = "B", M3 = c("C", "D"))
+  trees <- list(
+    .quietTree(features, fixture$class, metaclusters = metaclusters),
+    .quietTree(features, fixture$class, metaclusters = metaclusters,
+               counts = features, featureLabels = rownames(features))
+  )
+  withr::local_pdf(NULL)
+  for (tree in trees) {
+    expect_identical(tree$branchPoints$M3_level_1$statUsed[1], "Split")
+    for (branchPoint in c("M3_level_1", "top_level")) {
+      heatmap <- NULL
+      expect_no_error(
+        heatmap <- plotMarkerHeatmap(tree, features, branchPoint)
+      )
+      expect_s3_class(heatmap, "gtable")
+    }
+  }
+})

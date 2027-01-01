@@ -153,7 +153,7 @@ utils::globalVariables(c("xend", "y", "label"))
 #' # Plot dendrogram
 #' plotDendro(DecTree)
 #' 
-#' @importFrom stats complete.cases dendrapply model.matrix setNames
+#' @importFrom stats dendrapply model.matrix setNames
 #' @importFrom utils head
 #' @import dbscan
 #' @import uwot
@@ -2979,13 +2979,6 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
         #get gene indices
         markerGenes <- which(rownames(counts) %in% genes)
         
-        #get features with non-zero variance to avoid clustering error
-        markerGenes <- .removeZeroVariance(counts, 
-                                           cells = which(
-                                             tree$metaclusterLabels %in%
-                                               unique(curMeta$metacluster)),
-                                           markers = markerGenes)
-        
         #add to list of features
         whichFeatures <- c(whichFeatures, markerGenes)
       }
@@ -2995,13 +2988,6 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
         
         #get marker gene indices
         markerGenes <- which(featureLabels %in% curMarker)
-        
-        #get features with non-zero variance to avoid error
-        markerGenes <- .removeZeroVariance(counts, 
-                                           cells = which(
-                                             tree$metaclusterLabels %in%
-                                               unique(curMeta$metacluster)),
-                                           markers = markerGenes)
         
         #add to list of features
         whichFeatures <- c(whichFeatures, markerGenes)
@@ -3072,13 +3058,6 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
       #get gene indices
       whichFeatures <- which(rownames(counts) %in% genes)
       
-      #get features with non-zero variance to avoid error
-      whichFeatures <- .removeZeroVariance(counts, 
-                                           cells = which(
-                                             tree$classLabels %in%
-                                               unique(branch$class)),
-                                           markers = whichFeatures)
-      
       #create heatmap with only the split feature and split classes
       return(plotHeatmap(counts = counts, z = tree$classLabels,
                          y=featureLabels, featureIx=whichFeatures,
@@ -3089,10 +3068,8 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
     }
     else{
       
-      #get features with non-zero variance to avoid error
-      whichFeatures <- .removeZeroVariance(counts, cells = reorderedCells, 
-                                           markers = which(
-                                             featureLabels==branch$feature[1]))
+      #get gene indices
+      whichFeatures <- which(featureLabels == branch$feature[1])
       
       #create heatmap with only the split feature and split classes
       return(plotHeatmap(counts = counts, z = tree$classLabels,
@@ -3134,26 +3111,13 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
         #get gene indices
         markerGenes <- which(rownames(counts) %in% genes)
         
-        #get features with non-zero variance to avoid error
-        markerGenes <- .removeZeroVariance(counts, 
-                                           cells = which(
-                                             tree$classLabels %in%
-                                               unique(curClass$class)),
-                                           markers = markerGenes)
-        
         #add to list of features
         whichFeatures <- c(whichFeatures, markerGenes)
       }
       else{
         
-        #get features with non-zero variance to avoid error
-        markerGenes <- .removeZeroVariance(
-          counts,
-          cells = which(tree$classLabels %in%
-                          unique(curClass$class)),
-          markers = which(featureLabels %in%
-                            unique(curClass$feature))
-        )
+        #get gene indices
+        markerGenes <- which(featureLabels %in% unique(curClass$feature))
         
         #add to list of features
         whichFeatures <- c(whichFeatures, markerGenes)
@@ -3193,25 +3157,4 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
                        treeheightCell = 0))
   }
   
-}
-
-#helper function to identify zero-variance genes in a counts matrix
-.removeZeroVariance <- function(counts, cells, markers){
-  #subset counts matrix
-  counts <- counts[, cells, drop = FALSE]
-  
-  #scale rows
-  counts <- t(scale(t(counts)))
-  
-  #get indices of genes which have NA
-  zeroVarianceGenes <- which(!complete.cases(counts))
-  
-  #find overlap between zero-variance genes and marker genes
-  zeroVarianceMarkers <- intersect(zeroVarianceGenes, markers)
-  
-  #return indices of marker genes without zero-variance
-  if(length(zeroVarianceMarkers) > 0)
-    return(markers[-which(markers %in% zeroVarianceMarkers)])
-  else
-    return(markers)
 }
