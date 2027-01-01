@@ -106,9 +106,11 @@ to use. Default "featureSubset".}
 (column) in the count matrix. Can't contain NA. Unused factor
 levels are ignored.}
 
-\item{K}{Integer. Number of cell populations. Must be at least 1.}
+\item{K}{Integer. Number of cell populations. Must be from 1 to the
+number of cells.}
 
-\item{L}{Integer. Number of feature modules. Must be at least 1.}
+\item{L}{Integer. Number of feature modules. Must be from 1 to the
+number of features.}
 
 \item{alpha}{Numeric. Concentration parameter for Theta. Adds a pseudocount
 to each cell population in each sample. Default 1.}

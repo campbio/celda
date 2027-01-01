@@ -84,7 +84,8 @@ Counts must be whole numbers of at least 0, with no NA values.}
 \item{altExpName}{The name for the \link[SingleCellExperiment]{altExp} slot
 to use. Default "featureSubset".}
 
-\item{L}{Integer. Number of feature modules. Must be at least 1.}
+\item{L}{Integer. Number of feature modules. Must be from 1 to the
+number of features.}
 
 \item{beta}{Numeric. Concentration parameter for Phi. Adds a pseudocount to
 each feature module in each cell. Default 1.}

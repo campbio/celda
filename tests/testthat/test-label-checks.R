@@ -292,3 +292,148 @@ test_that("recursiveSplit settings that work still do (#519)", {
   expect_identical(fittedL(splitModules(tempK = Inf)), 2:3)
   expect_identical(fittedL(splitModules(tempK = NULL)), 2:3)
 })
+
+test_that("sparse counts with fewer cells or features than K or L (#550)", {
+  data(sceCeldaCG, package = "celda", envir = environment())
+  fewCells <- sceCeldaCG[, 1:3]
+  fewFeatures <- sceCeldaCG
+  altExp(fewFeatures) <- altExp(fewFeatures)[1:3, ]
+  for (sce in list(fewCells, fewFeatures)) {
+    results <- lapply(c("integer", "double", "sparse"), function(form) {
+      small <- altExp(sce)
+      counts(small) <- countForms(counts(small))[[form]]
+      altExp(sce) <- small
+      expect_no_error(ll <- logLikelihood(sce))
+      expect_no_error(factorized <- factorizeMatrix(sce))
+      list(ll = ll, factorized = factorized)
+    })
+    expect_true(is.finite(results[[1]]$ll))
+    expect_equal(results[[2]], results[[1]])
+    expect_equal(results[[3]], results[[1]])
+  }
+})
+
+test_that("K and L can't be above the number of cells and features (#550)", {
+  set.seed(1)
+  counts <- matrix(stats::rpois(48, 5) + 1, nrow = 8, ncol = 6)
+  for (x in lapply(countForms(counts), toSce)) {
+    fit <- function(model, ...) {
+      model(x, ..., maxIter = 1, nchains = 1, verbose = FALSE)
+    }
+    cells <- "'K' (7) is larger than the number of cells (6)."
+    features <- "'L' (9) is larger than the number of features (8)."
+    expect_error(fit(celda_C, K = 7), regexp = cells, fixed = TRUE)
+    expect_error(fit(celda_CG, K = 7, L = 2), regexp = cells, fixed = TRUE)
+    expect_error(fit(celda_G, L = 9), regexp = features, fixed = TRUE)
+    expect_error(fit(celda_CG, K = 2, L = 9), regexp = features, fixed = TRUE)
+    expect_no_error(fit(celda_C, K = 6))
+    expect_no_error(fit(celda_G, L = 8))
+  }
+})
+
+test_that("celdaGridSearch checks every K and L before it starts (#550)", {
+  set.seed(1)
+  counts <- matrix(stats::rpois(48, 5) + 1, nrow = 8, ncol = 6)
+  search <- function(...) {
+    celdaGridSearch(counts,
+      model = "celda_CG", ..., maxIter = 1, nchains = 1, cores = 1,
+      perplexity = FALSE, verbose = FALSE
+    )
+  }
+  # An error from a run that had started would begin with "task 1 failed"
+  cells <- "^'K' \\(7\\) is larger than the number of cells \\(6\\)\\.$"
+  features <- "^'L' \\(9\\) is larger than the number of features \\(8\\)\\.$"
+  expect_error(search(paramsTest = list(K = 6:7, L = 2)), regexp = cells)
+  expect_error(search(paramsTest = list(K = 2, L = 8:9)), regexp = features)
+  expect_error(search(paramsTest = list(L = 2), paramsFixed = list(K = 7)),
+    regexp = cells
+  )
+  expect_error(search(paramsTest = list(K = 2), paramsFixed = list(L = 9)),
+    regexp = features
+  )
+  for (bad in list(0, NA, 2.5, "3", factor(3))) {
+    expect_error(search(paramsTest = list(K = bad, L = 2)),
+      regexp = "^'K' must be a positive integer.$"
+    )
+    expect_error(search(paramsTest = list(K = 2), paramsFixed = list(L = bad)),
+      regexp = "^'L' must be a positive integer.$"
+    )
+  }
+  expect_no_error(
+    search(paramsTest = list(K = c(2, 6)), paramsFixed = list(L = 8))
+  )
+})
+
+test_that("only the default initialK and initialL are lowered (#550)", {
+  set.seed(1)
+  counts <- matrix(stats::rpois(8 * 30, 5) + 1, nrow = 8)
+  fewFeatures <- countForms(counts)
+  fewCells <- countForms(t(counts)[, 1:4])
+  # The matrix method is separate, and takes dense counts only
+  inputs <- list(
+    list(x = fewFeatures$double, y = fewCells$double),
+    list(x = toSce(fewFeatures$double), y = toSce(fewCells$double)),
+    list(x = toSce(fewFeatures$sparse), y = toSce(fewCells$sparse))
+  )
+  for (input in inputs) {
+    expect_error(
+      recursiveSplitModule(input$x, initialL = 10, verbose = FALSE),
+      regexp = "'initialL' (10) is larger than the number of features (8).",
+      fixed = TRUE
+    )
+    expect_error(
+      recursiveSplitCell(input$y, initialK = 5, verbose = FALSE),
+      regexp = "'initialK' (5) is larger than the number of cells (4).",
+      fixed = TRUE
+    )
+    expect_no_error(
+      modules <- recursiveSplitModule(input$x, maxL = 8, verbose = FALSE)
+    )
+    expect_no_error(
+      cells <- recursiveSplitCell(input$y, maxK = 4, verbose = FALSE)
+    )
+    expect_identical(as.integer(runParams(modules)$L), 8L)
+    expect_identical(as.integer(runParams(cells)$K), 4L)
+  }
+})
+
+test_that("a tempL above the number of features works (#550)", {
+  set.seed(1)
+  counts <- matrix(stats::rpois(200, 3) + 1, nrow = 10)
+  expect_no_error(
+    res <- recursiveSplitCell(toSce(counts),
+      initialK = 2, maxK = 3, tempL = 150, verbose = FALSE
+    )
+  )
+  expect_true(all(is.finite(runParams(res)$log_likelihood)))
+})
+
+test_that("findMetaCells works with fewer cells than initK (#550)", {
+  sim <- simulateCells("celda_CG",
+    S = 1, K = 2, L = 3, G = 60, CRange = c(40, 50), seed = 5
+  )
+  keep <- seq_len(23)
+  samples <- rep(c("large", "small"), c(20, 3))
+  logfile <- tempfile(fileext = ".log")
+  labels <- lapply(countForms(counts(sim))[c("double", "sparse")], function(x) {
+    sce <- SingleCellExperiment::SingleCellExperiment(
+      list(counts = x[, keep])
+    )
+    expect_no_error(
+      res <- findMetaCells(sce,
+        initK = 5, maxK = 6, minCellMeta = 2, sampleLabel = samples,
+        logfile = logfile
+      )
+    )
+    res$metacell
+  })
+  expect_true(any(grepl("small", labels$sparse)))
+  expect_identical(labels$sparse, labels$double)
+  # The log has the number that was used for the small sample
+  messages <- grep("from K =", readLines(logfile), value = TRUE)
+  expect_match(messages[1], "from K = +5 +to")
+  expect_match(messages[2], "from K = +3 +to")
+  expect_error(findMetaCells(sim, initK = Inf),
+    regexp = "'initK' must be a positive integer.", fixed = TRUE
+  )
+})

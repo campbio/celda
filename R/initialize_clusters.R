@@ -236,7 +236,7 @@
 
   # Initialize the model with KSubcluster clusters
   res <- .celda_G(counts,
-    L = LSubcluster,
+    L = min(LSubcluster, nrow(counts)),
     maxIter = 10,
     yInitialize = "random",
     beta = beta,

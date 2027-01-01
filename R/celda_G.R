@@ -17,7 +17,8 @@
 #'  \link[SummarizedExperiment]{assay} slot to use. Default "counts".
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
-#' @param L Integer. Number of feature modules. Must be at least 1.
+#' @param L Integer. Number of feature modules. Must be from 1 to the
+#'  number of features.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
 #'  each feature module in each cell. Default 1.
 #' @param delta Numeric. Concentration parameter for Psi. Adds a pseudocount to
@@ -325,7 +326,7 @@ setMethod("celda_G",
   }
   yInitialize <- match.arg(yInitialize)
   .checkRunSettings(maxIter, stopIter, nchains)
-  .checkPositiveInteger(L, "L")
+  .checkClusterNumber(L, "L", nrow(counts), "features")
 
   allChains <- seq(nchains)
 

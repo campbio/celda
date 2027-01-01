@@ -195,6 +195,21 @@ normalizeCounts <- function(counts,
 }
 
 
+# Stop unless K (or L) is a whole number from 1 to 'size', the number of cells
+# (or features). 'name' is the argument to name in the message.
+.checkClusterNumber <- function(value, name, size,
+                                type = c("cells", "features")) {
+  type <- match.arg(type)
+  .checkPositiveInteger(value, name)
+  if (value > size) {
+    stop(
+      "'", name, "' (", value, ") is larger than the number of ", type,
+      " (", size, ")."
+    )
+  }
+}
+
+
 # The settings that control how long a model runs
 .checkRunSettings <- function(maxIter, stopIter, nchains) {
   .checkPositiveInteger(maxIter, "maxIter", allowInf = TRUE)

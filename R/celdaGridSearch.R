@@ -215,6 +215,24 @@ setMethod("celdaGridSearch",
     })
 
 
+# Check every K and L of a grid search before it starts, as a run that stops
+# loses the models that were already fitted. 'paramsTest' has the values to try
+# for each parameter, and 'paramsFixed' has one value.
+.checkGridClusterNumbers <- function(paramsTest, paramsFixed, counts) {
+  checkAll <- function(name, size, type) {
+    values <- c(
+      as.list(as.list(paramsTest)[[name]]),
+      as.list(paramsFixed[names(paramsFixed) == name])
+    )
+    for (value in values) {
+      .checkClusterNumber(value, name, size, type)
+    }
+  }
+  checkAll("K", ncol(counts), "cells")
+  checkAll("L", nrow(counts), "features")
+}
+
+
 .celdaGridSearch <- function(counts,
                             model,
                             paramsTest,
@@ -284,6 +302,8 @@ setMethod("celdaGridSearch",
       " in 'paramsTest' is not currently supported."
     )
   }
+
+  .checkGridClusterNumbers(paramsTest, paramsFixed, counts)
 
   if (any(c("nchains") %in% names(paramsTest))) {
     warning(

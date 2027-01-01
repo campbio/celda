@@ -93,8 +93,9 @@ to use. Default "featureSubset".}
 (column) in the count matrix. Can't contain NA. Unused factor
 levels are ignored.}
 
-\item{initialK}{Integer. Initial number of cell populations to try.
-Default \code{5}.}
+\item{initialK}{Integer. Initial number of cell populations to try. Can't be
+larger than the number of cells. Default \code{5}, or the number of cells if
+that is smaller.}
 
 \item{maxK}{Integer. Maximum number of cell populations to try.
 Splitting stops earlier if no cell population can be split (see

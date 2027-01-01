@@ -197,8 +197,9 @@
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
-#' @param initialK Integer. Initial number of cell populations to try.
-#' Default \code{5}.
+#' @param initialK Integer. Initial number of cell populations to try. Can't be
+#'  larger than the number of cells. Default \code{5}, or the number of cells if
+#'  that is smaller.
 #' @param maxK Integer. Maximum number of cell populations to try.
 #'  Splitting stops earlier if no cell population can be split (see
 #'  \code{minCell}). Default \code{25}.
@@ -344,6 +345,11 @@ setMethod("recursiveSplitCell",
             model <- "celda_C"
         }
 
+        # Only the default is lowered for very small data
+        if (missing(initialK)) {
+          initialK <- min(initialK, ncol(counts))
+        }
+
         celdaList <- .recursiveSplitCellWithSeed(counts = counts,
             sampleLabel = sampleLabel,
             initialK = initialK,
@@ -446,6 +452,11 @@ setMethod("recursiveSplitCell",
             model <- "celda_CG"
         } else {
             model <- "celda_C"
+        }
+
+        # Only the default is lowered for very small data
+        if (missing(initialK)) {
+          initialK <- min(initialK, ncol(x))
         }
 
         celdaList <- .recursiveSplitCellWithSeed(counts = x,
@@ -580,7 +591,7 @@ setMethod("recursiveSplitCell",
   if (!.isPositiveInteger(minCell)) {
     stop("'minCell' must be a positive integer.")
   }
-  .checkPositiveInteger(initialK, "initialK")
+  .checkClusterNumber(initialK, "initialK", ncol(counts), "cells")
   .checkPositiveInteger(maxK, "maxK", allowInf = TRUE)
   if (!is.null(tempL)) {
     .checkPositiveInteger(tempL, "tempL")
@@ -1043,7 +1054,9 @@ setMethod("recursiveSplitCell",
 #'  \link[SingleCellExperiment]{SingleCellExperiment} object. Default "counts".
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
-#' @param initialL Integer. Initial number of modules.
+#' @param initialL Integer. Initial number of modules. Can't be larger than the
+#'  number of features. Default 10, or the number of features if that is
+#'  smaller.
 #' @param maxL Integer. Maximum number of modules. Splitting stops earlier if
 #'  no module can be split (see \code{minFeature}). Default 100.
 #' @param tempK Integer. Number of temporary cell populations to identify and
@@ -1195,6 +1208,11 @@ setMethod("recursiveSplitModule",
             model <- "celda_G"
         }
 
+        # Only the default is lowered for very small data
+        if (missing(initialL)) {
+          initialL <- min(initialL, nrow(counts))
+        }
+
         celdaList <- .recursiveSplitModuleWithSeed(counts = counts,
             initialL = initialL,
             maxL = maxL,
@@ -1294,6 +1312,11 @@ setMethod("recursiveSplitModule",
             model <- "celda_CG"
         } else {
             model <- "celda_G"
+        }
+
+        # Only the default is lowered for very small data
+        if (missing(initialL)) {
+          initialL <- min(initialL, nrow(x))
         }
 
         celdaList <- .recursiveSplitModuleWithSeed(counts = x,
@@ -1433,7 +1456,7 @@ setMethod("recursiveSplitModule",
   if (!.isPositiveInteger(minFeature)) {
     stop("'minFeature' must be a positive integer.")
   }
-  .checkPositiveInteger(initialL, "initialL")
+  .checkClusterNumber(initialL, "initialL", nrow(counts), "features")
   .checkPositiveInteger(maxL, "maxL", allowInf = TRUE)
   if (!is.null(tempK)) {
     .checkPositiveInteger(tempK, "tempK", allowInf = TRUE)

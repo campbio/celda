@@ -20,7 +20,8 @@
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
-#' @param K Integer. Number of cell populations. Must be at least 1.
+#' @param K Integer. Number of cell populations. Must be from 1 to the
+#'  number of cells.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Default 1.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
@@ -355,7 +356,7 @@ setMethod("celda_C",
       stopIter <- 1
     }
     .checkRunSettings(maxIter, stopIter, nchains)
-    .checkPositiveInteger(K, "K")
+    .checkClusterNumber(K, "K", ncol(counts), "cells")
 
     algorithmFun <- ifelse(algorithm == "Gibbs",
       ".cCCalcGibbsProbZ",

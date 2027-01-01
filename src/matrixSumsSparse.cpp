@@ -3,6 +3,21 @@
 // [[Rcpp::depends(RcppEigen)]]
 using namespace Rcpp;
 
+// Labels are used as indices, so each one must be from 1 to 'n'. NA is the
+// lowest integer, so it is below 1.
+static void checkLabels(const IntegerVector &labels, const int n,
+    const char *name, const char *number)
+{
+  if (n < 1) {
+    stop("'%s' must be at least 1.", number);
+  }
+  for (R_xlen_t i = 0; i < labels.size(); ++i) {
+    if (labels[i] < 1 || labels[i] > n) {
+      stop("The entries in '%s' need to be between 1 and '%s'.", name, number);
+    }
+  }
+}
+
 // Function to sum the counts for all cells that belong to a population together
 //Performs the same function as .colSumByGroup but for sparse matrices
 // [[Rcpp::export]]
@@ -16,13 +31,7 @@ Rcpp::NumericMatrix colSumByGroupSparse(
   {
     stop("Length of 'group' must be equal to the number of columns in 'counts'.");
   }
-  if (min(group) < 1 || max(group) > K)
-  {
-    stop("The entries in 'group' need to be between 1 and 'K'");
-  }
-  if(K > counts.cols()) {
-    stop("'K' cannot be bigger than the number of columns in 'counts'.");
-  }
+  checkLabels(group, K, "group", "K");
   
   NumericMatrix x(counts.rows(), K); 
 
@@ -51,13 +60,7 @@ Rcpp::NumericMatrix rowSumByGroupSparse(
   {
     stop("Length of 'group' must be equal to the number of rows in 'counts'.");
   }
-  if (min(group) < 1 || max(group) > L)
-  {
-    stop("The entries in 'group' need to be between 1 and 'L'.");
-  }
-  if(L > counts.rows()) {
-    stop("'L' cannot be bigger than the number of rows in 'counts'.");
-  }
+  checkLabels(group, L, "group", "L");
   
   NumericMatrix x(L, counts.cols()); 
   
@@ -98,20 +101,14 @@ Rcpp::NumericMatrix colSumByGroupChangeSparse(
   {
     stop("Length of 'group' must equal 'pgroup'.");  
   }
-  if (min(group) < 1 || max(group) > K)
-  {
-    stop("The entries in 'group' need to be between 1 and 'K'.");
-  }
-  if (min(pgroup) < 1 || max(pgroup) > K)
-  {
-    stop("The entries in 'pgroup' need to be between 1 and 'K'.");
-  }
+  checkLabels(group, K, "group", "K");
+  checkLabels(pgroup, K, "pgroup", "K");
   if(px.rows() != counts.rows()) 
   {
     stop("'px' and 'counts' must have the same number of rows.");
   }
-  if(K > counts.cols()) {
-    stop("'K' cannot be bigger than the number of columns in 'counts'.");
+  if(px.cols() != K) {
+    stop("'px' must have 'K' columns.");
   }
   
   // Work on a copy so the caller's matrix isn't changed
@@ -155,20 +152,14 @@ Rcpp::NumericMatrix rowSumByGroupChangeSparse(
   {
     stop("Length of 'group' must equal 'pgroup'.");
   }
-  if (min(group) < 1 || max(group) > L)
-  {
-    stop("The entries in 'group' need to be between 1 and 'L'.");
-  }
-  if (min(pgroup) < 1 || max(pgroup) > L)
-  {
-    stop("The entries in 'pgroup' need to be between 1 and 'L'.");
-  }
+  checkLabels(group, L, "group", "L");
+  checkLabels(pgroup, L, "pgroup", "L");
   if(px.cols() != counts.cols()) 
   {
-    stop("'px' and 'counts' must have the same number of rows.");
+    stop("'px' and 'counts' must have the same number of columns.");
   }
-  if(L > counts.rows()) {
-    stop("'L' cannot be bigger than the number of rows in 'counts'.");
+  if(px.rows() != L) {
+    stop("'px' must have 'L' rows.");
   }
   
   // Work on a copy so the caller's matrix isn't changed
