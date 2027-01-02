@@ -191,7 +191,6 @@ importFrom(scales,
   hue_pal
 )
 importFrom(stats,
-  complete.cases,
   dendrapply,
   model.matrix,
   setNames

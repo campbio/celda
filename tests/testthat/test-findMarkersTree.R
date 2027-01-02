@@ -1034,14 +1034,24 @@ test_that("metaclusters can list large cluster numbers", {
   expect_identical(tree$metaclusterLabels, rep(c("A", "B"), each = 40))
 })
 
-test_that("a cluster listed in two metaclusters stays in the first one", {
+test_that("a cluster can't be in two metaclusters", {
+  # Issue 562: it stayed in the first one without a message. If that left a
+  # metacluster with one cluster or none, the call could stop with an unclear
+  # error.
   fixture <- .fourClassFixture()
-  tree <- NULL
-  expect_no_error(
-    tree <- .quietTree(fixture$features, fixture$class,
-                       metaclusters = list(A = 1:2, B = 2:4))
-  )
-  expect_identical(tree$metaclusterLabels, rep(c("A", "B"), each = 40))
+  overlaps <- list("2" = list(A = 1:2, B = 2:4),
+                   "2" = list(A = 1:2, B = 2:3, C = 4),
+                   "1, 2" = list(A = 1:2, B = 1:2, C = 3:4),
+                   "3" = list(A = c("1", "3"), B = 2:4))
+  for (i in seq_along(overlaps)) {
+    expect_error(
+      .quietTree(fixture$features, fixture$class,
+                 metaclusters = overlaps[[i]]),
+      paste0("only one of the 'metaclusters'. Listed more than once: ",
+             names(overlaps)[i], "."),
+      fixed = TRUE
+    )
+  }
 })
 
 test_that("findMarkersTree accepts celda_CG models with factor labels", {
@@ -1801,4 +1811,360 @@ test_that("plotMarkerHeatmap works for a branch point with one gene", {
   heatmap <- NULL
   expect_no_error(heatmap <- plotMarkerHeatmap(oneRow, counts, "level_1"))
   expect_s3_class(heatmap, "gtable")
+})
+
+# Four classes of 20 cells. f1 splits classes 1 and 2 from 3 and 4, f2 marks
+# class 1 in the first pair and f3 marks class 3 in the second. Both have any
+# value in the other pair, so they can't be used first.
+.twoPairsFixture <- function() {
+  withr::with_seed(590, {
+    class <- rep(seq_len(4), each = 20)
+    f1 <- 10 * (class <= 2) + runif(80)
+    f2 <- ifelse(class <= 2, 7 * (class == 1), runif(80, 0, 10)) + runif(80)
+    f3 <- ifelse(class > 2, 7 * (class == 3), runif(80, 0, 10)) + runif(80)
+  })
+  features <- rbind(f1 = f1, f2 = f2, f3 = f3)
+  colnames(features) <- paste0("Cell_", seq_along(class))
+  list(features = features, class = class)
+}
+
+test_that("findMarkersTree does not need unique cell names", {
+  # Issue 590: the cells of a branch were looked up by name. The first tree
+  # starts with a one-off split and the second with a balanced one.
+  oneoff <- .markerTreeFixture()
+  # A branch with only one feature left isn't split
+  oneoff$features <- rbind(oneoff$features, k = 0)
+  balanced <- .twoPairsFixture()
+
+  expectSameTree <- function(fixture, ...) {
+    features <- fixture$features
+    expected <- .quietTree(features, fixture$class, ...)
+    expect_identical(expected$performance$accuracy, 1)
+    unnamed <- unname(features)
+    rownames(unnamed) <- rownames(features)
+    repeated <- features
+    colnames(repeated) <- rep(paste0("Cell_", seq_len(20)), 4)
+
+    for (input in list(unnamed, repeated)) {
+      tree <- NULL
+      expect_no_error(tree <- .quietTree(input, fixture$class, ...))
+      same <- c("rules", "dendro", "branchPoints", "performance")
+      expect_identical(tree[same], expected[same])
+      expect_identical(unname(tree$prediction), unname(expected$prediction))
+      expect_identical(names(tree$prediction), colnames(input))
+    }
+  }
+
+  expectSameTree(oneoff, autoMetaclusters = FALSE)
+  expectSameTree(balanced, autoMetaclusters = FALSE)
+  expectSameTree(oneoff, metaclusters = list(A = 1, B = 2:4))
+})
+
+# Clusters A and B each have a marker. f3 marks C and D, which have the same
+# values.
+.inseparableFixture <- function() {
+  class <- rep(c("A", "B", "C", "D"), each = 15)
+  features <- rbind(f1 = 10 * (class == "A"), f2 = 10 * (class == "B"),
+                    f3 = 10 * (class %in% c("C", "D")))
+  colnames(features) <- paste0("Cell_", seq_along(class))
+  list(features = features, class = class)
+}
+
+.leafLabels <- function(tree) {
+  dendextend::get_leaves_attr(tree$dendro, "label")
+}
+
+test_that("a metacluster that no feature can split is kept together", {
+  # Issue 584: this stopped with "argument is of length zero"
+  fixture <- .inseparableFixture()
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(fixture$features, fixture$class,
+                       metaclusters = list(M1 = "A", M2 = "B",
+                                           M3 = c("C", "D")))
+  )
+  leaves <- c("M1(A)", "M2(B)", "M3(C)", "M3(D)")
+  expect_identical(.leafLabels(tree), leaves)
+  expect_setequal(names(tree$rules), leaves)
+  expect_identical(unname(tree$prediction),
+                   rep(c("M1(A)", "M2(B)", "MISSING"), c(15, 15, 30)))
+  plot <- NULL
+  expect_no_error(plot <- plotDendro(tree))
+  expect_s3_class(plot, "ggplot")
+
+  # f3 marks neither M3 nor M4 alone, so they are merged
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(fixture$features, fixture$class,
+                       metaclusters = list(M1 = "A", M2 = "B", M3 = "C",
+                                           M4 = "D"))
+  )
+  expect_identical(.leafLabels(tree),
+                   c("M1(A)", "M2(B)", "M3+M4(C)", "M3+M4(D)"))
+})
+
+test_that("plotDendro works when no feature separates some clusters", {
+  # Issue 584: "replacement has length zero". t marks cluster 10, and nothing
+  # separates clusters 1 and 2.
+  class <- rep(c(1, 2, 10), each = 20)
+  constant <- matrix(0, nrow = 3, ncol = 60,
+                     dimnames = list(c("k", "j", "i"), paste0("c", 1:60)))
+  someSeparate <- rbind(t = 5 * (class == 10), constant)
+  leaves <- list(c("10", "1", "2"), c("1", "2", "10"))
+  inputs <- list(someSeparate, constant)
+  for (i in seq_along(inputs)) {
+    tree <- .quietTree(inputs[[i]], class, autoMetaclusters = FALSE)
+    plot <- NULL
+    expect_no_error(plot <- plotDendro(tree))
+    expect_s3_class(plot, "ggplot")
+    expect_identical(.leafLabels(tree), leaves[[i]])
+  }
+})
+
+test_that("findMarkersTree ends when no feature separates two clusters", {
+  # Issue 586: with reuseFeatures, classes 1 and 2 were split forever. Without
+  # it, they were split again with every feature that was left.
+  class <- rep(seq_len(5), each = 20)
+  noise <- rep(seq_len(20), 5) / 100
+  features <- rbind(t = 5 * (class > 2) + noise, k = 5 * (class == 3) + noise,
+                    j = 5 * (class == 4) + noise, n1 = noise, n2 = noise,
+                    n3 = noise, n4 = noise)
+  colnames(features) <- paste0("Cell_", seq_along(class))
+
+  for (reuseFeatures in c(TRUE, FALSE)) {
+    tree <- NULL
+    expect_no_error(tree <- .withTimeLimit(
+      .quietTree(features, class, autoMetaclusters = FALSE,
+                 reuseFeatures = reuseFeatures),
+      seconds = 20
+    ))
+    # Level 1 marks classes 3 and 4, level 2 splits off class 5, and level 3
+    # separates nothing
+    rules <- tree$rules[["1"]]
+    expect_identical(unique(rules$level), 1:3)
+    expect_identical(unique(rules$level[is.na(rules$cutoff)]), 3L)
+  }
+
+  # In a metacluster's subtree
+  tree <- NULL
+  expect_no_error(tree <- .withTimeLimit(
+    .quietTree(features, class, reuseFeatures = TRUE,
+               metaclusters = list(A = c(1, 2, 5), B = 3, C = 4)),
+    seconds = 20
+  ))
+  expect_setequal(names(tree$rules),
+                  c("A(1)", "A(2)", "A(5)", "B(3)", "C(4)"))
+})
+
+test_that("plotMarkerHeatmap shows markers constant in their own cluster", {
+  # Issue 585: a is 5 in all of class 1 and 0 in the others
+  fixture <- .fourClassFixture()
+  class <- fixture$class
+  features <- fixture$features[c("a", "b", "c", "d"), ]
+  features["a", ] <- 5 * (class == 1)
+  counts <- rbind(features, features)
+  rownames(counts) <- paste0(rownames(features), rep(1:2, each = 4))
+  labels <- rep(rownames(features), 2)
+
+  for (metaclusters in list(NULL, list(A = 1, B = 2, C = 3, D = 4))) {
+    branchPoint <- if (is.null(metaclusters)) "level_1" else "top_level"
+    tree <- .quietTree(features, class, metaclusters = metaclusters,
+                       autoMetaclusters = FALSE)
+    rows <- .plottedRows(tree, features, branchPoint)
+    expect_setequal(rows$gene, rownames(features))
+
+    withGenes <- .quietTree(features, class, metaclusters = metaclusters,
+                            autoMetaclusters = FALSE, counts = counts,
+                            featureLabels = labels)
+    rows <- .plottedRows(withGenes, counts, branchPoint)
+    expect_setequal(rows$gene, rownames(counts))
+  }
+
+  # It's the only gene to plot
+  one <- features["a", , drop = FALSE]
+  tree <- .quietTree(one, class == 1, autoMetaclusters = FALSE)
+  withr::local_pdf(NULL)
+  heatmap <- NULL
+  expect_no_error(heatmap <- plotMarkerHeatmap(tree, one, "level_1"))
+  expect_s3_class(heatmap, "gtable")
+})
+
+test_that("plotMarkerHeatmap works for clusters that can't be separated", {
+  # Issues 584 and 585: the gene of this balanced split is constant in all
+  # cells of the branch point
+  fixture <- .inseparableFixture()
+  features <- fixture$features
+  metaclusters <- list(M1 = "A", M2 = "B", M3 = c("C", "D"))
+  trees <- list(
+    .quietTree(features, fixture$class, metaclusters = metaclusters),
+    .quietTree(features, fixture$class, metaclusters = metaclusters,
+               counts = features, featureLabels = rownames(features))
+  )
+  withr::local_pdf(NULL)
+  for (tree in trees) {
+    expect_identical(tree$branchPoints$M3_level_1$statUsed[1], "Split")
+    for (branchPoint in c("M3_level_1", "top_level")) {
+      heatmap <- NULL
+      expect_no_error(
+        heatmap <- plotMarkerHeatmap(tree, features, branchPoint)
+      )
+      expect_s3_class(heatmap, "gtable")
+    }
+  }
+})
+
+test_that("a value equal to the cut-off is predicted as in the split", {
+  # Issue 467: for pairwise AUC, the cut-off between classes 1 and 2 is 2,
+  # halfway between 1 and 3. A cell of class 3 has that value: it was below
+  # the cut-off in the tree and above it in the prediction.
+  class <- rep(seq_len(3), each = 20)
+  x <- c(rep(c(1, 3), c(2, 18)), rep(c(1, 0), c(3, 17)), 2, rep(0, 19))
+  features <- rbind(x = x, y = 3 * (class == 2), z = 1 * (class == 3))
+  colnames(features) <- paste0("Cell_", seq_along(class))
+  tree <- .quietTree(features, class, oneoffMetric = "pairwise AUC",
+                     autoMetaclusters = FALSE)
+  rules <- tree$rules[["1"]]
+  expect_identical(rules$cutoff[rules$feature == "x"], 2)
+  expect_identical(tree$prediction[["Cell_41"]], "3")
+})
+
+test_that("getDecisions puts a value equal to the cut-off below it", {
+  # Issue 467
+  rule <- data.frame(feature = "x", direction = 1, cutoff = 2, stat = 1,
+                     level = 1)
+  rules <- list(up = rule, down = transform(rule, direction = -1))
+  features <- rbind(x = c(1, 2, 3))
+  expect_identical(getDecisions(rules, features), c("down", "down", "up"))
+})
+
+test_that("each noise cluster gets its own metacluster", {
+  # Issue 558: dbscan labels noise 0, and these clusters were put together in
+  # a metacluster named M0
+  fixture <- .fourClassFixture()
+  class <- fixture$class
+  local_mocked_bindings(umap = .fixedUmap(class), .package = "uwot")
+  metaclusterLabels <- function(clusters) {
+    local_mocked_bindings(dbscan = function(...) list(cluster = clusters),
+                          .package = "dbscan")
+    tree <- .quietTree(fixture$features, class)
+    tree$metaclusterLabels
+  }
+  expect_identical(metaclusterLabels(c(1L, 2L, 0L, 0L)[class]),
+                   paste0("M", class))
+  # One noise cluster
+  expect_identical(metaclusterLabels(c(1L, 1L, 2L, 0L)[class]),
+                   c("M1", "M1", "M2", "M3")[class])
+  # No cluster has most of its cells in dbscan's cluster 2
+  expect_identical(metaclusterLabels(c(1L, 3L, 0L, 0L)[class]),
+                   c("M1", "M3", "M4", "M5")[class])
+})
+
+test_that("the tree has no metaclusters if every cluster is noise", {
+  fixture <- .fourClassFixture()
+  class <- fixture$class
+  local_mocked_bindings(umap = .fixedUmap(class), .package = "uwot")
+  local_mocked_bindings(dbscan = function(...) list(cluster = 0L * class),
+                        .package = "dbscan")
+  expect_identical(
+    .quietTree(fixture$features, class),
+    .quietTree(fixture$features, class, autoMetaclusters = FALSE)
+  )
+})
+
+test_that("a metacluster can't have the name of an unlisted cluster", {
+  # Issue 562: cluster 3 joined the metacluster without a message
+  fixture <- .fourClassFixture()
+  expect_error(
+    .quietTree(fixture$features, fixture$class,
+               metaclusters = list("3" = 1:2)),
+    "name of a cluster that isn't listed: 3. Rename them"
+  )
+})
+
+test_that("empty and repeated entries of metaclusters are ignored", {
+  # Issue 562: these stopped with unclear errors
+  fixture <- .fourClassFixture()
+  features <- fixture$features
+  class <- fixture$class
+  local_mocked_bindings(umap = .fixedUmap(class), .package = "uwot")
+  for (autoMetaclusters in c(TRUE, FALSE)) {
+    expected <- .quietTree(features, class,
+                           autoMetaclusters = autoMetaclusters)
+    for (empty in list(list(), list(A = NULL), list(A = integer(0)))) {
+      tree <- NULL
+      expect_no_error(
+        tree <- .quietTree(features, class, metaclusters = empty,
+                           autoMetaclusters = autoMetaclusters)
+      )
+      expect_identical(tree, expected)
+    }
+  }
+
+  expected <- .quietTree(features, class,
+                         metaclusters = list(A = 1, B = 2:4))
+  for (metaclusters in list(list(A = c(1, 1), B = 2:4),
+                            list(A = 1, Z = integer(0), B = 2:4))) {
+    tree <- NULL
+    expect_no_error(
+      tree <- .quietTree(features, class, metaclusters = metaclusters)
+    )
+    expect_identical(tree, expected)
+  }
+
+  # An empty entry can have the name of a cluster that isn't listed
+  tree <- NULL
+  expect_no_error(
+    tree <- .quietTree(features, class,
+                       metaclusters = list("3" = integer(0), A = 1:2))
+  )
+  expect_identical(tree, .quietTree(features, class,
+                                    metaclusters = list(A = 1:2)))
+})
+
+test_that("findMarkersTree stops for input that the object replaces", {
+  # Issue 583: these arguments were ignored without a message
+  data(celdaCGSim, celdaCGMod, package = "celda", envir = environment())
+  fixture <- .fourClassFixture()
+  counts <- celdaCGSim$counts
+  celdaTree <- function(...) {
+    .quietTree(..., celda = celdaCGMod, counts = counts,
+               autoMetaclusters = FALSE)
+  }
+  expect_error(
+    celdaTree(fixture$features, fixture$class),
+    "'features' and 'class' can't be combined with 'celda', which provides"
+  )
+  expect_error(celdaTree(features = fixture$features),
+               "'features' can't be combined with 'celda'")
+  expect_error(celdaTree(class = fixture$class),
+               "'class' can't be combined with 'celda'")
+  expect_error(celdaTree(featureLabels = rownames(counts)),
+               "'featureLabels' can't be combined with 'celda'")
+  # NULL counts as not given
+  tree <- NULL
+  expect_no_error(tree <- celdaTree(features = NULL, class = NULL,
+                                    featureLabels = NULL))
+  expect_identical(tree, celdaTree())
+})
+
+test_that("findMarkersTree stops for input that a Seurat object replaces", {
+  seurat <- .seuratFixture("v3")
+  seuratTree <- function(...) {
+    .quietTree(..., seurat = seurat, autoMetaclusters = FALSE)
+  }
+  counts <- matrix(1, nrow = 20, ncol = 60)
+  inputs <- list(features = counts, class = rep(1:3, each = 20),
+                 featureLabels = rep("a", 20), counts = counts)
+  for (input in names(inputs)) {
+    expect_error(do.call(seuratTree, inputs[input]),
+                 paste0("'", input, "' can't be combined with 'seurat'"))
+  }
+  expect_error(
+    do.call(seuratTree, inputs),
+    "'features', 'class', 'featureLabels' and 'counts' can't be combined"
+  )
+  tree <- NULL
+  expect_no_error(tree <- seuratTree(features = NULL, class = NULL,
+                                     featureLabels = NULL, counts = NULL))
+  expect_identical(tree, seuratTree())
 })

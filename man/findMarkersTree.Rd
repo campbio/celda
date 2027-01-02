@@ -23,18 +23,22 @@ findMarkersTree(
 )
 }
 \arguments{
-\item{features}{features-by-samples numeric matrix, e.g. counts matrix.}
+\item{features}{features-by-samples numeric matrix, e.g. counts matrix. Leave
+it out if \code{celda} or \code{seurat} is given.}
 
 \item{class}{Vector of cell cluster labels: integer, character or factor.
 Labels that are all numbers are listed in numeric order. Otherwise, a
 factor keeps the order of its levels and other labels are sorted. Unused
-factor levels are ignored.}
+factor levels are ignored. Leave it out if \code{celda} or \code{seurat}
+is given.}
 
 \item{oneoffMetric}{A character string. What one-off metric to run, either
 `modified F1` or `pairwise AUC`. Default is 'modified F1'.}
 
 \item{metaclusters}{List where each element is a metacluster (e.g. known
 cell type) and all the clusters within that metacluster (e.g. subtypes).
+A cluster can be in only one metacluster. Clusters that aren't listed keep
+their own name, which can't also be the name of a metacluster.
 Default is NULL, where \code{autoMetaclusters} decides whether they are
 identified.}
 
@@ -42,13 +46,15 @@ identified.}
 does each gene belong to? Useful when using clusters of features
 (e.g. gene modules or Seurat PCs) and user wishes to expand tree results
 to individual features (e.g. score individual genes within marker gene modules).
-Must have one label for each row of \code{counts}. Default is NULL.}
+Must have one label for each row of \code{counts}. Leave it out if
+\code{celda} or \code{seurat} is given. Default is NULL.}
 
 \item{counts}{Numeric counts matrix. Useful when using clusters
 of features (e.g. gene modules) and user wishes to expand tree results to
 individual features (e.g. score individual genes within marker gene
 modules). Must have the individual feature names as row names, and the same
-cells as \code{features}. Default is NULL.}
+cells as \code{features}. Leave it out if \code{seurat} is given. Default is
+NULL.}
 
 \item{celda}{A \emph{celda_CG} model. Its modules are used as features and
 its cell clusters as classes. Counts matrix has to be provided as well.
@@ -91,7 +97,9 @@ consecutive brances. Default is FALSE.}
 \item{autoMetaclusters}{Logical. Whether to identify metaclusters prior to
 creating the tree based on the distance between clusters in a UMAP 
 dimensionality reduction projection. A metacluster is simply a large
-cluster that includes several clusters within it. Default is TRUE.}
+cluster that includes several clusters within it. Clusters whose cells are
+mostly outliers in the UMAP each get their own metacluster, unless this is
+so for every cluster. Default is TRUE.}
 
 \item{seed}{Numeric. Seed used to enable reproducible UMAP results
 for identifying metaclusters. Default is 12345.}
@@ -113,8 +121,8 @@ A named list with these elements:
    \item direction - Relationship to feature value. -1 if cluster is
    down-regulated for this feature, 1 if cluster is up-regulated.
    \item cutoff - The feature value that splits the classes. A cell
- follows the rule if its value is at least \code{cutoff} for direction 1,
- or below it for direction -1.
+ follows the rule if its value is above \code{cutoff} for direction 1, or
+ not above it for direction -1.
    \item stat - The performance value returned by the splitting metric for
  this split.
    \item statUsed - Which performance metric was used. "Split" if information
@@ -133,7 +141,8 @@ A named list with these elements:
     doesn't change predictions.
   }
  \item dendro - A dendrogram object of the decision tree output. Plot with 
- plotDendro()
+ plotDendro(). Clusters that no feature separates are leaves of one node.
+ Their cells are predicted as "MISSING".
  \item classLabels - A vector of the class labels used in the model, i.e.
   cell cluster labels.
  \item metaclusterLabels - Optional. If metaclusters were used, a vector of

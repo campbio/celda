@@ -8,27 +8,33 @@ utils::globalVariables(c("xend", "y", "label"))
 #'  Splits are determined by one of two metrics at each split: a one-off metric
 #'  to determine rules for identifying clusters by a single feature, and a
 #'  balanced metric to determine rules for identifying sets of similar clusters.
-#' @param features features-by-samples numeric matrix, e.g. counts matrix.
+#' @param features features-by-samples numeric matrix, e.g. counts matrix. Leave
+#'  it out if \code{celda} or \code{seurat} is given.
 #' @param class Vector of cell cluster labels: integer, character or factor.
 #'  Labels that are all numbers are listed in numeric order. Otherwise, a
 #'  factor keeps the order of its levels and other labels are sorted. Unused
-#'  factor levels are ignored.
+#'  factor levels are ignored. Leave it out if \code{celda} or \code{seurat}
+#'  is given.
 #' @param oneoffMetric A character string. What one-off metric to run, either
 #'  `modified F1` or `pairwise AUC`. Default is 'modified F1'.
 #' @param metaclusters List where each element is a metacluster (e.g. known
 #' cell type) and all the clusters within that metacluster (e.g. subtypes).
+#' A cluster can be in only one metacluster. Clusters that aren't listed keep
+#' their own name, which can't also be the name of a metacluster.
 #' Default is NULL, where \code{autoMetaclusters} decides whether they are
 #' identified.
 #' @param featureLabels  Vector of feature assignments, e.g. which cluster
 #'  does each gene belong to? Useful when using clusters of features
 #'  (e.g. gene modules or Seurat PCs) and user wishes to expand tree results
 #'  to individual features (e.g. score individual genes within marker gene modules).
-#'  Must have one label for each row of \code{counts}. Default is NULL.
+#'  Must have one label for each row of \code{counts}. Leave it out if
+#'  \code{celda} or \code{seurat} is given. Default is NULL.
 #' @param counts Numeric counts matrix. Useful when using clusters
 #'  of features (e.g. gene modules) and user wishes to expand tree results to
 #'  individual features (e.g. score individual genes within marker gene
 #'  modules). Must have the individual feature names as row names, and the same
-#'  cells as \code{features}. Default is NULL.
+#'  cells as \code{features}. Leave it out if \code{seurat} is given. Default is
+#'  NULL.
 #' @param celda A \emph{celda_CG} model. Its modules are used as features and
 #'  its cell clusters as classes. Counts matrix has to be provided as well.
 #'  For other clusterings, use \code{features} and \code{class}. It can't be
@@ -64,7 +70,9 @@ utils::globalVariables(c("xend", "y", "label"))
 #' @param autoMetaclusters Logical. Whether to identify metaclusters prior to
 #'  creating the tree based on the distance between clusters in a UMAP 
 #'  dimensionality reduction projection. A metacluster is simply a large
-#'  cluster that includes several clusters within it. Default is TRUE.
+#'  cluster that includes several clusters within it. Clusters whose cells are
+#'  mostly outliers in the UMAP each get their own metacluster, unless this is
+#'  so for every cluster. Default is TRUE.
 #' @param seed Numeric. Seed used to enable reproducible UMAP results
 #'  for identifying metaclusters. Default is 12345.
 #' @param altSplitThreshold Numeric between 0 and 1. The smallest statistic
@@ -82,8 +90,8 @@ utils::globalVariables(c("xend", "y", "label"))
 #'    \item direction - Relationship to feature value. -1 if cluster is
 #'    down-regulated for this feature, 1 if cluster is up-regulated.
 #'    \item cutoff - The feature value that splits the classes. A cell
-#'  follows the rule if its value is at least \code{cutoff} for direction 1,
-#'  or below it for direction -1.
+#'  follows the rule if its value is above \code{cutoff} for direction 1, or
+#'  not above it for direction -1.
 #'    \item stat - The performance value returned by the splitting metric for
 #'  this split.
 #'    \item statUsed - Which performance metric was used. "Split" if information
@@ -102,7 +110,8 @@ utils::globalVariables(c("xend", "y", "label"))
 #'     doesn't change predictions.
 #'   }
 #'  \item dendro - A dendrogram object of the decision tree output. Plot with 
-#'  plotDendro()
+#'  plotDendro(). Clusters that no feature separates are leaves of one node.
+#'  Their cells are predicted as "MISSING".
 #'  \item classLabels - A vector of the class labels used in the model, i.e.
 #'   cell cluster labels.
 #'  \item metaclusterLabels - Optional. If metaclusters were used, a vector of
@@ -152,7 +161,7 @@ utils::globalVariables(c("xend", "y", "label"))
 #' # Plot dendrogram
 #' plotDendro(DecTree)
 #' 
-#' @importFrom stats complete.cases dendrapply model.matrix setNames
+#' @importFrom stats dendrapply model.matrix setNames
 #' @importFrom utils head
 #' @import dbscan
 #' @import uwot
@@ -177,6 +186,24 @@ findMarkersTree <- function(features,
   
   if (!is.null(celda) && !is.null(seurat)) {
     stop("Give either 'celda' or 'seurat', not both.")
+  }
+
+  # The celda or Seurat object gives these, so they can't be given too
+  if (!is.null(celda) || !is.null(seurat)) {
+    given <- c(
+      features = !missing(features) && !is.null(features),
+      class = !missing(class) && !is.null(class),
+      featureLabels = !is.null(featureLabels),
+      counts = !is.null(seurat) && !is.null(counts)
+    )
+    .checkNoneGiven(names(given)[given],
+                    if (is.null(celda)) "seurat" else "celda")
+  }
+
+  # Ignore metaclusters without clusters. An empty list is the same as NULL.
+  metaclusters <- metaclusters[lengths(metaclusters) > 0]
+  if (length(metaclusters) == 0) {
+    metaclusters <- NULL
   }
 
   # Get the input from the celda or Seurat object if one is given
@@ -280,6 +307,9 @@ findMarkersTree <- function(features,
                         return(names(sort(table(metaIndices),decreasing=TRUE)[1]))
                       }))
       
+      # dbscan labels noise 0, which isn't a group of cells
+      mapping <- .separateNoise(mapping)
+
       # create list which will contain subtypes of each metacluster
       metaclusters <- vector(mode = "list")
       
@@ -294,19 +324,21 @@ findMarkersTree <- function(features,
     }
     
     # Compare clusters by name, whatever type the labels are
-    metaclusters <- lapply(metaclusters, .clusterNames, class = class)
+    metaclusters <- lapply(metaclusters, function(clusters) {
+      unique(.clusterNames(clusters, class))
+    })
 
     # Check that cell types match class labels
     if (mean(unlist(metaclusters) %in% unique(class)) != 1) {
       stop("Provided cell types do not match class labels. ",
            "Please check the 'metaclusters' argument.")
     }
-    
+    .checkMetaclusters(metaclusters, class)
+
     # Create vector with metacluster labels. Clusters are looked up in
-    # `class`, as a metacluster can have the same name as a cluster. In
-    # reverse, so that a cluster listed twice stays in its first metacluster
+    # `class`, as a metacluster can have the same name as a cluster.
     metaclusterLabels <- as.character(class)
-    for (i in rev(names(metaclusters))) {
+    for (i in names(metaclusters)) {
       metaclusterLabels[class %in% metaclusters[[i]]] <- i
     }
     
@@ -689,6 +721,22 @@ findMarkersTree <- function(features,
   }
 }
 
+# Stop if any arguments, named in `given`, are given together with `object`,
+# "celda" or "seurat", which replaces them
+.checkNoneGiven <- function(given, object) {
+  n <- length(given)
+  if (n == 0) {
+    return(invisible())
+  }
+  arguments <- paste0("'", given, "'")
+  if (n > 1) {
+    arguments <- paste(paste(arguments[-n], collapse = ", "), "and",
+                       arguments[n])
+  }
+  stop(arguments, " can't be combined with '", object, "', which provides ",
+       if (n > 1) "them" else "it", ".", call. = FALSE)
+}
+
 # Get the features (the proportion of each module in each cell), the cell
 # cluster labels and the module label of each gene from a celda_CG model
 .celdaTreeInput <- function(celda, counts) {
@@ -778,6 +826,18 @@ findMarkersTree <- function(features,
   )
 }
 
+# Give each cluster in dbscan's noise group, "0", a metacluster of its own,
+# numbered after the others. If every cluster is noise, they stay together, as
+# no metacluster was found.
+.separateNoise <- function(mapping) {
+  isNoise <- mapping == "0"
+  if (any(isNoise) && !all(isNoise)) {
+    last <- max(as.integer(mapping))
+    mapping[isNoise] <- as.character(last + seq_len(sum(isNoise)))
+  }
+  mapping
+}
+
 # Convert cluster labels to a factor without unused levels. Levels are in
 # numeric order if all are numbers. Otherwise, a factor keeps its order and
 # other labels are sorted. For integers, this equals as.factor(class).
@@ -803,6 +863,23 @@ findMarkersTree <- function(features,
                                       found)
   }
   clusterNames
+}
+
+# Check that no cluster is in two metaclusters, and that no metacluster has
+# the name of a cluster that isn't listed, as that cluster would join it
+.checkMetaclusters <- function(metaclusters, class) {
+  clusters <- unlist(metaclusters, use.names = FALSE)
+  repeated <- unique(clusters[duplicated(clusters)])
+  if (length(repeated) > 0) {
+    stop("Each cluster can be in only one of the 'metaclusters'. Listed more ",
+         "than once: ", paste(repeated, collapse = ", "), ".", call. = FALSE)
+  }
+  shared <- intersect(names(metaclusters), setdiff(levels(class), clusters))
+  if (length(shared) > 0) {
+    stop("'metaclusters' has metaclusters with the name of a cluster that ",
+         "isn't listed: ", paste(shared, collapse = ", "), ". Rename them, or ",
+         "list the cluster.", call. = FALSE)
+  }
 }
 
 # Create a table of rules for each branch point, i.e. each node, of the tree.
@@ -1059,12 +1136,14 @@ findMarkersTree <- function(features,
         tryOneoff <- FALSE
       }
       
-      # If length(split == 4) than this split is binary node
-      if (length(split) == 4 & length(split[[1]]$group1Consensus) > 1) {
+      # If length(split == 4) than this split is binary node. If all classes
+      # are on one side, no feature separates them and the branch ends.
+      if (length(split) == 4 && length(split[[1]]$group2Consensus) > 0 &&
+          length(split[[1]]$group1Consensus) > 1) {
         
         # Create branch from this split.
         branch1 <- .wrapBranchHybrid(
-          split[[1]]$group1,
+          split[[1]]$group1Consensus,
           features, class,
           split$fUsed,
           threshold,
@@ -1089,11 +1168,12 @@ findMarkersTree <- function(features,
       }
       
       # If length(split == 4) than this split is binary node
-      if (length(split) == 4 & length(split[[1]]$group2Consensus) > 1) {
+      if (length(split) == 4 && length(split[[1]]$group1Consensus) > 0 &&
+          length(split[[1]]$group2Consensus) > 1) {
         
         # Create branch from this split
         branch2 <- .wrapBranchHybrid(
-          split[[1]]$group2,
+          split[[1]]$group2Consensus,
           features,
           class,
           split$fUsed,
@@ -1119,28 +1199,22 @@ findMarkersTree <- function(features,
         # In this case group 1 will always denote leaves.
       } else if (length(split) > 4) {
         
-        # Get samples that are never in group 1 in this split
-        group1Samples <- unique(unlist(lapply(
-          split[!names(split) %in% c("statUsed", "fUsed", "dirs")],
-          function(X) {
-            X$group1
-          })))
-        group2Samples <- unique(unlist(lapply(
-          split[!names(split) %in% c("statUsed", "fUsed", "dirs")],
-          function(X) {
-            X$group2
-          })))
-        group2Samples <- group2Samples[!group2Samples %in%
-                                         group1Samples]
-        
+        # Get classes that are never in group 1 in this split
+        nodes <- split[!names(split) %in% c("statUsed", "fUsed", "dirs")]
+        group1Classes <- unlist(lapply(nodes, function(node) {
+          node$group1Consensus
+        }))
+        group2Classes <- unlist(lapply(nodes, function(node) {
+          node$group2Consensus
+        }))
+        group2Classes <- setdiff(group2Classes, group1Classes)
+
         # Check that there is still more than one class
-        group2Classes <- levels(droplevels(
-          class[rownames(features) %in% group2Samples]))
         if (length(group2Classes) > 1) {
           
           # Create branch from this split
           branch2 <- .wrapBranchHybrid(
-            group2Samples,
+            group2Classes,
             features,
             class,
             split$fUsed,
@@ -1195,9 +1269,9 @@ findMarkersTree <- function(features,
 }
 
 
-# Wrapper to subset the feature and class set for each split
+# Wrapper to split the cells of `classes`, the classes of one branch
 .wrapBranchHybrid <- function(
-    groups,
+    classes,
     features,
     class,
     fUsed,
@@ -1207,7 +1281,7 @@ findMarkersTree <- function(features,
     tryOneoff) {
   
   # Subset for branch to run split
-  gKeep <- rownames(features) %in% groups
+  gKeep <- class %in% classes
   
   # Remove used features?
   if (reuseFeatures) {
@@ -1741,10 +1815,6 @@ findMarkersTree <- function(features,
   group1Consensus <- names(group1Prop)[group1Prop >= 0.5]
   group2Consensus <- names(group1Prop)[group1Prop < 0.5]
   
-  # Get group samples
-  group1 <- rownames(features)[class %in% group1Consensus]
-  group2 <- rownames(features)[class %in% group2Consensus]
-  
   # Get class vector
   group1Class <- droplevels(class[class %in% group1Consensus])
   group2Class <- droplevels(class[class %in% group2Consensus])
@@ -1754,12 +1824,10 @@ findMarkersTree <- function(features,
     value = splitVal,
     stat = stat,
     
-    group1 = group1,
     group1Class = group1Class,
     group1Consensus = group1Consensus,
     group1Prop = c(group1Prop),
     
-    group2 = group2,
     group2Class = group2Class,
     group2Consensus = group2Consensus,
     group2Prop = c(group2Prop)
@@ -2175,8 +2243,9 @@ getDecisions <- function(rules, features) {
           which(ruleClass$direction == -1)), , drop = FALSE]
       }
       
-      # Check for followed rules
-      ruleClass$check <- ruleClass$sample >= ruleClass$cutoff
+      # Check for followed rules. As in .getSplit(), a value equal to the
+      # cut-off isn't above it.
+      ruleClass$check <- ruleClass$sample > ruleClass$cutoff
       ruleClass$check[ruleClass$direction == -1] <- !ruleClass$check[
         ruleClass$direction == -1]
       
@@ -2229,6 +2298,16 @@ getDecisions <- function(rules, features) {
   
   # Unlist decision tree (one element for each split)
   DecTree <- unlist(tree, recursive = FALSE)
+
+  # Leave out splits that separate nothing, so that their classes are leaves
+  # of the same node
+  separates <- vapply(DecTree, function(split) {
+    length(split[[1]]$group1Consensus) > 0
+  }, FUN.VALUE = logical(1))
+  DecTree <- DecTree[separates]
+  if (length(DecTree) == 0) {
+    return(.singleNodeDendrogram(levels(droplevels(class))))
+  }
   
   if(is.null(splitNames)){
     # Name split by gene and threshold
@@ -2419,6 +2498,17 @@ getDecisions <- function(rules, features) {
   }
   class(dendro) <- "dendrogram"
   return(dendro)
+}
+
+# Make the dendrogram of one node with a leaf for each of `classes`
+.singleNodeDendrogram <- function(classes) {
+  dendro <- lapply(classes, function(leaf) {
+    structure(list(), members = 1, classLabels = leaf, height = 0,
+              label = leaf, leaf = TRUE, name = "1")
+  })
+  structure(dendro, members = length(classes), classLabels = classes,
+            height = 1, midpoint = (length(classes) - 1) / 2,
+            class = "dendrogram")
 }
 
 # Function to calculate the number of non-underscore characters in a string
@@ -2970,13 +3060,6 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
         #get gene indices
         markerGenes <- which(rownames(counts) %in% genes)
         
-        #get features with non-zero variance to avoid clustering error
-        markerGenes <- .removeZeroVariance(counts, 
-                                           cells = which(
-                                             tree$metaclusterLabels %in%
-                                               unique(curMeta$metacluster)),
-                                           markers = markerGenes)
-        
         #add to list of features
         whichFeatures <- c(whichFeatures, markerGenes)
       }
@@ -2986,13 +3069,6 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
         
         #get marker gene indices
         markerGenes <- which(featureLabels %in% curMarker)
-        
-        #get features with non-zero variance to avoid error
-        markerGenes <- .removeZeroVariance(counts, 
-                                           cells = which(
-                                             tree$metaclusterLabels %in%
-                                               unique(curMeta$metacluster)),
-                                           markers = markerGenes)
         
         #add to list of features
         whichFeatures <- c(whichFeatures, markerGenes)
@@ -3063,13 +3139,6 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
       #get gene indices
       whichFeatures <- which(rownames(counts) %in% genes)
       
-      #get features with non-zero variance to avoid error
-      whichFeatures <- .removeZeroVariance(counts, 
-                                           cells = which(
-                                             tree$classLabels %in%
-                                               unique(branch$class)),
-                                           markers = whichFeatures)
-      
       #create heatmap with only the split feature and split classes
       return(plotHeatmap(counts = counts, z = tree$classLabels,
                          y=featureLabels, featureIx=whichFeatures,
@@ -3080,10 +3149,8 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
     }
     else{
       
-      #get features with non-zero variance to avoid error
-      whichFeatures <- .removeZeroVariance(counts, cells = reorderedCells, 
-                                           markers = which(
-                                             featureLabels==branch$feature[1]))
+      #get gene indices
+      whichFeatures <- which(featureLabels == branch$feature[1])
       
       #create heatmap with only the split feature and split classes
       return(plotHeatmap(counts = counts, z = tree$classLabels,
@@ -3125,26 +3192,13 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
         #get gene indices
         markerGenes <- which(rownames(counts) %in% genes)
         
-        #get features with non-zero variance to avoid error
-        markerGenes <- .removeZeroVariance(counts, 
-                                           cells = which(
-                                             tree$classLabels %in%
-                                               unique(curClass$class)),
-                                           markers = markerGenes)
-        
         #add to list of features
         whichFeatures <- c(whichFeatures, markerGenes)
       }
       else{
         
-        #get features with non-zero variance to avoid error
-        markerGenes <- .removeZeroVariance(
-          counts,
-          cells = which(tree$classLabels %in%
-                          unique(curClass$class)),
-          markers = which(featureLabels %in%
-                            unique(curClass$feature))
-        )
+        #get gene indices
+        markerGenes <- which(featureLabels %in% unique(curClass$feature))
         
         #add to list of features
         whichFeatures <- c(whichFeatures, markerGenes)
@@ -3184,25 +3238,4 @@ plotMarkerHeatmap <- function(tree, counts, branchPoint, featureLabels,
                        treeheightCell = 0))
   }
   
-}
-
-#helper function to identify zero-variance genes in a counts matrix
-.removeZeroVariance <- function(counts, cells, markers){
-  #subset counts matrix
-  counts <- counts[, cells, drop = FALSE]
-  
-  #scale rows
-  counts <- t(scale(t(counts)))
-  
-  #get indices of genes which have NA
-  zeroVarianceGenes <- which(!complete.cases(counts))
-  
-  #find overlap between zero-variance genes and marker genes
-  zeroVarianceMarkers <- intersect(zeroVarianceGenes, markers)
-  
-  #return indices of marker genes without zero-variance
-  if(length(zeroVarianceMarkers) > 0)
-    return(markers[-which(markers %in% zeroVarianceMarkers)])
-  else
-    return(markers)
 }
