@@ -150,6 +150,9 @@
   for (i in yToSplit) {
     clustLabel <- .celda_G(counts[y == i, , drop = FALSE],
       L = 2,
+      beta = beta,
+      delta = delta,
+      gamma = gamma,
       yInitialize = "random",
       splitOnIter = -1,
       splitOnLast = FALSE,
@@ -210,11 +213,12 @@
 #'  than the number of true modules expected in the dataset. Default
 #'  \code{NULL.}
 #' @param yInit Integer vector or factor. Module labels, one for each feature,
-#'  using every number from 1 to the number of modules. Cells will be
-#'  clustered using the \link{celda_CG} model based on the modules specified in
-#'  \code{yInit} rather than the counts of individual features. While the
-#'  features will be initialized to the module labels in \code{yInit}, the
-#'  labels will be allowed to move within each new model with a different K.
+#'  using every number from 1 to the number of modules. Can't contain NA. Cells
+#'  will be clustered using the \link{celda_CG} model based on the modules
+#'  specified in \code{yInit} rather than the counts of individual features.
+#'  While the features will be initialized to the module labels in
+#'  \code{yInit}, the labels will be allowed to move within each new model with
+#'  a different K.
 #' @param alpha Numeric. Concentration parameter for Theta. Adds a pseudocount
 #'  to each cell population in each sample. Default \code{1}.
 #' @param beta Numeric. Concentration parameter for Phi. Adds a pseudocount to
@@ -327,10 +331,7 @@ setMethod("recursiveSplitCell",
 
         xClass <- "SingleCellExperiment"
 
-        if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop("'", altExpName, "' is not in altExpNames(x). Run ",
-                 "selectFeatures(x) first.")
-        }
+        .checkAltExpName(x, altExpName)
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)
 
@@ -1062,7 +1063,9 @@ setMethod("recursiveSplitCell",
 #'  number of features. Default 10, or the number of features if that is
 #'  smaller.
 #' @param maxL Integer. Maximum number of modules. Splitting stops earlier if
-#'  no module can be split (see \code{minFeature}). Default 100.
+#'  no module can be split: either none has enough features (see
+#'  \code{minFeature}), or no split into two modules is found, which is more
+#'  likely with a small \code{beta}. Default 100.
 #' @param tempK Integer. Number of temporary cell populations to identify and
 #'  use in module splitting. Only used if \code{zInit = NULL} Collapsing cells
 #'  to a relatively smaller number of cell popluations will increase the
@@ -1071,18 +1074,18 @@ setMethod("recursiveSplitCell",
 #'  dataset. Default \code{100}.
 #' @param zInit Vector or factor. Collapse cells to cell populations based on
 #'  labels in \code{zInit}, one per cell, and then perform module splitting.
-#'  Labels can be integers, characters, or factor levels. If NULL, no
-#'  collapsing will be performed unless \code{tempK} is specified.
+#'  Labels can be integers, characters, or factor levels. Can't contain NA. If
+#'  NULL, no collapsing will be performed unless \code{tempK} is specified.
 #'  Default \code{NULL}.
 #' @param useMetaCells Logical. If \code{TRUE}, the cell labels in
 #'  \code{zInit} (for example meta-cells from \link{findMetaCells}) are kept
 #'  fixed while the modules are split: each model is fit by \link{celda_CG}
 #'  with \code{zInitialize = "fixed"}. If \code{FALSE}, \code{zInit} only
 #'  initializes the cell clusters, which can still change
-#'  (\code{zInitialize = "predefined"}). Requires \code{zInit} with no
-#'  \code{NA} values. Models number the clusters 1 to K, and may renumber
-#'  them when \code{reorder = TRUE}, so use the partition rather than the
-#'  numbers to match them to \code{zInit}. Default \code{FALSE}.
+#'  (\code{zInitialize = "predefined"}). Requires \code{zInit}. Models
+#'  number the clusters 1 to K, and may renumber them when
+#'  \code{reorder = TRUE}, so use the partition rather than the numbers to match
+#'  them to \code{zInit}. Default \code{FALSE}.
 #' @param sampleLabel Vector or factor. Denotes the sample label for each cell
 #'  (column) in the count matrix. Can't contain NA. Unused factor
 #'  levels are ignored.
@@ -1189,10 +1192,7 @@ setMethod("recursiveSplitModule",
 
         xClass <- "SingleCellExperiment"
 
-        if (!altExpName %in% SingleCellExperiment::altExpNames(x)) {
-            stop("'", altExpName, "' is not in altExpNames(x). Run ",
-                 "selectFeatures(x) first.")
-        }
+        .checkAltExpName(x, altExpName)
 
         altExp <- SingleCellExperiment::altExp(x, altExpName)
 
@@ -1495,13 +1495,8 @@ setMethod("recursiveSplitModule",
   s <- as.integer(sampleLabel)
 
   if (!is.null(zInit)) {
-    # A fixed z can't place unlabelled cells
-    if (isTRUE(useMetaCells) && anyNA(zInit)) {
-      stop(
-        "'zInit' contains NA values; every cell needs a label when ",
-        "useMetaCells is TRUE."
-      )
-    }
+    # Before the labels are numbered, which would count NA as a label
+    .checkNoNALabels(zInit, "zInit")
     # Labels can be any type, e.g. meta-cell names from findMetaCells()
     # Number them by label, without gaps
     zInit <- .labelsToIntegers(droplevels(as.factor(zInit)))
@@ -1571,8 +1566,13 @@ setMethod("recursiveSplitModule",
       }
       tempModel <- .celda_CG(
         counts,
+        sampleLabel = sampleLabel,
         L = currentL,
         K = K,
+        alpha = alpha,
+        beta = beta,
+        delta = delta,
+        gamma = gamma,
         stopIter = 5,
         splitOnIter = -1,
         splitOnLast = FALSE,
@@ -1646,8 +1646,12 @@ setMethod("recursiveSplitModule",
     modelInitial <- .celda_G(
       countsZ,
       L = initialL,
+      beta = beta,
+      delta = delta,
+      gamma = gamma,
       nchains = 1,
-      verbose = FALSE
+      verbose = FALSE,
+      reorder = reorder
     )
     # Number the modules in use without gaps, so that none is above currentL
     overallY <- as.integer(factor(celdaClusters(modelInitial)$y))
@@ -1687,6 +1691,9 @@ setMethod("recursiveSplitModule",
       tempModel <- .celda_G(
         countsZ,
         L = currentL,
+        beta = beta,
+        delta = delta,
+        gamma = gamma,
         stopIter = 5,
         splitOnIter = -1,
         splitOnLast = FALSE,
@@ -1774,9 +1781,13 @@ setMethod("recursiveSplitModule",
     modelInitial <- .celda_G(
       counts,
       L = initialL,
+      beta = beta,
+      delta = delta,
+      gamma = gamma,
       maxIter = 20,
       nchains = 1,
-      verbose = FALSE
+      verbose = FALSE,
+      reorder = reorder
     )
     overallY <- as.integer(celdaClusters(modelInitial)$y)
     currentL <- length(unique(overallY)) + 1
@@ -1801,6 +1812,9 @@ setMethod("recursiveSplitModule",
       tempModel <- .celda_G(
         counts,
         L = currentL,
+        beta = beta,
+        delta = delta,
+        gamma = gamma,
         stopIter = 5,
         splitOnIter = -1,
         splitOnLast = FALSE,
