@@ -200,8 +200,9 @@ setMethod("plotDimReduceGrid",
                                ncol,
                                headers,
                                decreasing) {
-  df <-
-    data.frame(dim1, dim2, t(as.data.frame(matrix)), check.names = FALSE)
+  # as.data.frame() doesn't accept a sparse matrix
+  matrix <- as.data.frame(as.matrix(matrix))
+  df <- data.frame(dim1, dim2, t(matrix), check.names = FALSE)
   naIx <- is.na(dim1) | is.na(dim2)
   df <- df[!naIx, ]
 
@@ -837,6 +838,10 @@ setMethod("plotDimReduceModule",
                                  ncol,
                                  decreasing) {
   matrix <- factorized$proportions$cell
+  if (is.null(matrix)) {
+    stop("plotDimReduceModule() needs feature modules, which this model ",
+         "doesn't have. Use a celda_G or celda_CG model.")
+  }
 
   if (rescale == TRUE) {
     for (x in seq(nrow(matrix))) {
@@ -1172,7 +1177,7 @@ setMethod("plotDimReduceCluster",
 #'  \link[SingleCellExperiment:SingleCellExperiment-class]{SingleCellExperiment} object. Default "counts".
 #' @param altExpName The name for the \link[SingleCellExperiment]{altExp} slot
 #'  to use. Default "featureSubset".
-#' @param celdaMod Celda object of class "celda_G" or "celda_CG". Used only if
+#' @param celdaMod Celda object of class "celda_C" or "celda_CG". Used only if
 #'  \code{x} is a matrix object.
 #' @param exactMatch Logical. Whether an exact match or a partial match using
 #'  \code{grep()} is used to look up the feature in the rownames of the counts
@@ -1292,6 +1297,11 @@ setMethod("plotCeldaViolin",
                              exactMatch = TRUE,
                              plotDots = TRUE,
                              dotSize = 0.1) {
+  if (is.null(cluster)) {
+    stop("plotCeldaViolin() needs cell clusters, which this model doesn't ",
+         "have. Use a celda_C or celda_CG model.")
+  }
+
   dataFeature <- as.matrix(counts[featuresIx, , drop = FALSE])
   rownames(dataFeature) <- rnames
   dataFeature <- as.data.frame(t(dataFeature))

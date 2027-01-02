@@ -685,3 +685,47 @@ test_that("plotRPC labels the x axis of small grids", {
   expect_identical(labels("celda_C", data.frame(K = 2:12)), c("7", "12"))
   expect_identical(labels("celda_C", data.frame(K = 2:5), sep = 2), "4")
 })
+
+test_that("plotRPC leaves out changes across a missing K and L (#581)", {
+  grid <- expand.grid(K = 3:9, L = 8:10)
+  perplexity <- 100 / grid$K + 200 / grid$L
+  full <- rpcLine(rpcList("celda_CG", grid, perplexity))
+  for (gap in c(3, 4, 9)) {
+    ix <- !(grid$K == gap & grid$L == 9)
+    line <- NULL
+    expect_no_error(
+      line <- rpcLine(rpcList("celda_CG", grid[ix, ], perplexity[ix]))
+    )
+    # The changes to and from the missing model
+    keep <- !(full$L == 9 & full$K %in% c(gap, gap + 1))
+    expect_equal(line$mean, full$mean[keep])
+    expect_identical(as.character(line$K), as.character(full$K[keep]))
+  }
+  # No two neighbors
+  expect_error(
+    plotRPC(rpcList("celda_CG", data.frame(K = 3:4, L = 8:9), c(9, 8))),
+    "no two neighboring models have a perplexity"
+  )
+})
+
+test_that("plotGridSearchPerplexity labels the x axis of small grids (#582)", {
+  labels <- function(model, grid, ...) {
+    celdaList <- rpcList(model, grid, 20 / seq_len(nrow(grid)))
+    built <- ggplot2::ggplot_build(plotGridSearchPerplexity(celdaList, ...))
+    shown <- built$layout$panel_params[[1]]$x$get_labels()
+    shown[!is.na(shown)]
+  }
+  .all <- function(values, ...) {
+    list(
+      labels("celda_C", data.frame(K = values), ...),
+      labels("celda_G", data.frame(L = values), ...),
+      labels("celda_CG", data.frame(K = values, L = 3), ...),
+      labels("celda_CG", data.frame(K = 3, L = values), ...),
+      labels("celda_CG", expand.grid(K = values, L = 2:3), ...)
+    )
+  }
+  expect_identical(.all(3:6, sep = 10), rep(list(c("3", "4", "5", "6")), 5))
+  expect_identical(.all(c(3, 5, 20)), rep(list(c("3", "5", "20")), 5))
+  # Plots with a label after the first value keep them as they are
+  expect_identical(.all(3:12), rep(list(c("3", "8")), 5))
+})

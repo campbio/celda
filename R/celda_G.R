@@ -749,6 +749,25 @@ setMethod("celda_G",
 }
 
 
+# Check the modules chosen for UMAP or t-SNE. NULL chooses all of them.
+.modulesToUse <- function(modules, L) {
+  if (is.null(modules)) {
+    modules <- seq_len(L)
+  }
+  if (!all(modules %in% seq_len(L))) {
+    stop("'modules' must be a vector of numbers between 1 and ", L, ".")
+  }
+  # Counts are divided by the total of the chosen modules, so a single module
+  # has the same value in every cell. Rtsne() can end the R session for that.
+  selected <- length(unique(modules))
+  if (selected < 2) {
+    stop("celdaUmap() and celdaTsne() need at least two feature modules. ",
+         "'modules' selects ", selected, " of the ", L, " in the model.")
+  }
+  modules
+}
+
+
 .prepareCountsForDimReductionCeldaG <- function(sce,
     useAssay,
     maxCells,
@@ -787,19 +806,10 @@ setMethod("celda_G",
         rNames = rNames,
         type = "counts")
 
-    modulesToUse <- seq(nrow(fm$counts$cell))
-    if (!is.null(modules)) {
-        if (!all(modules %in% modulesToUse)) {
-            stop(
-                "'modules' must be a vector of numbers between 1 and ",
-                modulesToUse,
-                "."
-            )
-        }
-        modulesToUse <- modules
-    }
+    modulesToUse <- .modulesToUse(modules, L)
 
-    norm <- t(normalizeCounts(fm$counts$cell[modulesToUse, cellIx],
+    moduleCounts <- fm$counts$cell[modulesToUse, cellIx, drop = FALSE]
+    norm <- t(normalizeCounts(moduleCounts,
         normalize = normalize,
         scaleFactor = scaleFactor,
         transformationFun = transformationFun))

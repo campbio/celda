@@ -60,8 +60,8 @@ to use. Default "featureSubset".}
 normalized expression of each module in each cell population.
 \strong{\code{level = "cellPopulation"} only works for celda_CG \code{sce}
 objects}. "sample" will display the absolute probabilities and relative
-normalized abundance of each cell population in each sample. Default
-"cellPopulation".}
+normalized abundance of each cell population in each sample. Cell
+populations without cells are left out. Default "cellPopulation".}
 
 \item{ncols}{The number of colors (>1) to be in the color palette of
 the absolute probability heatmap.}

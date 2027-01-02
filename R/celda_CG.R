@@ -1018,15 +1018,7 @@ setMethod("celda_CG",
         cNames = cNames,
         rNames = rNames,
         type = "counts")
-    modulesToUse <- seq(nrow(fm$counts$cell))
-    if (!is.null(modules)) {
-        if (!all(modules %in% modulesToUse)) {
-            stop("'modules' must be a vector of numbers between 1 and ",
-                modulesToUse,
-                ".")
-        }
-        modulesToUse <- modules
-    }
+    modulesToUse <- .modulesToUse(modules, L)
 
     ## Select a subset of cells to sample if greater than 'maxCells'
     totalCellsToRemove <- ncol(counts) - maxCells
@@ -1056,7 +1048,8 @@ setMethod("celda_CG",
     }
     cellIx <- which(zInclude)
 
-    norm <- t(normalizeCounts(fm$counts$cell[modulesToUse, cellIx],
+    moduleCounts <- fm$counts$cell[modulesToUse, cellIx, drop = FALSE]
+    norm <- t(normalizeCounts(moduleCounts,
         normalize = normalize,
         scaleFactor = scaleFactor,
         transformationFun = transformationFun))

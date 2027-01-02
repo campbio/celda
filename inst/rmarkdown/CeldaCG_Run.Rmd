@@ -108,13 +108,13 @@ if (varFilter) {
   temp.sce <-
     runSeuratFindHVG(inSCE = temp.sce, useAssay = useAssay)
   o <-
-    head(
-      order(
-        rowData(temp.sce)$seurat_variableFeatures_vst_varianceStandardized,
-        decreasing = TRUE
-      ),
-      n = maxFeatures
+    order(
+      rowData(temp.sce)$seurat_variableFeatures_vst_varianceStandardized,
+      decreasing = TRUE
     )
+  # Choose only from the features that passed the filter above
+  passed <- rownames(temp.sce) %in% rownames(altExp(sce, altExpName))
+  o <- head(o[passed[o]], n = maxFeatures)
   altExp(sce, altExpName) <-
     subsetSCERows(temp.sce,
                   index = o,

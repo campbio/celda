@@ -1,4 +1,29 @@
 # celda (development version)
+* `reportCeldaCGRun()` no longer brings back features that failed `minCount`
+  and `minCell` when it selects the `maxFeatures` most variable ones. This
+  changes the results of such reports (#573).
+* `geneSetEnrich()` now returns an empty result for a module without genes. It
+  stopped. It now warns when a database returns no terms for any module, for
+  example because its name has a typo (#574).
+* `featureModuleTable()` now writes commas to an `outputFile` ending in `.csv`.
+  It wrote tabs, also in the `module_features.csv` file of
+  `reportCeldaCGPlotResults()`. Scripts that read such files with tabs need a
+  change; other file names still give tabs (#575).
+* `plotDimReduceGrid()` now works for a SingleCellExperiment with sparse counts
+  (#576).
+* `celdaUmap()` and `celdaTsne()` now stop with a clear error when fewer than
+  two modules are selected, and the error for an unknown module shows the
+  highest number (#577).
+* `celdaProbabilityMap(level = "sample")` now leaves out clusters without
+  cells, which had a grey row. A row with the same value everywhere now has the
+  middle color (#578).
+* `plotCeldaViolin()` for a celda_G model and `plotDimReduceModule()` for a
+  celda_C model now say what the model lacks (#579).
+* `moduleHeatmap()` now uses `byrow` and `top`, which were ignored (#580).
+* `plotRPC()` now works when a celda_CG grid lacks a combination of K and L, and
+  leaves out the changes to and from it (#581).
+* `plotGridSearchPerplexity()` now labels every K or L if `sep` would label only
+  the first one (#582).
 * `recursiveSplitModule()` now uses `alpha`, `beta`, `delta` and `gamma` in all
   of its models. Most were fitted with the default of 1, and the stored
   log-likelihood could differ from the one from `logLikelihood()`. With `zInit`,

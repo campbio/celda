@@ -206,3 +206,53 @@ test_that("plotDimReduceModule rescales a constant module to 0 (#502)", {
     expect_equal(range(data$Expression[data$facet == "L3"]), c(0, 1))
   }
 })
+
+test_that("plotDimReduceGrid works with sparse counts (#576)", {
+  data(sceCeldaCG, envir = environment())
+  sce <- sceCeldaCG[1:3, ]
+  .grid <- function(counts) {
+    SummarizedExperiment::assay(sce, "counts") <- counts
+    plot <- NULL
+    cells <- seq_len(ncol(sce))
+    expect_no_error(plot <- plotDimReduceGrid(sce, dim1 = cells, dim2 = cells))
+    plot$data
+  }
+  counts <- SummarizedExperiment::assay(sce, "counts")
+  dense <- .grid(counts)
+  expect_identical(nrow(dense), length(counts))
+  expect_equal(.grid(methods::as(counts, "CsparseMatrix")), dense)
+})
+
+test_that("Plots say what a model without clusters or modules lacks (#579)", {
+  data(sceCeldaC, sceCeldaG, envir = environment())
+  data(celdaCSim, celdaCMod, celdaGSim, celdaGMod, envir = environment())
+  message <- "plotCeldaViolin() needs cell clusters"
+  expect_error(plotCeldaViolin(sceCeldaG, features = "Gene_1"), message,
+               fixed = TRUE)
+  expect_error(
+    plotCeldaViolin(celdaGSim$counts, celdaGMod, features = "Gene_1"),
+    message,
+    fixed = TRUE
+  )
+  # Clusters that were added to a celda_G object are used
+  celdaClusters(sceCeldaG) <- factor(rep(1:2, length.out = ncol(sceCeldaG)))
+  expect_no_error(plotCeldaViolin(sceCeldaG, features = "Gene_1"))
+
+  message <- "plotDimReduceModule() needs feature modules"
+  cells <- seq_len(ncol(sceCeldaC))
+  altExp <- SingleCellExperiment::altExp(sceCeldaC)
+  SingleCellExperiment::reducedDim(altExp, "cells") <-
+    cbind(x = cells, y = cells)
+  SingleCellExperiment::altExp(sceCeldaC) <- altExp
+  expect_error(plotDimReduceModule(sceCeldaC, "cells"), message, fixed = TRUE)
+  expect_error(
+    plotDimReduceModule(
+      celdaCSim$counts,
+      celdaMod = celdaCMod,
+      dim1 = seq_len(ncol(celdaCSim$counts)),
+      dim2 = seq_len(ncol(celdaCSim$counts))
+    ),
+    message,
+    fixed = TRUE
+  )
+})

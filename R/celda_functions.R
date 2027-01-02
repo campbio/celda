@@ -703,8 +703,9 @@ distinctColors <- function(n,
 #' @param displayName Character. The column name of
 #'  \code{rowData(sce)} that specifies the display names for
 #'  the features. Default \code{NULL}, which displays the row names.
-#' @param outputFile File name for feature module table. If NULL, file will
-#'  not be created. Default NULL.
+#' @param outputFile File name for feature module table. The values are
+#'  separated by commas if the name ends in \code{.csv}, and by tabs otherwise.
+#'  If NULL, file will not be created. Default NULL.
 #' @return Matrix. Contains a list of features per each column (feature module)
 #' @examples
 #' data(sceCeldaCG)
@@ -752,12 +753,15 @@ featureModuleTable <- function(sce,
   if (is.null(outputFile)) {
     return(res)
   } else {
+    # Names can have commas, so they are quoted in a .csv file
+    isCsv <- grepl("[.]csv$", outputFile, ignore.case = TRUE)
     utils::write.table(
       res,
       file = outputFile,
-      sep = "\t",
+      sep = if (isCsv) "," else "\t",
       row.names = FALSE,
-      quote = FALSE
+      quote = isCsv,
+      qmethod = "double"
     )
   }
 }
